@@ -121,6 +121,13 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 테스트 씬의 Entity ID는 900000번대를 쓴다. 콘텐츠 ID 범위는 M2에서 정한다.
 - 입력 액션 에셋은 rig마다 `Instantiate`한 복사본을 쓴다. 공유 에셋을 직접 켜지 않는다.
 
+## 7.3 물건 줍기·놓기 (ADR-574)
+
+- 물건 배치(`InWorld`/`HeldBy`)는 `ItemInteractionService`를 통해서만 바꾼다. MonoBehaviour는 결과를 표시하기만 한다.
+- 줍기 요청에는 binding token과 관측 거리를 담는다. 거리 규칙은 처리기가 판단한다.
+- 씬을 다시 불러와도 물건 상태는 유지된다. 처음 등록할 때만 `InWorld`가 된다.
+- Editor에서 Bootstrap이 아닌 씬을 Play하면 `GameBootstrapper`가 자동으로 생성된다. Player 빌드와 PlayMode 테스트 실행 중에는 생성하지 않는다.
+
 ## 8. Windows 빌드 (ADR-571)
 
 - Mac에서는 Windows **Mono** Development Build만 만든다. Windows IL2CPP는 Windows 호스트가 필요하다.
