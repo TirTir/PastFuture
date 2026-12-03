@@ -24,6 +24,9 @@ namespace PastFuture.Tests.PlayMode.Entities
         private const string TestRoomPath = "Assets/PastFuture/Scenes/Test/M1_TestRoom.unity";
         private static readonly EntityId Player = new EntityId(900001);
         private static readonly EntityId Table = new EntityId(900101);
+        private static readonly EntityId Cup = new EntityId(900201);
+        private static readonly EntityId Box = new EntityId(900202);
+        private const int ViewsInTestRoom = 4;
 
         private SceneEntityBinder _binder;
 
@@ -60,9 +63,9 @@ namespace PastFuture.Tests.PlayMode.Entities
             _binder = new SceneEntityBinder(registry);
 
             var views = AllViews();
-            Assert.That(views.Select(v => v.EntityId), Is.EquivalentTo(new[] { Player, Table }));
+            Assert.That(views.Select(v => v.EntityId), Is.EquivalentTo(new[] { Player, Table, Cup, Box }));
             Assert.That(views.All(v => v.IsBound), Is.True);
-            Assert.That(registry.Count, Is.EqualTo(2));
+            Assert.That(registry.Count, Is.EqualTo(ViewsInTestRoom));
             foreach (var view in views)
             {
                 Assert.That(registry.TryGetPresentation(view.EntityId, out var found), Is.True);
@@ -97,7 +100,7 @@ namespace PastFuture.Tests.PlayMode.Entities
             UnityEngine.Object.Destroy(clone.gameObject);
             yield return null;
             Assert.That(original.IsBound, Is.True);
-            Assert.That(registry.Count, Is.EqualTo(2));
+            Assert.That(registry.Count, Is.EqualTo(ViewsInTestRoom));
         }
 
         [UnityTest]
@@ -139,7 +142,7 @@ namespace PastFuture.Tests.PlayMode.Entities
                 Assert.That(current.Binding.BindingGeneration, Is.GreaterThan(pair.Value.BindingGeneration));
             }
 
-            Assert.That(registry.Count, Is.EqualTo(2));
+            Assert.That(registry.Count, Is.EqualTo(ViewsInTestRoom));
         }
 
         [UnityTest]
@@ -154,7 +157,7 @@ namespace PastFuture.Tests.PlayMode.Entities
 
             yield return LoadTestRoom();
 
-            Assert.That(registry.Count, Is.EqualTo(2));
+            Assert.That(registry.Count, Is.EqualTo(ViewsInTestRoom));
             Assert.That(Presentation(registry, Player), Is.SameAs(AllViews().Single(v => v.EntityId == Player)));
         }
 

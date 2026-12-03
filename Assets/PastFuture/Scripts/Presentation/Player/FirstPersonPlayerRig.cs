@@ -14,6 +14,7 @@ namespace PastFuture.Presentation.Player
     public sealed class FirstPersonPlayerRig : UnityEngine.MonoBehaviour
     {
         public const string GameplayMap = "Gameplay";
+        public const string InteractionMap = "Interaction";
         public const string UiMap = "UI";
 
         [UnityEngine.SerializeField] private UnityEngine.InputSystem.InputActionAsset controls;
@@ -23,10 +24,12 @@ namespace PastFuture.Presentation.Player
 
         private UnityEngine.InputSystem.InputActionAsset _controlsInstance;
         private UnityEngine.InputSystem.InputActionMap _gameplay;
+        private UnityEngine.InputSystem.InputActionMap _interaction;
         private UnityEngine.InputSystem.InputActionMap _ui;
         private UnityEngine.InputSystem.InputAction _move;
         private UnityEngine.InputSystem.InputAction _look;
         private UnityEngine.InputSystem.InputAction _sprint;
+        private UnityEngine.InputSystem.InputAction _interact;
         private UnityEngine.InputSystem.InputAction _releaseCursor;
         private UnityEngine.InputSystem.InputAction _captureCursor;
         private FirstPersonLookState _lookState;
@@ -42,6 +45,12 @@ namespace PastFuture.Presentation.Player
         /// </summary>
         public bool IsInputCaptured => _inputCaptured;
 
+        /// <summary>
+        /// True in the frame the Interact key went down while input is captured. A discrete action
+        /// (16-8): the consumer turns it into one pick-up or drop request.
+        /// </summary>
+        public bool InteractPressedThisFrame => _ready && _inputCaptured && _interact.WasPressedThisFrame();
+
         private void Awake()
         {
             if (controls == null || motor == null || cameraPivot == null)
@@ -55,10 +64,12 @@ namespace PastFuture.Presentation.Player
             // that outlives this rig (scene changes, repeated Play without domain reload, input test fixtures).
             _controlsInstance = UnityEngine.Object.Instantiate(controls);
             _gameplay = _controlsInstance.FindActionMap(GameplayMap, throwIfNotFound: true);
+            _interaction = _controlsInstance.FindActionMap(InteractionMap, throwIfNotFound: true);
             _ui = _controlsInstance.FindActionMap(UiMap, throwIfNotFound: true);
             _move = _gameplay.FindAction("Move", throwIfNotFound: true);
             _look = _gameplay.FindAction("Look", throwIfNotFound: true);
             _sprint = _gameplay.FindAction("Sprint", throwIfNotFound: true);
+            _interact = _interaction.FindAction("Interact", throwIfNotFound: true);
             _releaseCursor = _ui.FindAction("ReleaseCursor", throwIfNotFound: true);
             _captureCursor = _ui.FindAction("CaptureCursor", throwIfNotFound: true);
             _lookState = new FirstPersonLookState(motor.transform.eulerAngles.y, cameraPivot.localEulerAngles.x, look);
@@ -73,6 +84,7 @@ namespace PastFuture.Presentation.Player
             }
 
             _gameplay.Enable();
+            _interaction.Enable();
             _ui.Enable();
             SetCursorCaptured(true);
         }
@@ -85,6 +97,7 @@ namespace PastFuture.Presentation.Player
             }
 
             _gameplay.Disable();
+            _interaction.Disable();
             _ui.Disable();
             motor.SetMoveIntent(UnityEngine.Vector3.zero, false);
             SetCursorCaptured(false);

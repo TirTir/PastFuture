@@ -115,6 +115,34 @@
             ]
         },
         {
+            "name": "Interaction",
+            "id": "00cbbcdd-28b1-45e8-9f85-fb2840858352",
+            "actions": [
+                {
+                    "name": "Interact",
+                    "type": "Button",
+                    "id": "95dd4660-f3a1-4f89-9d26-018ffbd194ea",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                }
+            ],
+            "bindings": [
+                {
+                    "name": "",
+                    "id": "f85622fd-3434-40b8-b1b7-9d9a5b09b7f5",
+                    "path": "<Keyboard>/e",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Keyboard&Mouse",
+                    "action": "Interact",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                }
+            ]
+        },
+        {
             "name": "UI",
             "id": "da23aca4-f5be-456d-91c8-ebcc11468db9",
             "actions": [

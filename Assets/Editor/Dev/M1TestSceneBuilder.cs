@@ -1,6 +1,7 @@
 using System;
 using PastFuture.Presentation.Player;
 using PastFuture.UnityAdapters.Entities;
+using PastFuture.UnityAdapters.Items;
 using PastFuture.UnityAdapters.Player;
 
 namespace PastFuture.Editor.Dev
@@ -28,6 +29,14 @@ namespace PastFuture.Editor.Dev
         public const long PlayerEntityId = 900001;
 
         public const long TableEntityId = 900101;
+
+        /// <summary>Small item on the table (ADR-574).</summary>
+        public const long CupEntityId = 900201;
+
+        /// <summary>Item on the floor in the room's north-west quarter (ADR-574).</summary>
+        public const long BoxEntityId = 900202;
+
+        public static readonly UnityEngine.Vector3 BoxPosition = new UnityEngine.Vector3(-1.5f, 0.15f, 0.8f);
 
         public const float WallHeight = 2.8f;
         public const float WallThickness = 0.2f;
@@ -106,6 +115,10 @@ namespace PastFuture.Editor.Dev
             Box(root, "Obstacle_TallBlock_0.5m", new UnityEngine.Vector3(1.5f, 0.25f, 1f), new UnityEngine.Vector3(1f, 0.5f, 1f));
             var table = Box(root, "Prop_Table", new UnityEngine.Vector3(-1.5f, 0.375f, -1.5f), new UnityEngine.Vector3(1.2f, 0.75f, 0.6f));
             AddEntityView(table, TableEntityId);
+
+            // Pick-up items (dynamic rigidbodies, not static).
+            Item(root, "Item_Cup", new UnityEngine.Vector3(-1.5f, 0.81f, -1.5f), 0.12f, 0.3f, CupEntityId);
+            Item(root, "Item_Box", BoxPosition, 0.3f, 1.5f, BoxEntityId);
         }
 
         private static void CreatePlayer(UnityEngine.InputSystem.InputActionAsset controls)
@@ -137,6 +150,10 @@ namespace PastFuture.Editor.Dev
             camera.fieldOfView = 70f;
             cameraObject.AddComponent<UnityEngine.AudioListener>();
 
+            var holdAnchor = new UnityEngine.GameObject("HoldAnchor").transform;
+            holdAnchor.SetParent(pivot, false);
+            holdAnchor.localPosition = new UnityEngine.Vector3(0.25f, -0.25f, 0.6f);
+
             var rig = player.AddComponent<FirstPersonPlayerRig>();
             var serialized = new UnityEditor.SerializedObject(rig);
             serialized.FindProperty("controls").objectReferenceValue = controls;
@@ -150,6 +167,29 @@ namespace PastFuture.Editor.Dev
             {
                 throw new InvalidOperationException($"{LogPrefix} FirstPersonPlayerRig references were not assigned.");
             }
+
+            var interaction = player.AddComponent<PlayerItemInteraction>();
+            var interactionSerialized = new UnityEditor.SerializedObject(interaction);
+            interactionSerialized.FindProperty("rig").objectReferenceValue = rig;
+            interactionSerialized.FindProperty("actor").objectReferenceValue = player.GetComponent<EntityView>();
+            interactionSerialized.FindProperty("viewOrigin").objectReferenceValue = cameraObject.transform;
+            interactionSerialized.FindProperty("holdAnchor").objectReferenceValue = holdAnchor;
+            interactionSerialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void Item(UnityEngine.Transform parent, string name, UnityEngine.Vector3 position, float size, float mass, long entityId)
+        {
+            var item = UnityEngine.GameObject.CreatePrimitive(UnityEngine.PrimitiveType.Cube);
+            item.name = name;
+            item.transform.SetParent(parent, false);
+            item.transform.localPosition = position;
+            item.transform.localScale = UnityEngine.Vector3.one * size;
+            var body = item.AddComponent<UnityEngine.Rigidbody>();
+            body.mass = mass;
+            body.interpolation = UnityEngine.RigidbodyInterpolation.Interpolate;
+            body.collisionDetectionMode = UnityEngine.CollisionDetectionMode.ContinuousDynamic;
+            AddEntityView(item, entityId);
+            item.AddComponent<ItemView>();
         }
 
         private static void AddEntityView(UnityEngine.GameObject target, long entityId)

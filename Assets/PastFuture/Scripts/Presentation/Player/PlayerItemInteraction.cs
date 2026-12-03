@@ -1,0 +1,108 @@
+using PastFuture.Application.Entities;
+using PastFuture.Application.Items;
+using PastFuture.UnityAdapters.Entities;
+using PastFuture.UnityAdapters.Items;
+
+namespace PastFuture.Presentation.Player
+{
+    /// <summary>
+    /// Turns the Interact key into one pick-up or drop request (Handover 16-8, ADR-574): drop when the
+    /// actor holds an item, otherwise pick up the item in view. Placement changes only through
+    /// <see cref="ItemInteractionService"/>; this view then shows the completed result. Services arrive
+    /// through <see cref="Initialize"/> (Manual DI, ADR-569); until then it does nothing.
+    /// </summary>
+    [UnityEngine.DisallowMultipleComponent]
+    public sealed class PlayerItemInteraction : UnityEngine.MonoBehaviour
+    {
+        private const string LogPrefix = "[PastFuture.Presentation]";
+
+        [UnityEngine.SerializeField] private FirstPersonPlayerRig rig;
+        [UnityEngine.SerializeField] private EntityView actor;
+        [UnityEngine.SerializeField] private UnityEngine.Transform viewOrigin;
+        [UnityEngine.SerializeField] private UnityEngine.Transform holdAnchor;
+
+        private ItemInteractionService _items;
+        private IEntityPresentationRegistry _presentations;
+
+        public bool IsInitialized => _items != null;
+
+        /// <summary>Result of the last request, for debugging and tests.</summary>
+        public ItemInteractionResult? LastResult { get; private set; }
+
+        public void Initialize(ItemInteractionService items, IEntityPresentationRegistry presentations)
+        {
+            _items = items ?? throw new System.ArgumentNullException(nameof(items));
+            _presentations = presentations ?? throw new System.ArgumentNullException(nameof(presentations));
+            ShowHeldItemsFromState();
+        }
+
+        private void Update()
+        {
+            if (_items == null || rig == null || !rig.InteractPressedThisFrame)
+            {
+                return;
+            }
+
+            var held = _items.GetHeldItems(actor.EntityId);
+            if (held.Count > 0)
+            {
+                Drop(held[0]);
+            }
+            else
+            {
+                TryPickUpInView();
+            }
+        }
+
+        private void TryPickUpInView()
+        {
+            if (!InteractionProbe.TryFindItem(viewOrigin.position, viewOrigin.forward, out var item, out var distance))
+            {
+                return;
+            }
+
+            var result = _items.PickUp(new PickUpItemRequest(actor.EntityId, item.Entity.Binding, distance));
+            Report(result);
+            if (result.IsCompleted)
+            {
+                item.ShowHeld(holdAnchor);
+            }
+        }
+
+        private void Drop(Domain.Entities.EntityId item)
+        {
+            var result = _items.Drop(new DropItemRequest(actor.EntityId, item));
+            Report(result);
+            if (result.IsCompleted && TryGetItemView(item, out var view))
+            {
+                view.ShowInWorld(holdAnchor.position, holdAnchor.rotation);
+            }
+        }
+
+        /// <summary>After a scene (re)load, shows items the Domain says this actor holds.</summary>
+        private void ShowHeldItemsFromState()
+        {
+            foreach (var item in _items.GetHeldItems(actor.EntityId))
+            {
+                if (TryGetItemView(item, out var view) && !view.IsShownHeld)
+                {
+                    view.ShowHeld(holdAnchor);
+                }
+            }
+        }
+
+        private bool TryGetItemView(Domain.Entities.EntityId item, out ItemView view)
+        {
+            view = null;
+            return _presentations.TryGetPresentation(item, out var presentation)
+                   && presentation is EntityView entityView
+                   && (view = entityView.GetComponent<ItemView>()) != null;
+        }
+
+        private void Report(ItemInteractionResult result)
+        {
+            LastResult = result;
+            UnityEngine.Debug.Log($"{LogPrefix} Item interaction: {result}", this);
+        }
+    }
+}
