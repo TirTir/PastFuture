@@ -143,7 +143,7 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 
 ## 7.6 WorldState와 변경 (ADR-577)
 
-- 회차의 실제 세계는 `RuntimeWorldState` 하나다. store(`Entities`, `Items`, `Ids`)는 읽기만 하고, 바꿀 때는 `world.BeginChange()`로 `WorldChangeSet`을 만들어 `world.Commit(...)`한다. store의 변경 메서드는 `internal`이며 이를 넓히지 않는다.
+- 회차의 실제 세계는 `RuntimeWorldState` 하나다. store(`Entities`, `Items`, `Ids`)는 읽기만 하고, 바꿀 때는 `SimulationCoordinator.BeginChange()`로 `WorldChangeSet`을 만들어 `SimulationCoordinator.Commit(...)`한다(ADR-578). Application 서비스가 `RuntimeWorldState.Commit`을 직접 부르지 않는다. store의 변경 메서드는 `internal`이며 이를 넓히지 않는다.
 - 새 상태를 추가할 때:
   - store는 `RuntimeWorldState` 안에 두고, 변경 메서드는 `internal`로 한다.
   - 규칙은 그 store의 operation 팩토리(예: `ItemOperations`)에 둔다.
@@ -164,6 +164,14 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 경계 값은 `EntityIdRanges` 한 곳에만 둔다. 다른 코드에 숫자를 다시 쓰지 않는다.
 - 동적 ID는 회차 안에서만 유일하다. 회차를 넘는 기록은 `LoopEntityRef`를 쓴다.
 - EditMode 단위 테스트의 작은 ID(10, 20 등)는 ContentFixed 범위로 해석된다. 실제 콘텐츠 ID와 섞이지 않도록 테스트 안에서만 쓴다.
+
+## 7.8 게임 시간 (ADR-578)
+
+- 게임 시각은 `GameTime`, 길이는 `GameDuration`(둘 다 long ms)으로만 다룬다. `float`/`double` 초나 `DateTime`으로 게임 시각을 저장하지 않는다.
+- 시간을 올리는 것은 `SimulationCoordinator.Tick`뿐이다. `GameBootstrapper`가 `UnityEngine.Time.unscaledDeltaTime`을 넘긴다. `Time.timeScale`, `Time.fixedDeltaTime`, `Time.deltaTime`으로 게임 시간을 만들거나 바꾸지 않는다(UNITY_T010).
+- 시간 배율은 `SimulationCoordinator.SetTimeScale`로만 바꾼다. 기본 20.0은 `GameClock.DefaultScale` 한 곳에 둔다.
+- 시간을 멈춰야 하는 기능은 `Pause(reason)` token을 받아 들고, 끝나면 `Dispose`한다. 같은 이유 문자열을 여러 기능이 공유하지 않는다. Esc 커서 해제는 멈추지 않는다.
+- 세계 변경은 현재 `Now`로 찍힌다. 마지막 commit보다 이른 시각의 변경은 `TimeBehindWorld`로 거부된다. 과거 시각으로 change set을 만들지 않는다.
 
 ## 8. Windows 빌드 (ADR-571)
 

@@ -20,3 +20,4 @@
 | [ADR-575](ADR-575.md) | M1 물리 결과 제출 (PhysicsObservation) | Validated | 2026-12-03 |
 | [ADR-576](ADR-576.md) | M1 시간 배율 초기 측정 | Validated (측정 기록, 배율 결정 아님) | 2026-12-04 |
 | [ADR-577](ADR-577.md) | M2 WorldState 골격, Entity ID 범위, WorldChangeSet 원자적 Commit | Validated | 2026-12-04 |
+| [ADR-578](ADR-578.md) | M2 GameTime, GameClock, SimulationCoordinator 골격 | Validated | 2026-12-04 |

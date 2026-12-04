@@ -63,15 +63,17 @@
 | UNITY_T023 | `UNITY_T023_SceneReload_OldBindingTokens_AreRejected` (PlayMode, binding token 수준) | Passed | 2026-11-26 | 010a2f5 |
 | Handover ID 없음 | `EntityPresentationRegistryTests` 7개 (EntityId, 양방향 조회, 표현 중복, 잘못된 ID, 이전 token, UnbindAll, 기본 token) | Passed | 2026-11-26 | 010a2f5 |
 | Handover ID 없음 (PlayMode) | `EntityBindingPlayModeTests` 3개 (테스트 방 바인딩, 파괴 시 해제, Bootstrap 경유 바인딩) | Passed | 2026-11-26 | 010a2f5 |
-| Handover ID 없음 | `ItemPlacementTests` 10개 (규칙 6, 처리기 4). 2026-12-04 세계 change set 경유로 변경 (ADR-577) | Passed | 2026-12-04 | 86dc204 |
+| Handover ID 없음 | `ItemPlacementTests` 10개 (규칙 6, 처리기 4). 2026-12-04 세계 change set 경유로 변경 (ADR-577), 같은 날 `SimulationCoordinator` 경유로 변경 (ADR-578) | Passed | 2026-12-04 | 05e3d70 |
 | Handover ID 없음 (PlayMode) | `ItemPickUpPlayModeTests` 3개 (E로 줍기·놓기와 착지, 사거리 밖 거부, 씬 재로드 뒤 계속 들고 있음) | Passed | 2026-12-02 | b44ee53 |
 | Handover ID 없음 (PlayMode) | `AutoBootstrapTests` 2개 (테스트 실행 감지, Editor 자동 생성) | Passed | 2026-12-02 | 1b8f728 |
-| Handover ID 없음 | `PhysicsObservationTests` 10개 (멈춘 위치, 이전 binding, episode 중복·정리·분리, Id·기록 크기 제한). 2026-12-04 세계 경유로 변경 (ADR-577) | Passed | 2026-12-04 | 86dc204 |
+| Handover ID 없음 | `PhysicsObservationTests` 10개 (멈춘 위치, 이전 binding, episode 중복·정리·분리, Id·기록 크기 제한). 2026-12-04 세계 경유로 변경 (ADR-577), 같은 날 `SimulationCoordinator` 경유로 변경 (ADR-578) | Passed | 2026-12-04 | 05e3d70 |
 | Handover ID 없음 (PlayMode) | `PhysicsObservationPlayModeTests` 3개 (처음 멈춘 위치, 떨어뜨린 상자 접촉·정지 위치, 씬 재로드 뒤 episode) | Passed | 2026-12-03 | a39d928 |
 | Handover ID 없음 (PlayMode, 측정) | `TimeScaleMeasurementTests` 2개 (스폰→복도 끝 14 m 걷기 4.75 s·달리기 2.68 s, 5/10/20/30배 환산 출력) | Passed | 2026-12-04 | 51fed08 |
-| Handover ID 없음 | `WorldStateTests` 10개 (ID 범위, Session/Loop/LoopEntityRef, commit·revision·이벤트, 거부·예외 시 복원, NoChange, RevisionConflict·WrongLoop, IdAllocator, 미할당 ID·종류 불일치, 재귀 commit) (ADR-577) | Passed | 2026-12-04 | 86dc204 |
-| Handover ID 없음 (headless) | `WorldChangeSet_CommitsAndRollsBack_Headless` (ADR-577) | Passed | 2026-12-04 | 86dc204 |
-| UNITY_T010 | 20배 GameClock → 물리 20배 변화 없음 | NotRun (GameClock 없음, M2) | - | - |
+| Handover ID 없음 | `WorldStateTests` 10개 (ID 범위, Session/Loop/LoopEntityRef, commit·revision·이벤트, 거부·예외 시 복원, NoChange, RevisionConflict·WrongLoop, IdAllocator, 미할당 ID·종류 불일치, 재귀 commit) (ADR-577). change set에 GameTime 추가 (ADR-578) | Passed | 2026-12-04 | 05e3d70 |
+| Handover ID 없음 (headless) | `WorldChangeSet_CommitsAndRollsBack_Headless` (ADR-577). GameTime 인자 추가 (ADR-578) | Passed | 2026-12-04 | 05e3d70 |
+| Handover ID 없음 | `GameClockTests` 9개 메서드·11 케이스 (Day 1 07:00·Day 2 19:00 계약, 20배 3분=1시간, 30/60/144 FPS 누적 오차, 배율 조정·입력 검증, pause token 중첩, heartbeat와 남은 예산, 상한 초과 예산 이월, commit 시각, 이른 시각 거부) (ADR-578) | Passed | 2026-12-04 | 05e3d70 |
+| Handover ID 없음 (PlayMode) | `Bootstrapper_TicksTheClock_AndPauseStopsIt` (ADR-578) | Passed | 2026-12-04 | 05e3d70 |
+| UNITY_T010 | `UNITY_T010_GameClockAt20x_LeavesPhysicsSpeedUnchanged` (PlayMode. 1배·20배에서 상자 낙하 27 fixed step, 실제 0.529·0.540 s, 게임 529·10,796 ms) | Passed | 2026-12-04 | 05e3d70 |
 | UNITY_T049 | Windows Development Build → 실제 실행/Profiler | NotRun (빌드만 성공, Windows 장비 없음, 이월) | - | - |
 | UNITY_T008 | `UNITY_T008_BootstrapRestartedInSameDomain_CreatesFreshRootAndDisposesPrevious` (PlayMode, 같은 도메인 재시작 범위) | Passed | 2026-11-26 | c19ebf3 |
 
@@ -80,7 +82,7 @@
 - `HaveNoCycles`의 실패 사례는 실행하지 못했다 (Unity가 순환 asmdef를 컴파일 단계에서 거부).
 - headless: 2026-11-25 `dotnet test` ([DevelopmentRules.md](DevelopmentRules.md) 5절) 2/2 Passed, exit 0, 빌드 경고 0건.
 - UNITY_T003/T008: 2026-11-26 PlayMode 자동 테스트 2/2 Passed (ADR-565). UNITY_T008은 Domain Reload를 끈 Play 반복과 같은 조건(같은 도메인에서 재시작)만 다룬다. Editor Play/Stop 버튼 반복은 자동화하지 않았다. 음성 확인(중복 검사·해제 제거)에서 둘 다 Failed, 되돌린 뒤 Passed.
-- 최근 실행: 2026-12-04 M2 1단계 변경 후 원래 프로젝트에서 batchmode 실행(Editor 꺼짐). EditMode 64/64 Passed. PlayMode 36/36 Passed(PastFuture 34, Input System 패키지 2). exit 0, 컴파일 경고·오류 0건. headless 3/3 Passed. 음성 확인은 ADR-577.
+- 최근 실행: 2026-12-04 M2 2단계 변경 후. 사용자가 원래 프로젝트를 Editor로 열고 있어 scratchpad 사본에서 batchmode 실행. EditMode 75/75 Passed. PlayMode 38/38 Passed(PastFuture 36, Input System 패키지 2). exit 0, 컴파일 경고·오류 0건. headless 3/3 Passed(원래 프로젝트). 새 `.meta`는 사본에서 Unity가 만든 것을 원래 프로젝트로 복사했다. 음성 확인은 ADR-578.
 - 원래 프로젝트 Editor: 2026-11-26 새 코드 컴파일(오류·경고 0)과 `M1_TestRoom` Play(콘솔 오류 없음)를 확인했다 (ADR-572).
 - 위 표에 없는 Handover의 모든 Test ID는 NotRun이다.
 
@@ -102,6 +104,7 @@
 | 단계 | 상태 | 근거 |
 |---|---|---|
 | 1. `RuntimeWorldState`, Entity ID 범위, `IdAllocator`, `WorldChangeSet` 원자적 commit, 물건 store 흡수 | 완료 (86dc204) | ADR-577. EditMode 64/64, PlayMode 36/36, headless 3/3 (2026-12-04, 원래 프로젝트 batchmode). 음성 확인 포함 |
+| 2. `GameTime`/`GameDuration`, `GameClock`(예산·heartbeat·pause token), `SimulationCoordinator`(유일한 commit 경로), commit 시각 | 완료 (05e3d70) | ADR-578. EditMode 75/75, PlayMode 38/38, headless 3/3 (2026-12-04, Editor가 열려 있어 scratchpad 사본 batchmode). UNITY_T010 Passed. 음성 확인 포함 |
 
 ## 5. 커밋 이력
 
@@ -135,6 +138,8 @@
 | 51fed08 | M1: 시간 배율 측정 PlayMode 테스트 (ADR-576) |
 | b8146cf | ADR-576, M1 6단계 기록 |
 | 86dc204 | M2 1단계: RuntimeWorldState, Entity ID 범위, IdAllocator, WorldChangeSet (ADR-577) |
+| f8cbf98 | ADR-577, M2 1단계 기록 |
+| 05e3d70 | M2 2단계: GameTime, GameClock, SimulationCoordinator (ADR-578) |
 
 ## 6. 이번 단계에서 정한 사항
 
@@ -143,11 +148,13 @@ ADR-563~571 ([ADR/README.md](ADR/README.md)).
 ## 7. 미결정 / 다음 작업
 
 - 이월: 실제 Windows 장비에서 빌드 실행 확인 (UNITY_T049). Windows 장비 없음 (2026-11-26). 장비를 확보하면 M1 이후 어느 시점에든 실행한다
-- M1 1~6단계의 자동 검증은 끝났다. M1 완료 기준 중 "조작 자연스러움"은 사람이 직접 플레이해야 하므로 M1은 아직 닫지 않는다. 다음 작업: M1_TestRoom 직접 플레이로 조작감과 E 줍기·놓기 확인 (사용자). 그 뒤 M1 종료 여부와 M2 진행을 결정
+- M1 1~6단계의 자동 검증은 끝났다. M1 완료 기준 중 "조작 자연스러움"은 사람이 직접 플레이해야 하므로 M1은 아직 닫지 않는다. 다음 작업: M1_TestRoom 직접 플레이로 조작감과 E 줍기·놓기 확인 (사용자)
+  - 2026-12-04 사용자 허락으로 Claude가 computer-use로 직접 플레이를 시도했다. 백그라운드 키 입력, 전체 화면 제어의 W 누르기·마우스 이동 모두 게임에 들어가지 않았다(Unity Input System이 합성 입력을 받지 않음, ADR-572의 2026-11-26 관찰과 같음). 결과 NotRun. 사용자 지시에 따라 M2는 계속 진행
 - 20배에서 게임 시계로 본 걷기 속도는 0.54 km/h. 도보로 5 km를 건너면 게임 시간 9.3시간 (ADR-576, 계산값). 교통수단, 시간 건너뛰기 이동, 맵 면적, 배율 중 무엇으로 맞출지 미정 (Handover 15-11). 대화·추리 시간과 체감은 해당 시스템이 생긴 뒤 측정
 - PhysicsObservation의 Loop/ExecutionGeneration, ObservedGameTime, Causes는 M2·M3에서 추가. 플레이어(CharacterController) 충돌 관측과 고속 물체(UNITY_T015)는 아직 다루지 않음 (ADR-575)
 - Entity ID 범위 결정 (2026-12-04, ADR-577): ContentFixed 1~899,999, TestFixture 900,000~999,999, Dynamic 1,000,000~. 콘텐츠 ID 문자열과 고정 EntityId를 잇는 정의 테이블은 콘텐츠 정의가 생길 때 만든다
-- M2 1단계 이후 남은 것 (ADR-577): change set의 CommandId·causes·GameTime, 이벤트 전달 큐, Single Writer(SimulationCoordinator), Actor 존재 검사, ContentVersion. 물건은 아직 씬이 등록한다(`RegisterWorldItem`)
+- M2 2단계 이후 남은 것 (ADR-577, ADR-578): change set의 CommandId·causes, 이벤트 전달 큐, heartbeat별 Phase 0~7 처리, ProcessingTime/RequestedTargetTime·Time Skip·이벤트 경계, Actor 존재 검사, ContentVersion. 물건은 아직 씬이 등록한다(`RegisterWorldItem`)
+- 시간 관련 임시값 (ADR-578): heartbeat 상한 `MaxHeartbeatsPerTick` 60(원문 수치 없음), Esc 커서 해제는 시간을 멈추지 않음, 메뉴·노트 정지 여부 미정(16-3 후보), 시계 표시 UI 없음
 - M2 권장안 중 아직 확인받지 않은 것 (2026-12-04 제시): JSON serializer(`com.unity.nuget.newtonsoft-json`을 Infrastructure에서만 참조, 패키지·asmdef 변경 승인 필요), Debug 사망 Command와 테스트용 사고 이벤트, AB_009 잠정 수치와 선택 초기 효과, 프롤로그·Loop 000 제외, 템플릿 `InputSystem_Actions` 처리. 해당 단계 시작 전에 확인한다
 - 2026-11-26 전날 실행한 Unity Editor 프로세스가 "Hold on..." 상태로 멈춘 채 남아 있었다. 사용자가 새로 연 Editor와 같은 프로젝트를 동시에 열고 있었고, 사용자 승인으로 종료했다. Editor를 다시 켤 때는 이전 프로세스가 끝났는지 확인한다
 - Play 시작 직후 Game 화면 밖에 있던 마우스의 움직임이 시점 회전으로 들어갈 수 있음 (ADR-572). 조작감 확인 때 처리 결정
