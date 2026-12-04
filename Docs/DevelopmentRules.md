@@ -135,6 +135,12 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 피해 같은 소비 규칙은 접촉 episode와 분리한다. 같은 episode 안에서 반복되는 콜백은 하나로 본다.
 - 관측 기록은 크기를 제한한다(현재 256).
 
+## 7.5 시간 배율 측정 (ADR-576)
+
+- 게임 시간 배율을 `Time.timeScale`로 흉내 내지 않는다 (Handover 16-3). GameClock 전에는 "플레이 초 × 배율"로 환산만 한다.
+- 이동 측정은 `TimeScaleMeasurementTests`(Category `Measurement`)가 60 FPS 고정 프레임으로 한다. 이동 속도나 테스트 방 경로를 바꾸면 이 테스트를 다시 실행하고 ADR-576 수치를 갱신한다.
+- 측정 결과는 PlayMode 결과 XML의 test output에 `[TimeScale]` 줄로 남는다.
+
 ## 8. Windows 빌드 (ADR-571)
 
 - Mac에서는 Windows **Mono** Development Build만 만든다. Windows IL2CPP는 Windows 호스트가 필요하다.

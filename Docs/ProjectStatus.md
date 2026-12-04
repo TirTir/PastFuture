@@ -1,6 +1,6 @@
 # Past, Future — 진행 현황
 
-- 갱신: 2026-12-03
+- 갱신: 2026-12-04
 - 현재 단계: 로드맵 17 핵심 게임플레이 프로토타입 / **M0 개발 환경 종료** (실제 Windows 실행은 이월, 2026-11-26 사용자 결정) → **M1 1인칭 기본 (진행 중)**
 - 규칙: 실제 실행 근거(명령, 결과, 커밋)가 있는 항목만 완료로 적는다. 근거가 없으면 NotRun 또는 미확인이다.
 
@@ -68,6 +68,8 @@
 | Handover ID 없음 (PlayMode) | `AutoBootstrapTests` 2개 (테스트 실행 감지, Editor 자동 생성) | Passed | 2026-12-02 | 1b8f728 |
 | Handover ID 없음 | `PhysicsObservationTests` 10개 (멈춘 위치, 이전 binding, episode 중복·정리·분리, Id·기록 크기 제한) | Passed | 2026-12-03 | a39d928 |
 | Handover ID 없음 (PlayMode) | `PhysicsObservationPlayModeTests` 3개 (처음 멈춘 위치, 떨어뜨린 상자 접촉·정지 위치, 씬 재로드 뒤 episode) | Passed | 2026-12-03 | a39d928 |
+| Handover ID 없음 (PlayMode, 측정) | `TimeScaleMeasurementTests` 2개 (스폰→복도 끝 14 m 걷기 4.75 s·달리기 2.68 s, 5/10/20/30배 환산 출력) | Passed | 2026-12-04 | 51fed08 |
+| UNITY_T010 | 20배 GameClock → 물리 20배 변화 없음 | NotRun (GameClock 없음, M2) | - | - |
 | UNITY_T049 | Windows Development Build → 실제 실행/Profiler | NotRun (빌드만 성공, Windows 장비 없음, 이월) | - | - |
 | UNITY_T008 | `UNITY_T008_BootstrapRestartedInSameDomain_CreatesFreshRootAndDisposesPrevious` (PlayMode, 같은 도메인 재시작 범위) | Passed | 2026-11-26 | c19ebf3 |
 
@@ -76,7 +78,7 @@
 - `HaveNoCycles`의 실패 사례는 실행하지 못했다 (Unity가 순환 asmdef를 컴파일 단계에서 거부).
 - headless: 2026-11-25 `dotnet test` ([DevelopmentRules.md](DevelopmentRules.md) 5절) 2/2 Passed, exit 0, 빌드 경고 0건.
 - UNITY_T003/T008: 2026-11-26 PlayMode 자동 테스트 2/2 Passed (ADR-565). UNITY_T008은 Domain Reload를 끈 Play 반복과 같은 조건(같은 도메인에서 재시작)만 다룬다. Editor Play/Stop 버튼 반복은 자동화하지 않았다. 음성 확인(중복 검사·해제 제거)에서 둘 다 Failed, 되돌린 뒤 Passed.
-- 최근 실행: 2026-12-03 원래 프로젝트에서 batchmode 실행(Editor 꺼짐). EditMode 54/54 Passed. PlayMode 34/34 Passed(PastFuture 32, Input System 패키지 2). exit 0, 컴파일 경고·오류 0건. headless 2/2 Passed.
+- 최근 실행: 2026-12-04 원래 프로젝트에서 batchmode 실행(Editor 꺼짐). EditMode 54/54 Passed. PlayMode 36/36 Passed(PastFuture 34, Input System 패키지 2). exit 0, 컴파일 경고·오류 0건. headless 2/2 Passed.
 - 원래 프로젝트 Editor: 2026-11-26 새 코드 컴파일(오류·경고 0)과 `M1_TestRoom` Play(콘솔 오류 없음)를 확인했다 (ADR-572).
 - 위 표에 없는 Handover의 모든 Test ID는 NotRun이다.
 
@@ -89,7 +91,7 @@
 | 3. Entity ID ↔ GameObject 연결 등록부 (UNITY_T024) | 완료 (010a2f5) | ADR-573. EditMode 34/34, PlayMode 26 Passed·2 Skipped(패키지 테스트) (2026-11-26, 사본). 음성 확인 포함 |
 | 4. 물건 줍기·놓기 Command | 자동 테스트 완료 (b44ee53, Editor 자동 Bootstrap 1b8f728), 직접 플레이 NotRun | ADR-574. EditMode 44/44, PlayMode 31/31 (2026-12-02, 원래 프로젝트 batchmode). 음성 확인 포함 |
 | 5. 물리 결과(`PhysicsObservation`) 제출 | 완료 (a39d928) | ADR-575. EditMode 54/54, PlayMode 34/34 (2026-12-03, 원래 프로젝트 batchmode). 음성 확인 포함 |
-| 6. 시간 배율 초기 측정 | NotStarted | - |
+| 6. 시간 배율 초기 측정 | 자동 측정 완료 (51fed08), 사람 플레이 측정 NotRun | ADR-576. 테스트 방 14 m 걷기 4.75 s, 달리기 2.68 s → 20배에서 95·54 게임초. 도시 규모는 계산값. 배율 결정 없음. PlayMode 36/36 (2026-12-04). 음성 확인 포함 |
 
 ## 5. 커밋 이력
 
@@ -119,6 +121,8 @@
 | b44ee53 | M1: 물건 줍기·놓기 (Domain 배치 저장소, 처리기, ItemView, E 입력) (ADR-574) |
 | d43cf5c | ADR-574, M1 4단계 기록 |
 | a39d928 | M1: 물리 결과 제출 (WorldPosition, 멈춘 위치, PhysicsObservationProcessor, Reporter) (ADR-575) |
+| f18acfb | ADR-575, M1 5단계 기록 |
+| 51fed08 | M1: 시간 배율 측정 PlayMode 테스트 (ADR-576) |
 
 ## 6. 이번 단계에서 정한 사항
 
@@ -127,7 +131,8 @@ ADR-563~571 ([ADR/README.md](ADR/README.md)).
 ## 7. 미결정 / 다음 작업
 
 - 이월: 실제 Windows 장비에서 빌드 실행 확인 (UNITY_T049). Windows 장비 없음 (2026-11-26). 장비를 확보하면 M1 이후 어느 시점에든 실행한다
-- 다음 작업: M1 6단계 시간 배율 초기 측정. M1_TestRoom 직접 플레이로 조작감과 E 줍기·놓기 확인 (사용자)
+- M1 1~6단계의 자동 검증은 끝났다. M1 완료 기준 중 "조작 자연스러움"은 사람이 직접 플레이해야 하므로 M1은 아직 닫지 않는다. 다음 작업: M1_TestRoom 직접 플레이로 조작감과 E 줍기·놓기 확인 (사용자). 그 뒤 M1 종료 여부와 M2 진행을 결정
+- 20배에서 게임 시계로 본 걷기 속도는 0.54 km/h. 도보로 5 km를 건너면 게임 시간 9.3시간 (ADR-576, 계산값). 교통수단, 시간 건너뛰기 이동, 맵 면적, 배율 중 무엇으로 맞출지 미정 (Handover 15-11). 대화·추리 시간과 체감은 해당 시스템이 생긴 뒤 측정
 - PhysicsObservation의 Loop/ExecutionGeneration, ObservedGameTime, Causes는 M2·M3에서 추가. 플레이어(CharacterController) 충돌 관측과 고속 물체(UNITY_T015)는 아직 다루지 않음 (ADR-575)
 - 테스트 방 Entity ID 900000번대는 테스트 전용 임시 범위. 고정/동적 ID 범위는 M2 IdAllocator에서 결정 (ADR-018, ADR-573)
 - 2026-11-26 전날 실행한 Unity Editor 프로세스가 "Hold on..." 상태로 멈춘 채 남아 있었다. 사용자가 새로 연 Editor와 같은 프로젝트를 동시에 열고 있었고, 사용자 승인으로 종료했다. Editor를 다시 켤 때는 이전 프로세스가 끝났는지 확인한다
