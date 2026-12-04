@@ -128,6 +128,13 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 씬을 다시 불러와도 물건 상태는 유지된다. 처음 등록할 때만 `InWorld`가 된다.
 - Editor에서 Bootstrap이 아닌 씬을 Play하면 `GameBootstrapper`가 자동으로 생성된다. Player 빌드와 PlayMode 테스트 실행 중에는 생성하지 않는다.
 
+## 7.4 물리 결과 제출 (ADR-575)
+
+- 물리 결과는 `PhysicsObservationReporter`가 `IPhysicsObservationSink`로 제출한다. 받은 쪽(`PhysicsObservationProcessor`)이 binding, episode, Domain 규칙을 검증한 뒤에 반영한다.
+- 관측은 사실 보고일 뿐 결정이 아니다. adapter가 Domain 상태를 직접 바꾸지 않는다.
+- 피해 같은 소비 규칙은 접촉 episode와 분리한다. 같은 episode 안에서 반복되는 콜백은 하나로 본다.
+- 관측 기록은 크기를 제한한다(현재 256).
+
 ## 8. Windows 빌드 (ADR-571)
 
 - Mac에서는 Windows **Mono** Development Build만 만든다. Windows IL2CPP는 Windows 호스트가 필요하다.

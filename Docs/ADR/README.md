@@ -17,3 +17,4 @@
 | [ADR-572](ADR-572.md) | M1 1인칭 이동·카메라·입력과 테스트 방 | Validated (조작감 미확인) | 2026-11-26 |
 | [ADR-573](ADR-573.md) | Entity ID와 GameObject 연결 등록부 (M1) | Validated | 2026-11-26 |
 | [ADR-574](ADR-574.md) | M1 물건 상태 저장소 범위와 Editor Bootstrap 자동 생성 | Validated (직접 플레이 미확인) | 2026-11-26 (구현 2026-12-02) |
+| [ADR-575](ADR-575.md) | M1 물리 결과 제출 (PhysicsObservation) | Validated | 2026-12-03 |
