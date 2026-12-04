@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using PastFuture.Domain.Entities;
+using PastFuture.Domain.Time;
 
 namespace PastFuture.Domain.World
 {
@@ -54,13 +55,13 @@ namespace PastFuture.Domain.World
             _events.Clear();
         }
 
-        internal WorldEvent[] SealEvents(long transactionId, long revision, ref long lastSequence)
+        internal WorldEvent[] SealEvents(long transactionId, long revision, GameTime time, ref long lastSequence)
         {
             var sealedEvents = new WorldEvent[_events.Count];
             for (var i = 0; i < _events.Count; i++)
             {
                 var pending = _events[i];
-                sealedEvents[i] = new WorldEvent(++lastSequence, transactionId, revision, pending.Type, pending.Subject, pending.Related);
+                sealedEvents[i] = new WorldEvent(++lastSequence, transactionId, revision, time, pending.Type, pending.Subject, pending.Related);
             }
 
             return sealedEvents;

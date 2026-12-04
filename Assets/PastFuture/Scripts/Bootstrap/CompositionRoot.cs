@@ -3,7 +3,9 @@ using PastFuture.Application.Entities;
 using PastFuture.Application.Items;
 using PastFuture.Application.Lifecycle;
 using PastFuture.Application.Physics;
+using PastFuture.Application.Simulation;
 using PastFuture.Domain.Loops;
+using PastFuture.Domain.Time;
 using PastFuture.Domain.World;
 using PastFuture.UnityAdapters.Entities;
 
@@ -14,8 +16,9 @@ namespace PastFuture.Bootstrap
     /// The only place that constructs services. Planned order (16-17):
     /// App registry/save/profile → menu → Session → Loop → Scene → bindings → simulation.
     /// So far it creates the Application scope, the entity presentation registry (ADR-573), the loop's
-    /// <see cref="RuntimeWorldState"/> (ADR-577), the item handler (ADR-574) and the physics observation
-    /// processor (ADR-575), which both commit to that world. Scene work starts only when
+    /// <see cref="RuntimeWorldState"/> (ADR-577) with its <see cref="GameClock"/> and <see cref="SimulationCoordinator"/>
+    /// (ADR-578), the item handler (ADR-574) and the physics observation processor (ADR-575), which both commit through
+    /// the coordinator. Scene work starts only when
     /// <see cref="StartSceneBindings"/> is called from the running game.
     /// </summary>
     public sealed class CompositionRoot : IDisposable
@@ -28,8 +31,9 @@ namespace PastFuture.Bootstrap
             EntityPresentations = new EntityPresentationRegistry();
             // Interim until the Session/Loop lifecycle (M2 step 4): one new session, Loop 001.
             World = new RuntimeWorldState(new SessionId(Guid.NewGuid()), LoopId.First);
-            Items = new ItemInteractionService(World, EntityPresentations);
-            PhysicsObservations = new PhysicsObservationProcessor(World, EntityPresentations);
+            Simulation = new SimulationCoordinator(World, new GameClock());
+            Items = new ItemInteractionService(Simulation, EntityPresentations);
+            PhysicsObservations = new PhysicsObservationProcessor(Simulation, EntityPresentations);
         }
 
         public LifetimeScope ApplicationScope { get; }
@@ -39,6 +43,9 @@ namespace PastFuture.Bootstrap
 
         /// <summary>The current loop's actual world. Read it; change it only through the services (ADR-577).</summary>
         public RuntimeWorldState World { get; }
+
+        /// <summary>Game clock and single writer of <see cref="World"/>; ticked by the GameBootstrapper (ADR-578).</summary>
+        public SimulationCoordinator Simulation { get; }
 
         /// <summary>Item placement requests from the player (ADR-574).</summary>
         public ItemInteractionService Items { get; }

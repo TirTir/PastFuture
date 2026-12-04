@@ -19,6 +19,9 @@ namespace PastFuture.Domain.World
 
         /// <summary>The set belongs to another loop; nothing changed.</summary>
         WrongLoop = 4,
+
+        /// <summary>The set's game time is earlier than the world's last commit; a late change does not rewrite the past (16-4).</summary>
+        TimeBehindWorld = 5,
     }
 
     public readonly struct WorldCommitResult

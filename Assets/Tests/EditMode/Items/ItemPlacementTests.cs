@@ -2,9 +2,11 @@ using System;
 using NUnit.Framework;
 using PastFuture.Application.Entities;
 using PastFuture.Application.Items;
+using PastFuture.Application.Simulation;
 using PastFuture.Domain.Entities;
 using PastFuture.Domain.Items;
 using PastFuture.Domain.Loops;
+using PastFuture.Domain.Time;
 using PastFuture.Domain.World;
 
 namespace PastFuture.Tests.EditMode.Items
@@ -165,14 +167,14 @@ namespace PastFuture.Tests.EditMode.Items
         {
             world = CreateWorld();
             var registry = new EntityPresentationRegistry();
-            return (new ItemInteractionService(world, registry), registry);
+            return (new ItemInteractionService(new SimulationCoordinator(world, new GameClock()), registry), registry);
         }
 
         /// <summary>A world with Cup and Box registered as items lying in the world.</summary>
         internal static RuntimeWorldState CreateWorld()
         {
             var world = new RuntimeWorldState(new SessionId(new Guid("11111111-2222-3333-4444-555555555555")), LoopId.First);
-            var change = world.BeginChange()
+            var change = world.BeginChange(GameTime.Start)
                 .Add(EntityOperations.Register(Cup, EntityKind.Item))
                 .Add(ItemOperations.PlaceInWorld(Cup))
                 .Add(EntityOperations.Register(Box, EntityKind.Item))
@@ -184,6 +186,6 @@ namespace PastFuture.Tests.EditMode.Items
 
         /// <summary>Commits one operation and returns the rule it broke, or None.</summary>
         internal static WorldRuleViolation Apply(RuntimeWorldState world, WorldOperation operation) =>
-            world.Commit(world.BeginChange().Add(operation).Build()).Violation;
+            world.Commit(world.BeginChange(GameTime.Start).Add(operation).Build()).Violation;
     }
 }

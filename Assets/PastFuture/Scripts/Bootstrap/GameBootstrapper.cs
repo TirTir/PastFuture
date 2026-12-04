@@ -47,6 +47,12 @@ namespace PastFuture.Bootstrap
             Debug.Log($"{LogPrefix} Composition root created ({_root.ApplicationScope.Kind} scope).", this);
         }
 
+        private void Update()
+        {
+            // Game time follows unscaled real time × the clock scale; Time.timeScale is never used for it (16-3, ADR-578).
+            _root?.Simulation.Tick(UnityEngine.Time.unscaledDeltaTime);
+        }
+
         private void OnDestroy()
         {
             if (s_active != this)

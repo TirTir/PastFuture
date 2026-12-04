@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using PastFuture.Application.Entities;
+using PastFuture.Application.Simulation;
 using PastFuture.Domain.Entities;
 using PastFuture.Domain.Items;
 using PastFuture.Domain.World;
@@ -12,23 +13,23 @@ namespace PastFuture.Application.Physics
     /// ADR-502/503 titles, ADR-575). For every observation: both bindings must be current. Contacts are
     /// grouped into episodes per (source, target) so repeated callbacks within one episode are dropped;
     /// the damage rules that will consume episodes come later and stay separate. A rest observation for an
-    /// item is committed to the loop's world as a resting position (ADR-577). Accepted observations get an increasing Id and are
+    /// item is committed to the loop's world through the SimulationCoordinator as a resting position (ADR-577, ADR-578). Accepted observations get an increasing Id and are
     /// kept in a bounded log for debugging. Main thread only.
     /// </summary>
     public sealed class PhysicsObservationProcessor : IPhysicsObservationSink
     {
         public const int DefaultLogCapacity = 256;
 
-        private readonly RuntimeWorldState _world;
+        private readonly SimulationCoordinator _simulation;
         private readonly IEntityPresentationRegistry _presentations;
         private readonly HashSet<EpisodeKey> _openEpisodes = new HashSet<EpisodeKey>();
         private readonly Queue<AcceptedPhysicsObservation> _log = new Queue<AcceptedPhysicsObservation>();
         private readonly int _logCapacity;
         private long _lastId;
 
-        public PhysicsObservationProcessor(RuntimeWorldState world, IEntityPresentationRegistry presentations, int logCapacity = DefaultLogCapacity)
+        public PhysicsObservationProcessor(SimulationCoordinator simulation, IEntityPresentationRegistry presentations, int logCapacity = DefaultLogCapacity)
         {
-            _world = world ?? throw new ArgumentNullException(nameof(world));
+            _simulation = simulation ?? throw new ArgumentNullException(nameof(simulation));
             _presentations = presentations ?? throw new ArgumentNullException(nameof(presentations));
             if (logCapacity <= 0)
             {
@@ -98,17 +99,17 @@ namespace PastFuture.Application.Physics
                         : PhysicsObservationStatus.NoOpenEpisode;
 
                 case PhysicsObservationType.CameToRest:
-                    if (!_world.Items.TryGetPlacement(observation.SourceEntity, out _))
+                    if (!_simulation.World.Items.TryGetPlacement(observation.SourceEntity, out _))
                     {
                         // Only items have a Domain resting position so far; other sources are just logged.
                         return PhysicsObservationStatus.Accepted;
                     }
 
                     // NoChange (same position as recorded) is still an accepted observation.
-                    var change = _world.BeginChange()
+                    var change = _simulation.BeginChange()
                         .Add(ItemOperations.RecordResting(observation.SourceEntity, observation.Position))
                         .Build();
-                    return _world.Commit(change).Succeeded
+                    return _simulation.Commit(change).Succeeded
                         ? PhysicsObservationStatus.Accepted
                         : PhysicsObservationStatus.RuleRejected;
 

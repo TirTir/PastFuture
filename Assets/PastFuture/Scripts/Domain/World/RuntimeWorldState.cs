@@ -2,6 +2,7 @@ using System;
 using PastFuture.Domain.Entities;
 using PastFuture.Domain.Items;
 using PastFuture.Domain.Loops;
+using PastFuture.Domain.Time;
 
 namespace PastFuture.Domain.World
 {
@@ -10,10 +11,11 @@ namespace PastFuture.Domain.World
     /// (SessionId, LoopId, WorldRevision) and the logical stores implemented so far: <see cref="Entities"/>,
     /// <see cref="Items"/> and the <see cref="Ids"/> allocator. Everyone may read the stores; the only way to
     /// change them is <see cref="Commit"/>, which applies a <see cref="WorldChangeSet"/> atomically:
-    /// check loop and expected revision → apply operations in order → on any refusal or exception undo all
+    /// check loop, expected revision and game time → apply operations in order → on any refusal or exception undo all
     /// of them → if something changed, increase the revision once, assign a transaction ID and seal the events.
     /// Refused, read-only and no-effect calls do not increase the revision.
-    /// M2 step 2 makes the SimulationCoordinator the single caller (Single Writer). Not thread-safe; main
+    /// In the running game the Application SimulationCoordinator is the single caller (Single Writer, ADR-578).
+    /// The game clock is not part of the revision: time passing is not a world change. Not thread-safe; main
     /// thread only. ContentVersion and the remaining stores of 16-2 are added when they exist.
     /// </summary>
     public sealed class RuntimeWorldState
@@ -50,14 +52,17 @@ namespace PastFuture.Domain.World
         /// <summary>ID of the last committed transaction, 0 before the first.</summary>
         public long LastTransactionId { get; private set; }
 
+        /// <summary>Game time of the last committed transaction; Day 1 07:00 before the first.</summary>
+        public GameTime LastCommitTime { get; private set; }
+
         public EntityRegistry Entities { get; }
 
         public ItemPlacementStore Items { get; }
 
         public IdAllocator Ids { get; }
 
-        /// <summary>Starts a change plan against the current revision.</summary>
-        public WorldChangeSetBuilder BeginChange() => new WorldChangeSetBuilder(Loop, Revision, Ids.NextValue);
+        /// <summary>Starts a change plan against the current revision, happening at <paramref name="time"/>.</summary>
+        public WorldChangeSetBuilder BeginChange(GameTime time) => new WorldChangeSetBuilder(Loop, Revision, time, Ids.NextValue);
 
         public WorldCommitResult Commit(WorldChangeSet changeSet)
         {
@@ -80,6 +85,11 @@ namespace PastFuture.Domain.World
             if (changeSet.ExpectedRevision.HasValue && changeSet.ExpectedRevision.Value != Revision)
             {
                 return WorldCommitResult.Refused(WorldCommitStatus.RevisionConflict, Revision);
+            }
+
+            if (changeSet.Time < LastCommitTime)
+            {
+                return WorldCommitResult.Refused(WorldCommitStatus.TimeBehindWorld, Revision);
             }
 
             var context = new WorldOperationContext();
@@ -114,7 +124,8 @@ namespace PastFuture.Domain.World
 
                 Revision++;
                 LastTransactionId++;
-                var events = context.SealEvents(LastTransactionId, Revision, ref _lastEventSequence);
+                LastCommitTime = changeSet.Time;
+                var events = context.SealEvents(LastTransactionId, Revision, changeSet.Time, ref _lastEventSequence);
                 return WorldCommitResult.Committed(LastTransactionId, Revision, events);
             }
             finally

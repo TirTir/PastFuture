@@ -5,6 +5,7 @@ using PastFuture.Domain.Entities;
 using PastFuture.Domain.Items;
 using PastFuture.Domain.Loops;
 using PastFuture.Domain.Spatial;
+using PastFuture.Domain.Time;
 using PastFuture.Domain.World;
 
 namespace PastFuture.Tests.EditMode.World
@@ -61,7 +62,7 @@ namespace PastFuture.Tests.EditMode.World
             var world = NewWorld();
             Assert.That(world.Revision, Is.EqualTo(0));
 
-            var result = world.Commit(world.BeginChange()
+            var result = world.Commit(world.BeginChange(GameTime.Start)
                 .Add(EntityOperations.Register(Cup, EntityKind.Item))
                 .Add(ItemOperations.PlaceInWorld(Cup))
                 .Add(ItemOperations.PickUp(Cup, Actor))
@@ -79,7 +80,7 @@ namespace PastFuture.Tests.EditMode.World
             Assert.That(result.Events.All(e => e.TransactionId == 1 && e.Revision == 1), Is.True);
             Assert.That(result.Events[2].Related, Is.EqualTo(Actor));
 
-            var second = world.Commit(world.BeginChange().Add(ItemOperations.Drop(Cup, Actor)).Build());
+            var second = world.Commit(world.BeginChange(GameTime.Start).Add(ItemOperations.Drop(Cup, Actor)).Build());
             Assert.That(second.TransactionId, Is.EqualTo(2));
             Assert.That(second.Events.Single().Sequence, Is.EqualTo(4), "Event sequence continues across transactions.");
         }
@@ -93,7 +94,7 @@ namespace PastFuture.Tests.EditMode.World
             var transaction = world.LastTransactionId;
 
             // The pick-up and the new entity apply, then the second pick-up breaks the one-hand rule.
-            var result = world.Commit(world.BeginChange()
+            var result = world.Commit(world.BeginChange(GameTime.Start)
                 .Add(ItemOperations.PickUp(Cup, Actor))
                 .Add(EntityOperations.Register(new EntityId(30), EntityKind.Actor))
                 .Add(ItemOperations.PickUp(Box, Actor))
@@ -118,7 +119,7 @@ namespace PastFuture.Tests.EditMode.World
             var world = WorldWithItems();
             var revision = world.Revision;
 
-            Assert.Throws<InvalidOperationException>(() => world.Commit(world.BeginChange()
+            Assert.Throws<InvalidOperationException>(() => world.Commit(world.BeginChange(GameTime.Start)
                 .Add(ItemOperations.PickUp(Cup, Actor))
                 .Add(new ThrowingOperation())
                 .Build()));
@@ -138,8 +139,8 @@ namespace PastFuture.Tests.EditMode.World
             var revision = world.Revision;
             var transaction = world.LastTransactionId;
 
-            var empty = world.Commit(world.BeginChange().Build());
-            var repeat = world.Commit(world.BeginChange()
+            var empty = world.Commit(world.BeginChange(GameTime.Start).Build());
+            var repeat = world.Commit(world.BeginChange(GameTime.Start)
                 .Add(EntityOperations.Register(Cup, EntityKind.Item))
                 .Add(ItemOperations.PlaceInWorld(Cup))
                 .Add(ItemOperations.RecordResting(Cup, Here))
@@ -157,19 +158,19 @@ namespace PastFuture.Tests.EditMode.World
         public void Commit_StaleExpectedRevision_OrOtherLoop_IsRefused_AndChangesNothing()
         {
             var world = WorldWithItems();
-            var stale = world.BeginChange().Add(ItemOperations.PickUp(Cup, Actor)).Build();
+            var stale = world.BeginChange(GameTime.Start).Add(ItemOperations.PickUp(Cup, Actor)).Build();
             Apply(world, ItemOperations.RecordResting(Box, Here)); // someone else commits first
             var revision = world.Revision;
 
             var conflict = world.Commit(stale);
-            var otherLoop = world.Commit(new WorldChangeSet(new LoopId(2), null, new[] { ItemOperations.PickUp(Cup, Actor) }));
+            var otherLoop = world.Commit(new WorldChangeSet(new LoopId(2), null, GameTime.Start, new[] { ItemOperations.PickUp(Cup, Actor) }));
 
             Assert.That(conflict.Status, Is.EqualTo(WorldCommitStatus.RevisionConflict));
             Assert.That(otherLoop.Status, Is.EqualTo(WorldCommitStatus.WrongLoop));
             Assert.That(world.Revision, Is.EqualTo(revision));
             Assert.That(world.Items.GetHeldItems(Actor), Is.Empty);
 
-            var unchecked_ = world.Commit(new WorldChangeSet(LoopId.First, null, new[] { ItemOperations.PickUp(Cup, Actor) }));
+            var unchecked_ = world.Commit(new WorldChangeSet(LoopId.First, null, GameTime.Start, new[] { ItemOperations.PickUp(Cup, Actor) }));
             Assert.That(unchecked_.IsCommitted, Is.True, "Without an expected revision only the rules are checked.");
         }
 
@@ -180,14 +181,14 @@ namespace PastFuture.Tests.EditMode.World
             Assert.That(world.Ids.NextValue, Is.EqualTo(EntityIdRanges.DynamicMin));
 
             // Rejected set: the reserved IDs are not handed out.
-            var rejected = world.BeginChange();
+            var rejected = world.BeginChange(GameTime.Start);
             var lost = rejected.AllocateDynamicId();
             rejected.Add(EntityOperations.Register(lost, EntityKind.Item)).Add(ItemOperations.PickUp(lost, Actor));
             Assert.That(world.Commit(rejected.Build()).Status, Is.EqualTo(WorldCommitStatus.Rejected));
             Assert.That(world.Ids.NextValue, Is.EqualTo(EntityIdRanges.DynamicMin));
             Assert.That(world.Entities.Contains(lost), Is.False);
 
-            var builder = world.BeginChange();
+            var builder = world.BeginChange(GameTime.Start);
             var first = builder.AllocateDynamicId();
             var second = builder.AllocateDynamicId();
             builder.Add(EntityOperations.Register(first, EntityKind.Item)).Add(EntityOperations.Register(second, EntityKind.Actor));
@@ -198,7 +199,7 @@ namespace PastFuture.Tests.EditMode.World
             Assert.That(world.Ids.NextValue, Is.EqualTo(EntityIdRanges.DynamicMin + 2));
             Assert.That(world.Ids.HasAllocated(first) && world.Ids.HasAllocated(second), Is.True);
 
-            var next = world.BeginChange().AllocateDynamicId();
+            var next = world.BeginChange(GameTime.Start).AllocateDynamicId();
             Assert.That(next.Value, Is.EqualTo(EntityIdRanges.DynamicMin + 2), "Handed-out IDs are never given again.");
         }
 
@@ -222,18 +223,18 @@ namespace PastFuture.Tests.EditMode.World
             var world = NewWorld();
             var reentrant = new ReentrantOperation();
 
-            Assert.Throws<InvalidOperationException>(() => world.Commit(world.BeginChange().Add(reentrant).Build()));
+            Assert.Throws<InvalidOperationException>(() => world.Commit(world.BeginChange(GameTime.Start).Add(reentrant).Build()));
             Assert.That(world.Revision, Is.EqualTo(0));
 
             // The guard is released after the failed commit.
-            Assert.That(world.Commit(world.BeginChange().Add(EntityOperations.Register(Cup, EntityKind.Item)).Build()).IsCommitted, Is.True);
+            Assert.That(world.Commit(world.BeginChange(GameTime.Start).Add(EntityOperations.Register(Cup, EntityKind.Item)).Build()).IsCommitted, Is.True);
         }
 
         private sealed class ReentrantOperation : WorldOperation
         {
             internal override WorldRuleViolation Apply(RuntimeWorldState world, WorldOperationContext context)
             {
-                world.Commit(world.BeginChange().Build());
+                world.Commit(world.BeginChange(GameTime.Start).Build());
                 return WorldRuleViolation.None;
             }
         }
@@ -243,7 +244,7 @@ namespace PastFuture.Tests.EditMode.World
         private static RuntimeWorldState WorldWithItems()
         {
             var world = NewWorld();
-            var result = world.Commit(world.BeginChange()
+            var result = world.Commit(world.BeginChange(GameTime.Start)
                 .Add(EntityOperations.Register(Cup, EntityKind.Item))
                 .Add(ItemOperations.PlaceInWorld(Cup))
                 .Add(EntityOperations.Register(Box, EntityKind.Item))
@@ -254,6 +255,6 @@ namespace PastFuture.Tests.EditMode.World
         }
 
         private static WorldRuleViolation Apply(RuntimeWorldState world, WorldOperation operation) =>
-            world.Commit(world.BeginChange().Add(operation).Build()).Violation;
+            world.Commit(world.BeginChange(GameTime.Start).Add(operation).Build()).Violation;
     }
 }

@@ -3,9 +3,11 @@ using System.Linq;
 using NUnit.Framework;
 using PastFuture.Application.Entities;
 using PastFuture.Application.Physics;
+using PastFuture.Application.Simulation;
 using PastFuture.Domain.Entities;
 using PastFuture.Domain.Items;
 using PastFuture.Domain.Spatial;
+using PastFuture.Domain.Time;
 using PastFuture.Domain.World;
 using PastFuture.Tests.EditMode.Items;
 
@@ -41,7 +43,7 @@ namespace PastFuture.Tests.EditMode.Physics
         {
             _world = ItemPlacementTests.CreateWorld();
             _registry = new EntityPresentationRegistry();
-            _processor = new PhysicsObservationProcessor(_world, _registry, logCapacity: 3);
+            _processor = new PhysicsObservationProcessor(new SimulationCoordinator(_world, new GameClock()), _registry, logCapacity: 3);
         }
 
         [Test]
