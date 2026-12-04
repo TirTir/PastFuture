@@ -118,12 +118,12 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 바인딩은 `SceneEntityBinder`가 씬을 로드할 때 한다. `EntityView`가 스스로 등록부를 찾지 않는다.
 - 표현 쪽 콜백(물리·상호작용)은 `EntityBinding` token을 함께 전달하고, 받는 쪽은 `IsCurrent`로 확인한다. 이전 token은 무시한다(UNITY_T023).
 - `EntityView`가 파괴되는 것은 바인딩 해제일 뿐 Entity의 사망이나 삭제가 아니다.
-- 테스트 씬의 Entity ID는 900000번대를 쓴다. 콘텐츠 ID 범위는 M2에서 정한다.
+- 테스트 씬의 Entity ID는 TestFixture 범위(900,000~999,999)를 쓴다. 범위 전체는 7.7절(ADR-577).
 - 입력 액션 에셋은 rig마다 `Instantiate`한 복사본을 쓴다. 공유 에셋을 직접 켜지 않는다.
 
 ## 7.3 물건 줍기·놓기 (ADR-574)
 
-- 물건 배치(`InWorld`/`HeldBy`)는 `ItemInteractionService`를 통해서만 바꾼다. MonoBehaviour는 결과를 표시하기만 한다.
+- 물건 배치(`InWorld`/`HeldBy`)는 `ItemInteractionService`를 통해서만 바꾼다. 서비스는 세계에 change set을 commit한다(7.6절). MonoBehaviour는 결과를 표시하기만 한다.
 - 줍기 요청에는 binding token과 관측 거리를 담는다. 거리 규칙은 처리기가 판단한다.
 - 씬을 다시 불러와도 물건 상태는 유지된다. 처음 등록할 때만 `InWorld`가 된다.
 - Editor에서 Bootstrap이 아닌 씬을 Play하면 `GameBootstrapper`가 자동으로 생성된다. Player 빌드와 PlayMode 테스트 실행 중에는 생성하지 않는다.
@@ -140,6 +140,30 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 게임 시간 배율을 `Time.timeScale`로 흉내 내지 않는다 (Handover 16-3). GameClock 전에는 "플레이 초 × 배율"로 환산만 한다.
 - 이동 측정은 `TimeScaleMeasurementTests`(Category `Measurement`)가 60 FPS 고정 프레임으로 한다. 이동 속도나 테스트 방 경로를 바꾸면 이 테스트를 다시 실행하고 ADR-576 수치를 갱신한다.
 - 측정 결과는 PlayMode 결과 XML의 test output에 `[TimeScale]` 줄로 남는다.
+
+## 7.6 WorldState와 변경 (ADR-577)
+
+- 회차의 실제 세계는 `RuntimeWorldState` 하나다. store(`Entities`, `Items`, `Ids`)는 읽기만 하고, 바꿀 때는 `world.BeginChange()`로 `WorldChangeSet`을 만들어 `world.Commit(...)`한다. store의 변경 메서드는 `internal`이며 이를 넓히지 않는다.
+- 새 상태를 추가할 때:
+  - store는 `RuntimeWorldState` 안에 두고, 변경 메서드는 `internal`로 한다.
+  - 규칙은 그 store의 operation 팩토리(예: `ItemOperations`)에 둔다.
+  - operation은 먼저 검증하고, 위반이면 아무것도 바꾸지 않고 `WorldRuleViolation`을 돌려준다. 값을 바꿀 때마다 `RecordUndo`로 이전 값을 남긴다. 바뀐 것이 없으면 아무것도 기록하지 않는다(revision이 오르지 않는다).
+  - 거부 사유가 새로 필요하면 `WorldRuleViolation`에 추가한다. 기존 값의 번호는 바꾸지 않는다.
+- operation 안에서 `Commit`을 부르지 않는다(예외로 막는다).
+- 동적 개체 ID는 `AllocateDynamicId()`로 같은 change set 안에서 받는다. 직접 숫자를 만들지 않는다.
+- Domain은 `SessionId`를 스스로 만들지 않는다. 값은 호출하는 쪽이 넘긴다.
+
+## 7.7 Entity ID 범위 (ADR-577)
+
+| 범위 | 값 | 용도 |
+|---|---|---|
+| ContentFixed | 1 ~ 899,999 | 콘텐츠가 정하는 고정 개체 |
+| TestFixture | 900,000 ~ 999,999 | 생성된 테스트 씬·fixture. 콘텐츠에 쓰지 않는다 |
+| Dynamic | 1,000,000 ~ | 회차 중 생긴 개체. 그 회차의 `IdAllocator`만 준다 |
+
+- 경계 값은 `EntityIdRanges` 한 곳에만 둔다. 다른 코드에 숫자를 다시 쓰지 않는다.
+- 동적 ID는 회차 안에서만 유일하다. 회차를 넘는 기록은 `LoopEntityRef`를 쓴다.
+- EditMode 단위 테스트의 작은 ID(10, 20 등)는 ContentFixed 범위로 해석된다. 실제 콘텐츠 ID와 섞이지 않도록 테스트 안에서만 쓴다.
 
 ## 8. Windows 빌드 (ADR-571)
 
