@@ -3,7 +3,8 @@ using PastFuture.Application.Entities;
 using PastFuture.Application.Items;
 using PastFuture.Application.Lifecycle;
 using PastFuture.Application.Physics;
-using PastFuture.Domain.Items;
+using PastFuture.Domain.Loops;
+using PastFuture.Domain.World;
 using PastFuture.UnityAdapters.Entities;
 
 namespace PastFuture.Bootstrap
@@ -12,9 +13,9 @@ namespace PastFuture.Bootstrap
     /// Manual constructor DI composition root (Handover 16-1, 16-17; ADR-481, ADR-482, ADR-569).
     /// The only place that constructs services. Planned order (16-17):
     /// App registry/save/profile → menu → Session → Loop → Scene → bindings → simulation.
-    /// M1 creates the Application scope, the entity presentation registry (ADR-573), the item
-    /// placement store with its handler (ADR-574) and the physics observation processor (ADR-575),
-    /// which share that store. Scene work starts only when
+    /// So far it creates the Application scope, the entity presentation registry (ADR-573), the loop's
+    /// <see cref="RuntimeWorldState"/> (ADR-577), the item handler (ADR-574) and the physics observation
+    /// processor (ADR-575), which both commit to that world. Scene work starts only when
     /// <see cref="StartSceneBindings"/> is called from the running game.
     /// </summary>
     public sealed class CompositionRoot : IDisposable
@@ -25,9 +26,10 @@ namespace PastFuture.Bootstrap
         {
             ApplicationScope = new LifetimeScope(ScopeKind.Application);
             EntityPresentations = new EntityPresentationRegistry();
-            var itemPlacements = new ItemPlacementStore();
-            Items = new ItemInteractionService(itemPlacements, EntityPresentations);
-            PhysicsObservations = new PhysicsObservationProcessor(itemPlacements, EntityPresentations);
+            // Interim until the Session/Loop lifecycle (M2 step 4): one new session, Loop 001.
+            World = new RuntimeWorldState(new SessionId(Guid.NewGuid()), LoopId.First);
+            Items = new ItemInteractionService(World, EntityPresentations);
+            PhysicsObservations = new PhysicsObservationProcessor(World, EntityPresentations);
         }
 
         public LifetimeScope ApplicationScope { get; }
@@ -35,7 +37,10 @@ namespace PastFuture.Bootstrap
         /// <summary>Entity ↔ presentation bindings. Not WorldState.</summary>
         public IEntityPresentationRegistry EntityPresentations { get; }
 
-        /// <summary>The only way to change item placement in M1 (ADR-574).</summary>
+        /// <summary>The current loop's actual world. Read it; change it only through the services (ADR-577).</summary>
+        public RuntimeWorldState World { get; }
+
+        /// <summary>Item placement requests from the player (ADR-574).</summary>
         public ItemInteractionService Items { get; }
 
         /// <summary>Where physics adapters submit observations (ADR-575).</summary>

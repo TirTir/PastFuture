@@ -4,10 +4,12 @@ using PastFuture.Application.Entities;
 using PastFuture.Application.Items;
 using PastFuture.Domain.Entities;
 using PastFuture.Domain.Items;
+using PastFuture.Domain.Loops;
+using PastFuture.Domain.World;
 
 namespace PastFuture.Tests.EditMode.Items
 {
-    // Item placement store and handler (ADR-574). Handover ID 없음.
+    // Item placement rules and handler (ADR-574), committed through the world change set (ADR-577). Handover ID 없음.
     [Category("Items")]
     public sealed class ItemPlacementTests
     {
@@ -28,78 +30,77 @@ namespace PastFuture.Tests.EditMode.Items
         [Test]
         public void ItemPlacementStore_RegisterTwice_KeepsCurrentPlacement()
         {
-            var store = new ItemPlacementStore();
-            Assert.That(store.RegisterInWorld(Cup), Is.True);
-            store.PickUp(Cup, Actor);
+            var (service, registry) = CreateService(out var world);
+            registry.TryBind(Cup, new FakePresentation(Cup), out var binding);
+            service.PickUp(new PickUpItemRequest(Actor, binding, 1f));
+            var revision = world.Revision;
 
-            Assert.That(store.RegisterInWorld(Cup), Is.False, "A scene reload must not reset the item.");
-            Assert.That(store.TryGetPlacement(Cup, out var placement), Is.True);
+            Assert.That(service.RegisterWorldItem(Cup), Is.False, "A scene reload must not reset the item.");
+            Assert.That(world.Revision, Is.EqualTo(revision), "Re-registering changes nothing.");
+            Assert.That(world.Items.TryGetPlacement(Cup, out var placement), Is.True);
             Assert.That(placement, Is.EqualTo(ItemPlacement.HeldBy(Actor)));
-            Assert.Throws<ArgumentException>(() => store.RegisterInWorld(EntityId.None));
+            Assert.Throws<ArgumentException>(() => service.RegisterWorldItem(EntityId.None));
         }
 
         [Test]
         public void ItemPlacementStore_PickUpThenDrop_MovesBetweenWorldAndHolder()
         {
-            var store = new ItemPlacementStore();
-            store.RegisterInWorld(Cup);
+            var world = CreateWorld();
 
-            Assert.That(store.PickUp(Cup, Actor), Is.EqualTo(ItemPlacementResult.Completed));
-            Assert.That(store.GetHeldItems(Actor), Is.EqualTo(new[] { Cup }));
+            Assert.That(Apply(world, ItemOperations.PickUp(Cup, Actor)), Is.EqualTo(WorldRuleViolation.None));
+            Assert.That(world.Items.GetHeldItems(Actor), Is.EqualTo(new[] { Cup }));
 
-            Assert.That(store.Drop(Cup, Actor), Is.EqualTo(ItemPlacementResult.Completed));
-            Assert.That(store.GetHeldItems(Actor), Is.Empty);
-            store.TryGetPlacement(Cup, out var placement);
+            Assert.That(Apply(world, ItemOperations.Drop(Cup, Actor)), Is.EqualTo(WorldRuleViolation.None));
+            Assert.That(world.Items.GetHeldItems(Actor), Is.Empty);
+            world.Items.TryGetPlacement(Cup, out var placement);
             Assert.That(placement, Is.EqualTo(ItemPlacement.InWorld));
         }
 
         [Test]
         public void ItemPlacementStore_HeldItem_CannotBePickedUpByAnyone()
         {
-            var store = new ItemPlacementStore();
-            store.RegisterInWorld(Cup);
-            store.PickUp(Cup, Actor);
+            var world = CreateWorld();
+            Apply(world, ItemOperations.PickUp(Cup, Actor));
 
-            Assert.That(store.PickUp(Cup, OtherActor), Is.EqualTo(ItemPlacementResult.AlreadyHeld));
-            Assert.That(store.PickUp(Cup, Actor), Is.EqualTo(ItemPlacementResult.AlreadyHeld));
-            Assert.That(store.GetHeldItems(OtherActor), Is.Empty);
-            Assert.That(store.GetHeldItems(Actor), Is.EqualTo(new[] { Cup }));
+            Assert.That(Apply(world, ItemOperations.PickUp(Cup, OtherActor)), Is.EqualTo(WorldRuleViolation.AlreadyHeld));
+            Assert.That(Apply(world, ItemOperations.PickUp(Cup, Actor)), Is.EqualTo(WorldRuleViolation.AlreadyHeld));
+            Assert.That(world.Items.GetHeldItems(OtherActor), Is.Empty);
+            Assert.That(world.Items.GetHeldItems(Actor), Is.EqualTo(new[] { Cup }));
         }
 
         [Test]
         public void ItemPlacementStore_SecondItem_IsRejectedWhileHandsFull()
         {
-            var store = new ItemPlacementStore();
-            store.RegisterInWorld(Cup);
-            store.RegisterInWorld(Box);
-            store.PickUp(Cup, Actor);
+            var world = CreateWorld();
+            Apply(world, ItemOperations.PickUp(Cup, Actor));
 
-            Assert.That(store.PickUp(Box, Actor), Is.EqualTo(ItemPlacementResult.HandsFull));
-            store.TryGetPlacement(Box, out var box);
+            Assert.That(Apply(world, ItemOperations.PickUp(Box, Actor)), Is.EqualTo(WorldRuleViolation.HandsFull));
+            world.Items.TryGetPlacement(Box, out var box);
             Assert.That(box, Is.EqualTo(ItemPlacement.InWorld), "A rejected pick-up must change nothing.");
         }
 
         [Test]
         public void ItemPlacementStore_DropByNonHolder_IsRejected()
         {
-            var store = new ItemPlacementStore();
-            store.RegisterInWorld(Cup);
+            var world = CreateWorld();
 
-            Assert.That(store.Drop(Cup, Actor), Is.EqualTo(ItemPlacementResult.NotHolding));
-            store.PickUp(Cup, Actor);
-            Assert.That(store.Drop(Cup, OtherActor), Is.EqualTo(ItemPlacementResult.NotHolding));
-            Assert.That(store.GetHeldItems(Actor), Is.EqualTo(new[] { Cup }));
+            Assert.That(Apply(world, ItemOperations.Drop(Cup, Actor)), Is.EqualTo(WorldRuleViolation.NotHolding));
+            Apply(world, ItemOperations.PickUp(Cup, Actor));
+            Assert.That(Apply(world, ItemOperations.Drop(Cup, OtherActor)), Is.EqualTo(WorldRuleViolation.NotHolding));
+            Assert.That(world.Items.GetHeldItems(Actor), Is.EqualTo(new[] { Cup }));
         }
 
         [Test]
         public void ItemPlacementStore_UnknownItemOrInvalidActor_IsRejected()
         {
-            var store = new ItemPlacementStore();
-            store.RegisterInWorld(Cup);
+            var world = CreateWorld();
+            var unknown = new EntityId(99);
 
-            Assert.That(store.PickUp(Box, Actor), Is.EqualTo(ItemPlacementResult.UnknownItem));
-            Assert.That(store.Drop(Box, Actor), Is.EqualTo(ItemPlacementResult.UnknownItem));
-            Assert.That(store.PickUp(Cup, EntityId.None), Is.EqualTo(ItemPlacementResult.InvalidActor));
+            Assert.That(Apply(world, ItemOperations.PickUp(unknown, Actor)), Is.EqualTo(WorldRuleViolation.UnknownItem));
+            Assert.That(Apply(world, ItemOperations.Drop(unknown, Actor)), Is.EqualTo(WorldRuleViolation.UnknownItem));
+            Assert.That(Apply(world, ItemOperations.PickUp(Cup, EntityId.None)), Is.EqualTo(WorldRuleViolation.InvalidActor));
+            Assert.That(Apply(world, ItemOperations.PlaceInWorld(unknown)), Is.EqualTo(WorldRuleViolation.UnknownEntity),
+                "Only registered item entities can be placed.");
         }
 
         [Test]
@@ -152,18 +153,37 @@ namespace PastFuture.Tests.EditMode.Items
             var drop = service.Drop(new DropItemRequest(OtherActor, Cup));
 
             Assert.That(result.Status, Is.EqualTo(ItemInteractionStatus.RuleRejected));
-            Assert.That(result.PlacementResult, Is.EqualTo(ItemPlacementResult.AlreadyHeld));
-            Assert.That(drop.PlacementResult, Is.EqualTo(ItemPlacementResult.NotHolding));
+            Assert.That(result.Violation, Is.EqualTo(WorldRuleViolation.AlreadyHeld));
+            Assert.That(drop.Status, Is.EqualTo(ItemInteractionStatus.RuleRejected));
+            Assert.That(drop.Violation, Is.EqualTo(WorldRuleViolation.NotHolding));
             Assert.That(service.GetHeldItems(Actor), Is.EqualTo(new[] { Cup }));
         }
 
-        private static (ItemInteractionService service, EntityPresentationRegistry registry) CreateService()
+        private static (ItemInteractionService service, EntityPresentationRegistry registry) CreateService() => CreateService(out _);
+
+        private static (ItemInteractionService service, EntityPresentationRegistry registry) CreateService(out RuntimeWorldState world)
         {
-            var store = new ItemPlacementStore();
-            store.RegisterInWorld(Cup);
-            store.RegisterInWorld(Box);
+            world = CreateWorld();
             var registry = new EntityPresentationRegistry();
-            return (new ItemInteractionService(store, registry), registry);
+            return (new ItemInteractionService(world, registry), registry);
         }
+
+        /// <summary>A world with Cup and Box registered as items lying in the world.</summary>
+        internal static RuntimeWorldState CreateWorld()
+        {
+            var world = new RuntimeWorldState(new SessionId(new Guid("11111111-2222-3333-4444-555555555555")), LoopId.First);
+            var change = world.BeginChange()
+                .Add(EntityOperations.Register(Cup, EntityKind.Item))
+                .Add(ItemOperations.PlaceInWorld(Cup))
+                .Add(EntityOperations.Register(Box, EntityKind.Item))
+                .Add(ItemOperations.PlaceInWorld(Box))
+                .Build();
+            Assert.That(world.Commit(change).IsCommitted, Is.True);
+            return world;
+        }
+
+        /// <summary>Commits one operation and returns the rule it broke, or None.</summary>
+        internal static WorldRuleViolation Apply(RuntimeWorldState world, WorldOperation operation) =>
+            world.Commit(world.BeginChange().Add(operation).Build()).Violation;
     }
 }

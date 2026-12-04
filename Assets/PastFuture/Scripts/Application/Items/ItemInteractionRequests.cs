@@ -1,5 +1,6 @@
 using PastFuture.Application.Entities;
 using PastFuture.Domain.Entities;
+using PastFuture.Domain.World;
 
 namespace PastFuture.Application.Items
 {
@@ -47,28 +48,32 @@ namespace PastFuture.Application.Items
 
         OutOfReach = 2,
 
-        /// <summary>Rejected by the Domain placement rules; see <see cref="ItemInteractionResult.PlacementResult"/>.</summary>
+        /// <summary>Rejected by the Domain placement rules; see <see cref="ItemInteractionResult.Violation"/>.</summary>
         RuleRejected = 3,
+
+        /// <summary>The world changed between planning and commit (ADR-577). Nothing changed; the request may be retried.</summary>
+        Conflict = 4,
     }
 
     public readonly struct ItemInteractionResult
     {
-        public ItemInteractionResult(ItemInteractionStatus status, EntityId item, Domain.Items.ItemPlacementResult placementResult)
+        public ItemInteractionResult(ItemInteractionStatus status, EntityId item, WorldRuleViolation violation)
         {
             Status = status;
             Item = item;
-            PlacementResult = placementResult;
+            Violation = violation;
         }
 
         public ItemInteractionStatus Status { get; }
 
         public EntityId Item { get; }
 
-        public Domain.Items.ItemPlacementResult PlacementResult { get; }
+        /// <summary>The Domain rule that refused the request when <see cref="Status"/> is RuleRejected, else None.</summary>
+        public WorldRuleViolation Violation { get; }
 
         public bool IsCompleted => Status == ItemInteractionStatus.Completed;
 
         public override string ToString() =>
-            Status == ItemInteractionStatus.RuleRejected ? $"{Status}({PlacementResult}) {Item}" : $"{Status} {Item}";
+            Status == ItemInteractionStatus.RuleRejected ? $"{Status}({Violation}) {Item}" : $"{Status} {Item}";
     }
 }

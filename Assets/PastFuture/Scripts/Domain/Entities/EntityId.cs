@@ -5,8 +5,8 @@ namespace PastFuture.Domain.Entities
     /// <summary>
     /// Stable identity of a world entity (Handover 16-2: every entity has a stable ID; ADR-008, ADR-018
     /// titles only). Positive values only; <see cref="None"/> (0) means "no entity".
-    /// The split between content-fixed IDs and per-loop dynamic IDs (ADR-018) and the loop-qualified
-    /// reference <c>LoopEntityRef(SessionId, LoopId, EntityId)</c> (16-15) come with the M2 IdAllocator.
+    /// The numeric bands (content-fixed, test fixture, per-loop dynamic) are in <see cref="EntityIdRanges"/>
+    /// (ADR-577); references that outlive a loop use <see cref="LoopEntityRef"/>.
     /// </summary>
     public readonly struct EntityId : IEquatable<EntityId>, IComparable<EntityId>
     {

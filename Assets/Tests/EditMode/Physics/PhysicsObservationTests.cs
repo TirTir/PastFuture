@@ -6,6 +6,8 @@ using PastFuture.Application.Physics;
 using PastFuture.Domain.Entities;
 using PastFuture.Domain.Items;
 using PastFuture.Domain.Spatial;
+using PastFuture.Domain.World;
+using PastFuture.Tests.EditMode.Items;
 
 namespace PastFuture.Tests.EditMode.Physics
 {
@@ -15,7 +17,7 @@ namespace PastFuture.Tests.EditMode.Physics
     public sealed class PhysicsObservationTests
     {
         private static readonly EntityId Actor = new EntityId(10);
-        private static readonly EntityId Box = new EntityId(21);
+        private static readonly EntityId Box = new EntityId(21); // registered as an item by ItemPlacementTests.CreateWorld
         private static readonly EntityId Table = new EntityId(30);
         private static readonly EntityId Wall = new EntityId(31);
         private static readonly WorldPosition Here = new WorldPosition(1f, 0.15f, 2f);
@@ -30,17 +32,16 @@ namespace PastFuture.Tests.EditMode.Physics
             public string DebugName => EntityId.ToString();
         }
 
-        private ItemPlacementStore _store;
+        private RuntimeWorldState _world;
         private EntityPresentationRegistry _registry;
         private PhysicsObservationProcessor _processor;
 
         [SetUp]
         public void SetUp()
         {
-            _store = new ItemPlacementStore();
-            _store.RegisterInWorld(Box);
+            _world = ItemPlacementTests.CreateWorld();
             _registry = new EntityPresentationRegistry();
-            _processor = new PhysicsObservationProcessor(_store, _registry, logCapacity: 3);
+            _processor = new PhysicsObservationProcessor(_world, _registry, logCapacity: 3);
         }
 
         [Test]
@@ -53,15 +54,15 @@ namespace PastFuture.Tests.EditMode.Physics
         [Test]
         public void ItemPlacementStore_RestingPosition_OnlyForInWorldItems_AndClearedOnPickUp()
         {
-            Assert.That(_store.TryGetRestingPosition(Box, out _), Is.False, "Unknown until observed.");
-            Assert.That(_store.RecordResting(Box, Here), Is.EqualTo(ItemPlacementResult.Completed));
-            Assert.That(_store.TryGetRestingPosition(Box, out var position), Is.True);
+            Assert.That(_world.Items.TryGetRestingPosition(Box, out _), Is.False, "Unknown until observed.");
+            Assert.That(ItemPlacementTests.Apply(_world, ItemOperations.RecordResting(Box, Here)), Is.EqualTo(WorldRuleViolation.None));
+            Assert.That(_world.Items.TryGetRestingPosition(Box, out var position), Is.True);
             Assert.That(position, Is.EqualTo(Here));
 
-            _store.PickUp(Box, Actor);
-            Assert.That(_store.TryGetRestingPosition(Box, out _), Is.False);
-            Assert.That(_store.RecordResting(Box, Here), Is.EqualTo(ItemPlacementResult.NotInWorld));
-            Assert.That(_store.RecordResting(new EntityId(99), Here), Is.EqualTo(ItemPlacementResult.UnknownItem));
+            ItemPlacementTests.Apply(_world, ItemOperations.PickUp(Box, Actor));
+            Assert.That(_world.Items.TryGetRestingPosition(Box, out _), Is.False);
+            Assert.That(ItemPlacementTests.Apply(_world, ItemOperations.RecordResting(Box, Here)), Is.EqualTo(WorldRuleViolation.NotInWorld));
+            Assert.That(ItemPlacementTests.Apply(_world, ItemOperations.RecordResting(new EntityId(99), Here)), Is.EqualTo(WorldRuleViolation.UnknownItem));
         }
 
         [Test]
@@ -71,7 +72,7 @@ namespace PastFuture.Tests.EditMode.Physics
 
             Assert.That(_processor.Submit(Rest(box, Here)), Is.EqualTo(PhysicsObservationStatus.Accepted));
 
-            Assert.That(_store.TryGetRestingPosition(Box, out var position), Is.True);
+            Assert.That(_world.Items.TryGetRestingPosition(Box, out var position), Is.True);
             Assert.That(position, Is.EqualTo(Here));
         }
 
@@ -79,10 +80,10 @@ namespace PastFuture.Tests.EditMode.Physics
         public void Processor_RestForHeldItem_IsRejected_AndChangesNothing()
         {
             var box = Bind(Box);
-            _store.PickUp(Box, Actor);
+            ItemPlacementTests.Apply(_world, ItemOperations.PickUp(Box, Actor));
 
             Assert.That(_processor.Submit(Rest(box, Here)), Is.EqualTo(PhysicsObservationStatus.RuleRejected));
-            Assert.That(_store.TryGetRestingPosition(Box, out _), Is.False);
+            Assert.That(_world.Items.TryGetRestingPosition(Box, out _), Is.False);
             Assert.That(_processor.AcceptedCount, Is.EqualTo(0));
         }
 
@@ -92,7 +93,7 @@ namespace PastFuture.Tests.EditMode.Physics
             var table = Bind(Table);
 
             Assert.That(_processor.Submit(Rest(table, Here)), Is.EqualTo(PhysicsObservationStatus.Accepted));
-            Assert.That(_store.TryGetPlacement(Table, out _), Is.False);
+            Assert.That(_world.Items.TryGetPlacement(Table, out _), Is.False);
         }
 
         [Test]
@@ -107,7 +108,7 @@ namespace PastFuture.Tests.EditMode.Physics
             Assert.That(_processor.Submit(Rest(oldBox, Here)), Is.EqualTo(PhysicsObservationStatus.StaleBinding));
             Assert.That(_processor.Submit(Contact(PhysicsObservationType.ContactBegan, newBox, oldTable)),
                 Is.EqualTo(PhysicsObservationStatus.StaleBinding));
-            Assert.That(_store.TryGetRestingPosition(Box, out _), Is.False);
+            Assert.That(_world.Items.TryGetRestingPosition(Box, out _), Is.False);
             Assert.That(_processor.OpenEpisodeCount, Is.EqualTo(0));
         }
 

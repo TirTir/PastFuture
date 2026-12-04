@@ -1,0 +1,199 @@
+using System;
+using PastFuture.Domain.Entities;
+using PastFuture.Domain.Spatial;
+using PastFuture.Domain.World;
+
+namespace PastFuture.Domain.Items
+{
+    /// <summary>
+    /// Change-set operations on item placement and their rules (ADR-574 rules, ADR-577 pipeline):
+    /// one place per item, a held item cannot be picked up, only the holder can drop, at most
+    /// <see cref="ItemPlacementStore.MaxHeldPerActor"/> items per actor, resting positions only for items
+    /// lying in the world.
+    /// </summary>
+    public static class ItemOperations
+    {
+        /// <summary>
+        /// Puts a registered item into the world. A no-op if the item already has a placement: a scene reload
+        /// must not reset it. Refused if the entity is not registered as an item.
+        /// </summary>
+        public static WorldOperation PlaceInWorld(EntityId item)
+        {
+            if (!item.IsValid)
+            {
+                throw new ArgumentException("Item must be a valid entity.", nameof(item));
+            }
+
+            return new PlaceInWorldOperation(item);
+        }
+
+        public static WorldOperation PickUp(EntityId item, EntityId actor) => new PickUpOperation(item, actor);
+
+        public static WorldOperation Drop(EntityId item, EntityId actor) => new DropOperation(item, actor);
+
+        /// <summary>
+        /// Records where an in-world item came to rest (a physics result, ADR-575). Refused for held items:
+        /// an observation that arrives after a pick-up describes a state that no longer exists.
+        /// A no-op if the position is the same as the recorded one.
+        /// </summary>
+        public static WorldOperation RecordResting(EntityId item, WorldPosition position) => new RecordRestingOperation(item, position);
+
+        private static void SetPlacement(RuntimeWorldState world, WorldOperationContext context, EntityId item, ItemPlacement placement)
+        {
+            var store = world.Items;
+            var before = store.GetPlacementOrNull(item);
+            store.SetPlacement(item, placement);
+            context.RecordUndo(() => store.SetPlacement(item, before));
+        }
+
+        private static void SetResting(RuntimeWorldState world, WorldOperationContext context, EntityId item, WorldPosition? position)
+        {
+            var store = world.Items;
+            var before = store.GetRestingPositionOrNull(item);
+            if (Nullable.Equals(before, position))
+            {
+                return;
+            }
+
+            store.SetRestingPosition(item, position);
+            context.RecordUndo(() => store.SetRestingPosition(item, before));
+        }
+
+        private sealed class PlaceInWorldOperation : WorldOperation
+        {
+            private readonly EntityId _item;
+
+            public PlaceInWorldOperation(EntityId item) => _item = item;
+
+            internal override WorldRuleViolation Apply(RuntimeWorldState world, WorldOperationContext context)
+            {
+                if (!world.Entities.TryGetKind(_item, out var kind))
+                {
+                    return WorldRuleViolation.UnknownEntity;
+                }
+
+                if (kind != EntityKind.Item)
+                {
+                    return WorldRuleViolation.EntityKindMismatch;
+                }
+
+                if (world.Items.TryGetPlacement(_item, out _))
+                {
+                    return WorldRuleViolation.None;
+                }
+
+                SetPlacement(world, context, _item, ItemPlacement.InWorld);
+                context.Emit(WorldEventType.ItemPlacedInWorld, _item);
+                return WorldRuleViolation.None;
+            }
+        }
+
+        private sealed class PickUpOperation : WorldOperation
+        {
+            private readonly EntityId _item;
+            private readonly EntityId _actor;
+
+            public PickUpOperation(EntityId item, EntityId actor)
+            {
+                _item = item;
+                _actor = actor;
+            }
+
+            internal override WorldRuleViolation Apply(RuntimeWorldState world, WorldOperationContext context)
+            {
+                if (!_actor.IsValid)
+                {
+                    return WorldRuleViolation.InvalidActor;
+                }
+
+                if (!world.Items.TryGetPlacement(_item, out var placement))
+                {
+                    return WorldRuleViolation.UnknownItem;
+                }
+
+                if (placement.Kind == ItemPlacementKind.HeldBy)
+                {
+                    return WorldRuleViolation.AlreadyHeld;
+                }
+
+                if (world.Items.CountHeldBy(_actor) >= ItemPlacementStore.MaxHeldPerActor)
+                {
+                    return WorldRuleViolation.HandsFull;
+                }
+
+                SetPlacement(world, context, _item, ItemPlacement.HeldBy(_actor));
+                SetResting(world, context, _item, null);
+                context.Emit(WorldEventType.ItemPickedUp, _item, _actor);
+                return WorldRuleViolation.None;
+            }
+        }
+
+        private sealed class DropOperation : WorldOperation
+        {
+            private readonly EntityId _item;
+            private readonly EntityId _actor;
+
+            public DropOperation(EntityId item, EntityId actor)
+            {
+                _item = item;
+                _actor = actor;
+            }
+
+            internal override WorldRuleViolation Apply(RuntimeWorldState world, WorldOperationContext context)
+            {
+                if (!_actor.IsValid)
+                {
+                    return WorldRuleViolation.InvalidActor;
+                }
+
+                if (!world.Items.TryGetPlacement(_item, out var placement))
+                {
+                    return WorldRuleViolation.UnknownItem;
+                }
+
+                if (placement.Kind != ItemPlacementKind.HeldBy || placement.Holder != _actor)
+                {
+                    return WorldRuleViolation.NotHolding;
+                }
+
+                SetPlacement(world, context, _item, ItemPlacement.InWorld);
+                context.Emit(WorldEventType.ItemDropped, _item, _actor);
+                return WorldRuleViolation.None;
+            }
+        }
+
+        private sealed class RecordRestingOperation : WorldOperation
+        {
+            private readonly EntityId _item;
+            private readonly WorldPosition _position;
+
+            public RecordRestingOperation(EntityId item, WorldPosition position)
+            {
+                _item = item;
+                _position = position;
+            }
+
+            internal override WorldRuleViolation Apply(RuntimeWorldState world, WorldOperationContext context)
+            {
+                if (!world.Items.TryGetPlacement(_item, out var placement))
+                {
+                    return WorldRuleViolation.UnknownItem;
+                }
+
+                if (placement.Kind != ItemPlacementKind.InWorld)
+                {
+                    return WorldRuleViolation.NotInWorld;
+                }
+
+                if (world.Items.TryGetRestingPosition(_item, out var current) && current.Equals(_position))
+                {
+                    return WorldRuleViolation.None;
+                }
+
+                SetResting(world, context, _item, _position);
+                context.Emit(WorldEventType.ItemCameToRest, _item);
+                return WorldRuleViolation.None;
+            }
+        }
+    }
+}
