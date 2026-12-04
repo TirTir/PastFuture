@@ -2,6 +2,7 @@ using System;
 using PastFuture.Presentation.Player;
 using PastFuture.UnityAdapters.Entities;
 using PastFuture.UnityAdapters.Items;
+using PastFuture.UnityAdapters.Physics;
 using PastFuture.UnityAdapters.Player;
 
 namespace PastFuture.Editor.Dev
@@ -190,6 +191,7 @@ namespace PastFuture.Editor.Dev
             body.collisionDetectionMode = UnityEngine.CollisionDetectionMode.ContinuousDynamic;
             AddEntityView(item, entityId);
             item.AddComponent<ItemView>();
+            item.AddComponent<PhysicsObservationReporter>();
         }
 
         private static void AddEntityView(UnityEngine.GameObject target, long entityId)

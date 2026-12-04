@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using PastFuture.Domain.Entities;
+using PastFuture.Domain.Spatial;
 
 namespace PastFuture.Domain.Items
 {
@@ -17,6 +18,10 @@ namespace PastFuture.Domain.Items
         public const int MaxHeldPerActor = 1;
 
         private readonly Dictionary<EntityId, ItemPlacement> _placements = new Dictionary<EntityId, ItemPlacement>();
+
+        // Where an in-world item last came to rest, from physics observations (ADR-575). Unknown until reported;
+        // cleared when the item is picked up, because a held item is not lying anywhere.
+        private readonly Dictionary<EntityId, WorldPosition> _restingPositions = new Dictionary<EntityId, WorldPosition>();
 
         public int Count => _placements.Count;
 
@@ -41,6 +46,29 @@ namespace PastFuture.Domain.Items
         }
 
         public bool TryGetPlacement(EntityId item, out ItemPlacement placement) => _placements.TryGetValue(item, out placement);
+
+        /// <summary>Last observed resting position of an in-world item; false while unknown or held.</summary>
+        public bool TryGetRestingPosition(EntityId item, out WorldPosition position) => _restingPositions.TryGetValue(item, out position);
+
+        /// <summary>
+        /// Records where an in-world item came to rest (a physics result, ADR-575). Rejected for held items:
+        /// an observation that arrives after a pick-up describes a state that no longer exists.
+        /// </summary>
+        public ItemPlacementResult RecordResting(EntityId item, WorldPosition position)
+        {
+            if (!_placements.TryGetValue(item, out var placement))
+            {
+                return ItemPlacementResult.UnknownItem;
+            }
+
+            if (placement.Kind != ItemPlacementKind.InWorld)
+            {
+                return ItemPlacementResult.NotInWorld;
+            }
+
+            _restingPositions[item] = position;
+            return ItemPlacementResult.Completed;
+        }
 
         /// <summary>Inventory as a projection of placements (16-2), sorted by ID.</summary>
         public IReadOnlyList<EntityId> GetHeldItems(EntityId actor)
@@ -82,6 +110,7 @@ namespace PastFuture.Domain.Items
             }
 
             _placements[item] = ItemPlacement.HeldBy(actor);
+            _restingPositions.Remove(item);
             return ItemPlacementResult.Completed;
         }
 

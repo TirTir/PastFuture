@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using PastFuture.Application.Entities;
 using PastFuture.Application.Items;
+using PastFuture.Application.Physics;
 using PastFuture.Presentation.Player;
 using PastFuture.UnityAdapters.Items;
+using PastFuture.UnityAdapters.Physics;
 
 namespace PastFuture.Bootstrap
 {
@@ -11,19 +13,23 @@ namespace PastFuture.Bootstrap
     /// Scene step of the composition (Handover 16-17 "Scene → bindings"; ADR-574). For each loaded scene,
     /// after <see cref="UnityAdapters.Entities.SceneEntityBinder"/> has bound its views:
     /// declares the scene's items to the item service (M1 only) and hands services to the views that
-    /// need them through <c>Initialize</c> (Manual DI, ADR-569).
+    /// need them through <c>Initialize</c> (Manual DI, ADR-569): physics reporters get the observation
+    /// sink (ADR-575), players get the item service.
     /// Subscribe it after the entity binder so it runs second.
     /// </summary>
     internal sealed class ScenePresentationInitializer : IDisposable
     {
         private readonly ItemInteractionService _items;
         private readonly IEntityPresentationRegistry _presentations;
+        private readonly IPhysicsObservationSink _physics;
+        private readonly List<PhysicsObservationReporter> _reporterBuffer = new List<PhysicsObservationReporter>();
         private readonly List<ItemView> _itemBuffer = new List<ItemView>();
         private readonly List<PlayerItemInteraction> _playerBuffer = new List<PlayerItemInteraction>();
         private bool _disposed;
 
-        public ScenePresentationInitializer(ItemInteractionService items, IEntityPresentationRegistry presentations)
+        public ScenePresentationInitializer(ItemInteractionService items, IEntityPresentationRegistry presentations, IPhysicsObservationSink physics)
         {
+            _physics = physics ?? throw new ArgumentNullException(nameof(physics));
             _items = items ?? throw new ArgumentNullException(nameof(items));
             _presentations = presentations ?? throw new ArgumentNullException(nameof(presentations));
             UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnSceneLoaded;
@@ -58,6 +64,17 @@ namespace PastFuture.Bootstrap
                 }
             }
 
+            // Physics reporters after the items exist in the Domain, so their first rest can be recorded.
+            foreach (var root in scene.GetRootGameObjects())
+            {
+                _reporterBuffer.Clear();
+                root.GetComponentsInChildren(true, _reporterBuffer);
+                foreach (var reporter in _reporterBuffer)
+                {
+                    reporter.Initialize(_physics);
+                }
+            }
+
             // Players last, so that held items found in the Domain can be shown on the new rig.
             foreach (var root in scene.GetRootGameObjects())
             {
@@ -70,6 +87,7 @@ namespace PastFuture.Bootstrap
             }
 
             _itemBuffer.Clear();
+            _reporterBuffer.Clear();
             _playerBuffer.Clear();
         }
 

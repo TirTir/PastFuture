@@ -47,6 +47,9 @@ namespace PastFuture.Application.Items
 
         public IReadOnlyList<EntityId> GetHeldItems(EntityId actor) => _store.GetHeldItems(actor);
 
+        /// <summary>Where an in-world item last came to rest, as reported by physics (ADR-575).</summary>
+        public bool TryGetRestingPosition(EntityId item, out Domain.Spatial.WorldPosition position) => _store.TryGetRestingPosition(item, out position);
+
         public ItemInteractionResult PickUp(PickUpItemRequest request)
         {
             var item = request.ItemBinding.EntityId;

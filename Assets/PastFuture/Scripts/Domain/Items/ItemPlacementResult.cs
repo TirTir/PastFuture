@@ -14,5 +14,8 @@ namespace PastFuture.Domain.Items
 
         /// <summary>The actor tried to drop an item it does not hold.</summary>
         NotHolding = 5,
+
+        /// <summary>A resting position was reported for an item that is not lying in the world.</summary>
+        NotInWorld = 6,
     }
 }
