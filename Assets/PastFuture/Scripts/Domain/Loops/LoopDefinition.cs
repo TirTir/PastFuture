@@ -19,6 +19,12 @@ namespace PastFuture.Domain.Loops
         /// without an ability exists is undecided (Handover 1절, GDD 5.1).
         /// </summary>
         NotOfferedTestOnly = 2,
+
+        /// <summary>
+        /// Test fixtures only (ADR-583): the loop's single defined ability is already chosen, no choice is offered, its
+        /// selection object is not placed and its initial effect does not run. Lets a test room use an ability at once.
+        /// </summary>
+        PreselectedTestOnly = 3,
     }
 
     /// <summary>
@@ -66,6 +72,11 @@ namespace PastFuture.Domain.Loops
             if (selectionPolicy == AbilitySelectionPolicy.NotOfferedTestOnly && _abilities.Length > 0)
             {
                 throw new ArgumentException("A loop without a choice offers no abilities.", nameof(abilities));
+            }
+
+            if (selectionPolicy == AbilitySelectionPolicy.PreselectedTestOnly && _abilities.Length != 1)
+            {
+                throw new ArgumentException("A preselected test loop defines exactly one ability.", nameof(abilities));
             }
 
             var abilityIds = new HashSet<AbilityId>();

@@ -21,6 +21,9 @@ namespace PastFuture.Domain.Items
         // cleared when the item is picked up, because a held item is not lying anywhere.
         private readonly Dictionary<EntityId, WorldPosition> _restingPositions = new Dictionary<EntityId, WorldPosition>();
 
+        // Mass of each item whose mass is known (ADR-583). Declared once; unknown masses stay unknown.
+        private readonly Dictionary<EntityId, ItemMass> _masses = new Dictionary<EntityId, ItemMass>();
+
         internal ItemPlacementStore()
         {
         }
@@ -31,6 +34,9 @@ namespace PastFuture.Domain.Items
 
         /// <summary>Last observed resting position of an in-world item; false while unknown or held.</summary>
         public bool TryGetRestingPosition(EntityId item, out WorldPosition position) => _restingPositions.TryGetValue(item, out position);
+
+        /// <summary>The item's mass, if it was declared (ADR-583).</summary>
+        public bool TryGetMass(EntityId item, out ItemMass mass) => _masses.TryGetValue(item, out mass);
 
         /// <summary>Inventory as a projection of placements (16-2), sorted by ID.</summary>
         public IReadOnlyList<EntityId> GetHeldItems(EntityId actor)
@@ -85,6 +91,19 @@ namespace PastFuture.Domain.Items
             else
             {
                 _restingPositions.Remove(item);
+            }
+        }
+
+        /// <summary>Sets or, with null, removes the mass. Change-set operations only.</summary>
+        internal void SetMass(EntityId item, ItemMass? mass)
+        {
+            if (mass.HasValue)
+            {
+                _masses[item] = mass.Value;
+            }
+            else
+            {
+                _masses.Remove(item);
             }
         }
 

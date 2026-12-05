@@ -26,7 +26,8 @@ namespace PastFuture.Tests.PlayMode.Entities
         private static readonly EntityId Table = new EntityId(900101);
         private static readonly EntityId Cup = new EntityId(900201);
         private static readonly EntityId Box = new EntityId(900202);
-        private const int ViewsInTestRoom = 4;
+        private static readonly EntityId HeavyCrate = new EntityId(900203); // ADR-583
+        private const int ViewsInTestRoom = 5;
 
         private SceneEntityBinder _binder;
 
@@ -63,7 +64,7 @@ namespace PastFuture.Tests.PlayMode.Entities
             _binder = new SceneEntityBinder(registry);
 
             var views = AllViews();
-            Assert.That(views.Select(v => v.EntityId), Is.EquivalentTo(new[] { Player, Table, Cup, Box }));
+            Assert.That(views.Select(v => v.EntityId), Is.EquivalentTo(new[] { Player, Table, Cup, Box, HeavyCrate }));
             Assert.That(views.All(v => v.IsBound), Is.True);
             Assert.That(registry.Count, Is.EqualTo(ViewsInTestRoom));
             foreach (var view in views)

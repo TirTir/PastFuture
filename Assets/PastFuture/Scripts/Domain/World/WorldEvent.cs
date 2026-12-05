@@ -17,6 +17,18 @@ namespace PastFuture.Domain.World
 
         /// <summary>Subject: the selected object; related: the selector. The initial effect has run (ADR-582).</summary>
         AbilityInitialEffectCompleted = 7,
+
+        /// <summary>Subject: the target item; related: the actor. Telekinetic control began (ADR-583).</summary>
+        AbilityActivationStarted = 8,
+
+        /// <summary>Subject: the target item; related: the actor. The control ended; the reason is in the activation history.</summary>
+        AbilityActivationEnded = 9,
+
+        /// <summary>Subject: the target item. A one-time physical effect was requested from the physics adapter (ADR-584).</summary>
+        PhysicalEffectRequested = 10,
+
+        /// <summary>Subject: the target item. The physics adapter reported the effect's outcome (ADR-584).</summary>
+        PhysicalEffectCompleted = 11,
     }
 
     /// <summary>

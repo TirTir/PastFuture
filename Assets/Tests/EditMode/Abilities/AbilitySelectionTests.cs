@@ -16,7 +16,8 @@ using PastFuture.Domain.World;
 namespace PastFuture.Tests.EditMode.Abilities
 {
     // The start-room choice and its initial effect (ADR-582). LOOP_T004~T007 are Handover IDs; the other tests have no
-    // Handover ID.
+    // Handover ID. Since AB_009 has its real initial effect (ADR-584), tests that plug in their own effect use the clock
+    // (AB_001), which has none.
     [Category("Abilities")]
     public sealed class AbilitySelectionTests
     {
@@ -24,6 +25,7 @@ namespace PastFuture.Tests.EditMode.Abilities
         private static readonly EntityId Paper = new EntityId(107);
         private static readonly EntityId PencilHolder = new EntityId(109);
         private static readonly AbilityId Telekinesis = new AbilityId("AB_009");
+        private static readonly AbilityId TimeControl = new AbilityId("AB_001");
 
         private LoopRuntime _loop;
         private List<WorldEvent> _events;
@@ -91,7 +93,8 @@ namespace PastFuture.Tests.EditMode.Abilities
             _loop.Simulation.Tick(0);
 
             Assert.That(store.Status, Is.EqualTo(AbilitySelectionStatus.Completed));
-            Assert.That(store.InitialEffectOutcome, Is.EqualTo(InitialAbilityEffectOutcome.NoEffectDefined), "No effect exists before step 5.");
+            Assert.That(store.InitialEffectOutcome, Is.EqualTo(InitialAbilityEffectOutcome.Applied), "AB_009's lift was approved (ADR-584).");
+            Assert.That(_loop.World.PhysicalEffects.GetPending().Select(r => r.Target), Is.EqualTo(new[] { PencilHolder }));
             Assert.That(store.InitialEffectTime, Is.EqualTo(GameTime.Start));
             Assert.That(_loop.Lifecycle, Is.EqualTo(LoopLifecycleState.Running));
             Assert.That(_loop.Abilities.IsHoldingTime, Is.False);
@@ -122,17 +125,17 @@ namespace PastFuture.Tests.EditMode.Abilities
         public void LOOP_T007_RepeatedChoice_NeverRepeatsTheInitialEffect()
         {
             var effect = new CountingEffect();
-            _loop.Abilities.RegisterInitialEffect(Telekinesis, effect);
-            var submission = _loop.Abilities.Select(Player, PencilHolder);
+            _loop.Abilities.RegisterInitialEffect(TimeControl, effect);
+            var submission = _loop.Abilities.Select(Player, Clock);
             _loop.Simulation.Tick(0);
             _loop.Simulation.Tick(0);
             Assert.That(effect.Runs, Is.EqualTo(1));
             Assert.That(_loop.World.Abilities.InitialEffectOutcome, Is.EqualTo(InitialAbilityEffectOutcome.Applied));
 
-            Assert.That(_loop.Simulation.Submit(submission.Id, CommandSource.Player, Player, new SelectAbilityCommand(PencilHolder)).Status,
+            Assert.That(_loop.Simulation.Submit(submission.Id, CommandSource.Player, Player, new SelectAbilityCommand(Clock)).Status,
                 Is.EqualTo(CommandSubmissionStatus.AlreadyProcessed), "Resubmitting the same request does not run it again.");
-            var again = _loop.Abilities.Select(Player, PencilHolder);
-            var other = _loop.Abilities.Select(Player, Clock);
+            var again = _loop.Abilities.Select(Player, Clock);
+            var other = _loop.Abilities.Select(Player, PencilHolder);
             for (var i = 0; i < 3; i++)
             {
                 _loop.Simulation.Tick(0.5);
@@ -142,7 +145,7 @@ namespace PastFuture.Tests.EditMode.Abilities
             Assert.That(Violation(other), Is.EqualTo(WorldRuleViolation.AbilityAlreadySelected));
             Assert.That(effect.Runs, Is.EqualTo(1));
             Assert.That(_events.Count(e => e.Type == WorldEventType.AbilityInitialEffectCompleted), Is.EqualTo(1));
-            Assert.That(_loop.World.Abilities.Selected, Is.EqualTo(Telekinesis));
+            Assert.That(_loop.World.Abilities.Selected, Is.EqualTo(TimeControl));
         }
 
         [Test]
@@ -187,8 +190,8 @@ namespace PastFuture.Tests.EditMode.Abilities
         public void InitialEffect_CommitsWithItsCompletion_OrRecordsTheRefusedAttempt()
         {
             var revisionBefore = _loop.World.Revision;
-            _loop.Abilities.RegisterInitialEffect(Telekinesis, new DelegateEffect(c => c.Change.Add(EntityOperations.Register(new EntityId(500), EntityKind.Item))));
-            _loop.Abilities.Select(Player, PencilHolder);
+            _loop.Abilities.RegisterInitialEffect(TimeControl, new DelegateEffect(c => c.Change.Add(EntityOperations.Register(new EntityId(500), EntityKind.Item))));
+            _loop.Abilities.Select(Player, Clock);
             _loop.Simulation.Tick(0);
             _loop.Simulation.Tick(0);
 
@@ -198,10 +201,10 @@ namespace PastFuture.Tests.EditMode.Abilities
 
             using (var refused = NewLoop("55555555-0000-0000-0000-000000000003"))
             {
-                refused.Abilities.RegisterInitialEffect(Telekinesis, new DelegateEffect(c => c.Change
+                refused.Abilities.RegisterInitialEffect(TimeControl, new DelegateEffect(c => c.Change
                     .Add(EntityOperations.Register(new EntityId(501), EntityKind.Item))
                     .Add(ItemOperations.PickUp(new EntityId(999), c.Selector))));
-                refused.Abilities.Select(refused.Protagonist, PencilHolder);
+                refused.Abilities.Select(refused.Protagonist, Clock);
                 refused.Simulation.Tick(0);
                 refused.Simulation.Tick(0);
 
@@ -216,8 +219,8 @@ namespace PastFuture.Tests.EditMode.Abilities
         [Test]
         public void ThrowingInitialEffect_IsRecorded_ReportedAtTheEndOfTheTick_AndTheLoopStillRuns()
         {
-            _loop.Abilities.RegisterInitialEffect(Telekinesis, new DelegateEffect(c => throw new InvalidOperationException("boom")));
-            _loop.Abilities.Select(Player, PencilHolder);
+            _loop.Abilities.RegisterInitialEffect(TimeControl, new DelegateEffect(c => throw new InvalidOperationException("boom")));
+            _loop.Abilities.Select(Player, Clock);
             _loop.Simulation.Tick(0);
 
             var error = Assert.Throws<AggregateException>(() => _loop.Simulation.Tick(0));
@@ -233,8 +236,10 @@ namespace PastFuture.Tests.EditMode.Abilities
         public void InitialEffects_AreRegisteredOncePerDefinedAbility()
         {
             Assert.Throws<ArgumentException>(() => _loop.Abilities.RegisterInitialEffect(new AbilityId("AB_010"), new CountingEffect()));
-            _loop.Abilities.RegisterInitialEffect(Telekinesis, new CountingEffect());
-            Assert.Throws<InvalidOperationException>(() => _loop.Abilities.RegisterInitialEffect(Telekinesis, new CountingEffect()));
+            Assert.Throws<InvalidOperationException>(() => _loop.Abilities.RegisterInitialEffect(Telekinesis, new CountingEffect()),
+                "The loop registers AB_009's own effect (ADR-584).");
+            _loop.Abilities.RegisterInitialEffect(TimeControl, new CountingEffect());
+            Assert.Throws<InvalidOperationException>(() => _loop.Abilities.RegisterInitialEffect(TimeControl, new CountingEffect()));
         }
 
         [Test]

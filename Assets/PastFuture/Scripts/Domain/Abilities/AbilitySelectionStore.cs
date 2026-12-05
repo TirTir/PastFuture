@@ -42,6 +42,12 @@ namespace PastFuture.Domain.Abilities
 
         /// <summary>The effect handler threw; the completion is recorded so the loop does not stay blocked.</summary>
         HandlerFault = 4,
+
+        /// <summary>
+        /// Test fixtures only: the ability was preselected by the definition and no initial effect ran (ADR-583,
+        /// <see cref="AbilitySelectionStatus.Completed"/> without a choice).
+        /// </summary>
+        SkippedTestOnly = 5,
     }
 
     /// <summary>
@@ -169,6 +175,9 @@ namespace PastFuture.Domain.Abilities
 
             internal State NotOffered(EntityId selector) =>
                 new State(AbilitySelectionStatus.NotOffered, selector, Array.Empty<AbilityOption>(), Selected, SelectedItem, SelectionCommand, SelectionTime, InitialEffectOutcome, InitialEffectViolation, InitialEffectTime);
+
+            internal State Preselected(EntityId selector, AbilityId ability, GameTime time) =>
+                new State(AbilitySelectionStatus.Completed, selector, Array.Empty<AbilityOption>(), ability, EntityId.None, CommandId.None, time, InitialAbilityEffectOutcome.SkippedTestOnly, WorldRuleViolation.None, time);
 
             internal State Chosen(AbilityOption option, CommandId command, GameTime time) =>
                 new State(AbilitySelectionStatus.ApplyingInitialEffect, Selector, Options, option.Ability, option.SelectionItem, command, time, InitialEffectOutcome, InitialEffectViolation, InitialEffectTime);

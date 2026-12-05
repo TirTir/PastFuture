@@ -30,6 +30,7 @@ namespace PastFuture.Presentation.Player
         private UnityEngine.InputSystem.InputAction _look;
         private UnityEngine.InputSystem.InputAction _sprint;
         private UnityEngine.InputSystem.InputAction _interact;
+        private UnityEngine.InputSystem.InputAction _telekinesis;
         private UnityEngine.InputSystem.InputAction _releaseCursor;
         private UnityEngine.InputSystem.InputAction _captureCursor;
         private FirstPersonLookState _lookState;
@@ -51,6 +52,12 @@ namespace PastFuture.Presentation.Player
         /// </summary>
         public bool InteractPressedThisFrame => _ready && _inputCaptured && _interact.WasPressedThisFrame();
 
+        /// <summary>
+        /// True in the frame the Telekinesis key (F) went down while input is captured. A discrete action (16-8): the
+        /// consumer turns it into one begin or end request (ADR-583).
+        /// </summary>
+        public bool TelekinesisPressedThisFrame => _ready && _inputCaptured && _telekinesis.WasPressedThisFrame();
+
         private void Awake()
         {
             if (controls == null || motor == null || cameraPivot == null)
@@ -70,6 +77,7 @@ namespace PastFuture.Presentation.Player
             _look = _gameplay.FindAction("Look", throwIfNotFound: true);
             _sprint = _gameplay.FindAction("Sprint", throwIfNotFound: true);
             _interact = _interaction.FindAction("Interact", throwIfNotFound: true);
+            _telekinesis = _interaction.FindAction("Telekinesis", throwIfNotFound: true);
             _releaseCursor = _ui.FindAction("ReleaseCursor", throwIfNotFound: true);
             _captureCursor = _ui.FindAction("CaptureCursor", throwIfNotFound: true);
             _lookState = new FirstPersonLookState(motor.transform.eulerAngles.y, cameraPivot.localEulerAngles.x, look);

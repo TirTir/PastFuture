@@ -99,7 +99,8 @@ namespace PastFuture.Tests.PlayMode.Simulation
         }
 
         // ADR-581: until a start-room scene exists the running game starts Loop 001 from the test-room definition: no
-        // ability choice, so time is not held, and the room's player entity is the protagonist actor.
+        // ability choice, so time is not held, and the room's player entity is the protagonist actor. Since ADR-583 the
+        // definition preselects AB_009 so the room can use telekinesis.
         [UnityTest]
         public IEnumerator Bootstrapper_StartsLoop001_FromTheTestRoomDefinition()
         {
@@ -115,6 +116,8 @@ namespace PastFuture.Tests.PlayMode.Simulation
             Assert.That(_root.Simulation.Clock.IsHeld, Is.False);
             Assert.That(_root.World.Entities.TryGetKind(new EntityId(900001), out var kind), Is.True);
             Assert.That(kind, Is.EqualTo(EntityKind.Actor));
+            Assert.That(_root.World.Abilities.Selected.Value, Is.EqualTo("AB_009"));
+            Assert.That(_root.World.Abilities.Selector, Is.EqualTo(new EntityId(900001)));
         }
 
         private IEnumerator MeasureFall(ItemView box, FallMeasurement result)

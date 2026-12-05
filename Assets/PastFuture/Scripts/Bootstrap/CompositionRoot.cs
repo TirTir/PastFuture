@@ -1,4 +1,5 @@
 using System;
+using PastFuture.Application.Abilities;
 using PastFuture.Application.Entities;
 using PastFuture.Application.Items;
 using PastFuture.Application.Lifecycle;
@@ -7,6 +8,7 @@ using PastFuture.Application.Physics;
 using PastFuture.Application.Simulation;
 using PastFuture.Domain.World;
 using PastFuture.UnityAdapters.Entities;
+using PastFuture.UnityAdapters.Physics;
 
 namespace PastFuture.Bootstrap
 {
@@ -17,10 +19,10 @@ namespace PastFuture.Bootstrap
     /// So far it creates the Application scope, the entity presentation registry (ADR-573), a new
     /// <see cref="SessionRuntime"/> and its Loop 001 (ADR-581; the loop builds its <see cref="RuntimeWorldState"/>, clock,
     /// <see cref="SimulationCoordinator"/> and ability choice), the item handler (ADR-574) and the physics observation
-    /// processor (ADR-575), which both commit through the coordinator. Until a start-room scene exists the session uses the
-    /// test-fixture definition of the M1 test room (<see cref="DevelopmentContent"/>, no ability choice). Scene work starts
-    /// only when
-    /// <see cref="StartSceneBindings"/> is called from the running game.
+    /// processor (ADR-575), which both commit through the coordinator, the telekinesis requests (ADR-583) and the one-time
+    /// physical effects with their Unity applier (ADR-584). Until a start-room scene exists the session uses the
+    /// test-fixture definition of the M1 test room (<see cref="DevelopmentContent"/>: no choice, AB_009 preselected).
+    /// Scene work starts only when <see cref="StartSceneBindings"/> is called from the running game.
     /// </summary>
     public sealed class CompositionRoot : IDisposable
     {
@@ -36,6 +38,9 @@ namespace PastFuture.Bootstrap
             Simulation = Loop.Simulation;
             Items = new ItemInteractionService(Simulation, EntityPresentations);
             PhysicsObservations = new PhysicsObservationProcessor(Simulation, EntityPresentations);
+            Telekinesis = new TelekinesisService(Simulation, EntityPresentations);
+            PhysicalEffects = new PhysicalEffectService(Simulation, EntityPresentations);
+            PhysicalEffectApplier = new PhysicalEffectApplier(PhysicalEffects, EntityPresentations);
         }
 
         public LifetimeScope ApplicationScope { get; }
@@ -61,6 +66,15 @@ namespace PastFuture.Bootstrap
         /// <summary>Where physics adapters submit observations (ADR-575).</summary>
         public PhysicsObservationProcessor PhysicsObservations { get; }
 
+        /// <summary>Telekinesis (AB_009) requests from the player (ADR-583).</summary>
+        public TelekinesisService Telekinesis { get; }
+
+        /// <summary>One-time physical effects approved by the Domain (ADR-584).</summary>
+        public PhysicalEffectService PhysicalEffects { get; }
+
+        /// <summary>Applies <see cref="PhysicalEffects"/> to bound item views; stepped by the GameBootstrapper's FixedUpdate.</summary>
+        public PhysicalEffectApplier PhysicalEffectApplier { get; }
+
         /// <summary>
         /// Binds the views of every loaded scene and of each scene loaded later, then initializes
         /// scene views with services. Separate from the constructor so that creating a root in
@@ -75,7 +89,7 @@ namespace PastFuture.Bootstrap
 
             // Order matters: both subscribe to sceneLoaded and the initializer needs bound views.
             _sceneEntityBinder = ApplicationScope.Register(new SceneEntityBinder(EntityPresentations));
-            ApplicationScope.Register(new ScenePresentationInitializer(Items, EntityPresentations, PhysicsObservations));
+            ApplicationScope.Register(new ScenePresentationInitializer(Items, EntityPresentations, PhysicsObservations, Telekinesis));
         }
 
         public void Dispose()

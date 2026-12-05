@@ -5,7 +5,9 @@ namespace PastFuture.UnityAdapters.Items
     /// <summary>
     /// Presentation of a pick-up-able item (ADR-574). Shows the placement that the Domain decided:
     /// held (kinematic, no collider, attached to a hold anchor) or in the world (simulated rigidbody).
-    /// It never decides placement itself.
+    /// It never decides placement itself. Also carries out approved physical work on the body (ADR-583, ADR-584):
+    /// telekinetic control (no gravity, driven towards a target point, collisions stay on) and a one-time lift.
+    /// Provisional tuning values; none come from the GDD.
     /// </summary>
     [UnityEngine.DisallowMultipleComponent]
     [UnityEngine.RequireComponent(typeof(EntityView))]
@@ -20,6 +22,21 @@ namespace PastFuture.UnityAdapters.Items
 
         /// <summary>True while shown as held.</summary>
         public bool IsShownHeld { get; private set; }
+
+        /// <summary>Speed (m/s) per metre of distance to the target point while under telekinesis. Provisional.</summary>
+        public const float TelekinesisGain = 8f;
+
+        /// <summary>Top speed (m/s) of an item under telekinesis. Provisional.</summary>
+        public const float TelekinesisMaxSpeed = 6f;
+
+        /// <summary>Upward speed change (m/s) of the one-time telekinetic lift: about 0.3 m up and back. Provisional.</summary>
+        public const float LiftSpeed = 2.5f;
+
+        /// <summary>True while a telekinetic control drives the body (gravity off, collisions on).</summary>
+        public bool IsUnderTelekinesis { get; private set; }
+
+        /// <summary>The body's mass in kilograms, which the scene declares to the Domain (ADR-583).</summary>
+        public float Mass => (_body != null ? _body : GetComponent<UnityEngine.Rigidbody>()).mass;
 
         private void Awake()
         {
@@ -60,6 +77,65 @@ namespace PastFuture.UnityAdapters.Items
             _body.linearVelocity = UnityEngine.Vector3.zero;
             _body.angularVelocity = UnityEngine.Vector3.zero;
             IsShownHeld = false;
+        }
+
+        /// <summary>Starts showing telekinetic control: gravity off, physics and collisions stay on.</summary>
+        public void BeginTelekinesis()
+        {
+            if (IsUnderTelekinesis)
+            {
+                return;
+            }
+
+            _body.useGravity = false;
+            _body.WakeUp();
+            IsUnderTelekinesis = true;
+        }
+
+        /// <summary>Ends telekinetic control: gravity back on; physics takes over from where the item is.</summary>
+        public void EndTelekinesis()
+        {
+            if (!IsUnderTelekinesis)
+            {
+                return;
+            }
+
+            _body.useGravity = true;
+            _body.WakeUp();
+            IsUnderTelekinesis = false;
+        }
+
+        /// <summary>
+        /// One physics step of telekinetic control: sets the velocity towards <paramref name="target"/> (proportional to the
+        /// distance, capped) and damps spin. Collisions are resolved by the physics engine, so walls stop the item.
+        /// </summary>
+        public void DriveTowards(UnityEngine.Vector3 target)
+        {
+            if (!IsUnderTelekinesis || _body.isKinematic)
+            {
+                return;
+            }
+
+            var velocity = (target - _body.position) * TelekinesisGain;
+            _body.linearVelocity = UnityEngine.Vector3.ClampMagnitude(velocity, TelekinesisMaxSpeed);
+            _body.angularVelocity *= 0.9f;
+        }
+
+        /// <summary>
+        /// The one-time telekinetic lift (ADR-584): an upward speed change and a slight tilt; gravity brings the item down.
+        /// Returns false, and does nothing, when the item is not free to move (held).
+        /// </summary>
+        public bool TryApplyLift()
+        {
+            if (_body.isKinematic || IsShownHeld)
+            {
+                return false;
+            }
+
+            _body.WakeUp();
+            _body.AddForce(UnityEngine.Vector3.up * LiftSpeed, UnityEngine.ForceMode.VelocityChange);
+            _body.AddTorque(new UnityEngine.Vector3(0.6f, 0f, 0.3f), UnityEngine.ForceMode.VelocityChange);
+            return true;
         }
 
         private void SetCollidersEnabled(bool enabled)

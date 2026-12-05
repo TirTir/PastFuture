@@ -39,6 +39,11 @@ namespace PastFuture.Editor.Dev
 
         public static readonly UnityEngine.Vector3 BoxPosition = new UnityEngine.Vector3(-1.5f, 0.15f, 0.8f);
 
+        /// <summary>A 20 kg crate in the north-west corner: heavier than the telekinesis limit (ADR-583).</summary>
+        public const long HeavyCrateEntityId = 900203;
+
+        public static readonly UnityEngine.Vector3 HeavyCratePosition = new UnityEngine.Vector3(-2.2f, 0.2f, 2.2f);
+
         public const float WallHeight = 2.8f;
         public const float WallThickness = 0.2f;
 
@@ -120,6 +125,7 @@ namespace PastFuture.Editor.Dev
             // Pick-up items (dynamic rigidbodies, not static).
             Item(root, "Item_Cup", new UnityEngine.Vector3(-1.5f, 0.81f, -1.5f), 0.12f, 0.3f, CupEntityId);
             Item(root, "Item_Box", BoxPosition, 0.3f, 1.5f, BoxEntityId);
+            Item(root, "Item_HeavyCrate", HeavyCratePosition, 0.4f, 20f, HeavyCrateEntityId);
         }
 
         private static void CreatePlayer(UnityEngine.InputSystem.InputActionAsset controls)
@@ -176,6 +182,13 @@ namespace PastFuture.Editor.Dev
             interactionSerialized.FindProperty("viewOrigin").objectReferenceValue = cameraObject.transform;
             interactionSerialized.FindProperty("holdAnchor").objectReferenceValue = holdAnchor;
             interactionSerialized.ApplyModifiedPropertiesWithoutUndo();
+
+            var telekinesis = player.AddComponent<PlayerTelekinesis>();
+            var telekinesisSerialized = new UnityEditor.SerializedObject(telekinesis);
+            telekinesisSerialized.FindProperty("rig").objectReferenceValue = rig;
+            telekinesisSerialized.FindProperty("actor").objectReferenceValue = player.GetComponent<EntityView>();
+            telekinesisSerialized.FindProperty("viewOrigin").objectReferenceValue = cameraObject.transform;
+            telekinesisSerialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
         private static void Item(UnityEngine.Transform parent, string name, UnityEngine.Vector3 position, float size, float mass, long entityId)

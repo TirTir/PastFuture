@@ -3,6 +3,7 @@ using PastFuture.Domain.Abilities;
 using PastFuture.Domain.Entities;
 using PastFuture.Domain.Items;
 using PastFuture.Domain.Loops;
+using PastFuture.Domain.Physics;
 using PastFuture.Domain.Scheduling;
 using PastFuture.Domain.Time;
 
@@ -12,7 +13,8 @@ namespace PastFuture.Domain.World
     /// The actual current world of one loop (Handover 16-2 RuntimeWorldState, ADR-577). Holds the metadata
     /// (SessionId, LoopId, ContentVersion (ADR-581), WorldRevision) and the logical stores implemented so far:
     /// <see cref="Entities"/>, <see cref="Items"/>, the <see cref="Ids"/> allocator, the <see cref="Schedule"/> of events
-    /// (ADR-580) and the <see cref="Abilities"/> selection (ADR-582). Everyone may read the stores; the only way to
+    /// (ADR-580), the <see cref="Abilities"/> selection (ADR-582), the ability <see cref="Activations"/> (ADR-583) and the
+    /// one-time <see cref="PhysicalEffects"/> (ADR-584). Everyone may read the stores; the only way to
     /// change them is <see cref="Commit"/>, which applies a <see cref="WorldChangeSet"/> atomically:
     /// check loop, expected revision and game time → apply operations in order → on any refusal or exception undo all
     /// of them → if something changed, increase the revision once, assign a transaction ID and seal the events.
@@ -52,6 +54,8 @@ namespace PastFuture.Domain.World
             Ids = new IdAllocator();
             Schedule = new EventScheduleStore();
             Abilities = new AbilitySelectionStore();
+            Activations = new AbilityActivationStore();
+            PhysicalEffects = new PhysicalEffectStore();
         }
 
         public SessionId Session { get; }
@@ -81,6 +85,12 @@ namespace PastFuture.Domain.World
 
         /// <summary>The loop's ability choice and its initial effect (ADR-582).</summary>
         public AbilitySelectionStore Abilities { get; }
+
+        /// <summary>Uses of the loop's ability: active controls, recent history, use counts (ADR-583).</summary>
+        public AbilityActivationStore Activations { get; }
+
+        /// <summary>One-time physical effects for the physics adapter (ADR-584).</summary>
+        public PhysicalEffectStore PhysicalEffects { get; }
 
         /// <summary>Sequence number of the last committed world event, 0 before the first.</summary>
         public long LastEventSequence => _lastEventSequence;

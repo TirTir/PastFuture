@@ -1,4 +1,5 @@
 using System;
+using PastFuture.Domain.Abilities;
 using PastFuture.Domain.Entities;
 using PastFuture.Domain.Spatial;
 using PastFuture.Domain.World;
@@ -9,7 +10,8 @@ namespace PastFuture.Domain.Items
     /// Change-set operations on item placement and their rules (ADR-574 rules, ADR-577 pipeline):
     /// one place per item, a held item cannot be picked up, only the holder can drop, at most
     /// <see cref="ItemPlacementStore.MaxHeldPerActor"/> items per actor, resting positions only for items
-    /// lying in the world.
+    /// lying in the world and not held up by telekinesis, one mass per item (ADR-583). Picking up an item that someone
+    /// controls by telekinesis ends that control in the same change (a hand takes the item; ADR-583).
     /// </summary>
     public static class ItemOperations
     {
@@ -37,6 +39,25 @@ namespace PastFuture.Domain.Items
         /// A no-op if the position is the same as the recorded one.
         /// </summary>
         public static WorldOperation RecordResting(EntityId item, WorldPosition position) => new RecordRestingOperation(item, position);
+
+        /// <summary>
+        /// Declares the mass of a registered item (ADR-583). A no-op if the same mass is already known (a scene reload);
+        /// a different mass is refused with <see cref="WorldRuleViolation.ItemMassConflict"/>.
+        /// </summary>
+        public static WorldOperation DeclareMass(EntityId item, ItemMass mass)
+        {
+            if (!item.IsValid)
+            {
+                throw new ArgumentException("Item must be a valid entity.", nameof(item));
+            }
+
+            if (mass.Grams <= 0)
+            {
+                throw new ArgumentException("Mass must be positive.", nameof(mass));
+            }
+
+            return new DeclareMassOperation(item, mass);
+        }
 
         private static void SetPlacement(RuntimeWorldState world, WorldOperationContext context, EntityId item, ItemPlacement placement)
         {
@@ -121,6 +142,8 @@ namespace PastFuture.Domain.Items
                     return WorldRuleViolation.HandsFull;
                 }
 
+                // A held item is not under telekinesis: the hand wins, the control ends first (ADR-583).
+                TelekinesisOperations.EndControlOf(world, context, _item, AbilityActivationEndReason.TargetPickedUp);
                 SetPlacement(world, context, _item, ItemPlacement.HeldBy(_actor));
                 SetResting(world, context, _item, null);
                 context.Emit(WorldEventType.ItemPickedUp, _item, _actor);
@@ -185,6 +208,12 @@ namespace PastFuture.Domain.Items
                     return WorldRuleViolation.NotInWorld;
                 }
 
+                if (world.Activations.TryGetActiveOnTarget(_item, out _))
+                {
+                    // Held up by telekinesis: still is not resting (ADR-583).
+                    return WorldRuleViolation.ItemUnderTelekinesis;
+                }
+
                 if (world.Items.TryGetRestingPosition(_item, out var current) && current.Equals(_position))
                 {
                     return WorldRuleViolation.None;
@@ -192,6 +221,36 @@ namespace PastFuture.Domain.Items
 
                 SetResting(world, context, _item, _position);
                 context.Emit(WorldEventType.ItemCameToRest, _item);
+                return WorldRuleViolation.None;
+            }
+        }
+
+        private sealed class DeclareMassOperation : WorldOperation
+        {
+            private readonly EntityId _item;
+            private readonly ItemMass _mass;
+
+            public DeclareMassOperation(EntityId item, ItemMass mass)
+            {
+                _item = item;
+                _mass = mass;
+            }
+
+            internal override WorldRuleViolation Apply(RuntimeWorldState world, WorldOperationContext context)
+            {
+                if (!world.Items.TryGetPlacement(_item, out _))
+                {
+                    return WorldRuleViolation.UnknownItem;
+                }
+
+                var store = world.Items;
+                if (store.TryGetMass(_item, out var known))
+                {
+                    return known == _mass ? WorldRuleViolation.None : WorldRuleViolation.ItemMassConflict;
+                }
+
+                store.SetMass(_item, _mass);
+                context.RecordUndo(() => store.SetMass(_item, null));
                 return WorldRuleViolation.None;
             }
         }

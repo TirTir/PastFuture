@@ -69,6 +69,25 @@ namespace PastFuture.Domain.Abilities
         }
 
         /// <summary>
+        /// Test fixtures only (ADR-583): the loop starts with <paramref name="ability"/> already chosen and completed, without
+        /// a choice and without its initial effect. Initial world only.
+        /// </summary>
+        public static WorldOperation PreselectForTest(EntityId selector, AbilityId ability)
+        {
+            if (!selector.IsValid)
+            {
+                throw new ArgumentException("Selector must be a valid entity.", nameof(selector));
+            }
+
+            if (!ability.IsValid)
+            {
+                throw new ArgumentException("Ability must be valid.", nameof(ability));
+            }
+
+            return new PreselectOperation(selector, ability);
+        }
+
+        /// <summary>
         /// <paramref name="actor"/> chooses the ability of <paramref name="selectionItem"/>, as requested by
         /// <paramref name="command"/>. Registers the initial effect (status ApplyingInitialEffect).
         /// </summary>
@@ -169,6 +188,35 @@ namespace PastFuture.Domain.Abilities
                 }
 
                 Replace(world, context, world.Abilities.Current.NotOffered(_selector));
+                return WorldRuleViolation.None;
+            }
+        }
+
+        private sealed class PreselectOperation : WorldOperation
+        {
+            private readonly EntityId _selector;
+            private readonly AbilityId _ability;
+
+            public PreselectOperation(EntityId selector, AbilityId ability)
+            {
+                _selector = selector;
+                _ability = ability;
+            }
+
+            internal override WorldRuleViolation Apply(RuntimeWorldState world, WorldOperationContext context)
+            {
+                if (world.Abilities.Status != AbilitySelectionStatus.None)
+                {
+                    return WorldRuleViolation.AbilitySelectionAlreadyPrepared;
+                }
+
+                var actor = CheckActor(world, _selector);
+                if (actor != WorldRuleViolation.None)
+                {
+                    return actor;
+                }
+
+                Replace(world, context, world.Abilities.Current.Preselected(_selector, _ability, context.Time));
                 return WorldRuleViolation.None;
             }
         }

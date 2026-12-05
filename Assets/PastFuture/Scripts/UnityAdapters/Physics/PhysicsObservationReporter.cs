@@ -3,13 +3,16 @@ using PastFuture.Application.Entities;
 using PastFuture.Application.Physics;
 using PastFuture.Domain.Spatial;
 using PastFuture.UnityAdapters.Entities;
+using PastFuture.UnityAdapters.Items;
 
 namespace PastFuture.UnityAdapters.Physics
 {
     /// <summary>
     /// Reports what Unity physics did to one entity (Handover 16-17: actual collision → observation; ADR-575).
     /// Contact begin/end per other collider, and "came to rest" once per movement (including the first
-    /// settle after loading). While the body is kinematic (held) it reports nothing and closes its contacts.
+    /// settle after loading). While the body is kinematic (held) it reports nothing and closes its contacts. While an
+    /// <see cref="Items.ItemView"/> on it is under telekinesis it reports contacts but no rest: hovering is not resting
+    /// (ADR-583); the first rest after the control ends is reported.
     /// Only a currently bound view reports, so a rejected duplicate (UNITY_T024) has no physics authority.
     /// The sink arrives through <see cref="Initialize"/> (Manual DI, ADR-569).
     /// </summary>
@@ -34,6 +37,7 @@ namespace PastFuture.UnityAdapters.Physics
         private IPhysicsObservationSink _sink;
         private EntityView _entity;
         private UnityEngine.Rigidbody _body;
+        private ItemView _item;
         private bool _awaitingRest = true;
         private int _stillSteps;
 
@@ -56,6 +60,7 @@ namespace PastFuture.UnityAdapters.Physics
         {
             _entity = GetComponent<EntityView>();
             _body = GetComponent<UnityEngine.Rigidbody>();
+            _item = GetComponent<ItemView>();
         }
 
         private void FixedUpdate()
@@ -68,6 +73,13 @@ namespace PastFuture.UnityAdapters.Physics
             if (_body.isKinematic)
             {
                 EndAllContacts();
+                _awaitingRest = true;
+                _stillSteps = 0;
+                return;
+            }
+
+            if (_item != null && _item.IsUnderTelekinesis)
+            {
                 _awaitingRest = true;
                 _stillSteps = 0;
                 return;

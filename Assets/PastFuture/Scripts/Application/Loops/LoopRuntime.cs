@@ -30,6 +30,11 @@ namespace PastFuture.Application.Loops
             World = InitialWorldBuilder.Build(session, id, definition);
             Simulation = new SimulationCoordinator(World, new GameClock());
             Abilities = new AbilitySelectionService(Simulation, Definition.Abilities);
+            if (Abilities.TryGetDefinition(TelekinesisAbility.Id, out _))
+            {
+                // AB_009's initial effect (ADR-584). The other eight have none yet (NoEffectDefined, ADR-582).
+                Abilities.RegisterInitialEffect(TelekinesisAbility.Id, new TelekinesisInitialEffect());
+            }
         }
 
         public LoopId Id { get; }

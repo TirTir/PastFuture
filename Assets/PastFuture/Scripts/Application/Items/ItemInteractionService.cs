@@ -45,21 +45,26 @@ namespace PastFuture.Application.Items
 
         /// <summary>
         /// M1/M2 interim: declares an item that a loaded scene presents, by registering the entity as an item and
-        /// placing it in the world (a direct system commit, not a Command). Returns true only if that changed the world;
-        /// an item that already exists keeps its placement (a scene reload is not a world reset). The initial world will
-        /// seed items instead (M2 step 4/6).
+        /// placing it in the world (a direct system commit, not a Command), with its mass when the scene gives one
+        /// (ADR-583). Returns true only if that changed the world; an item that already exists keeps its placement (a
+        /// scene reload is not a world reset). The initial world will seed items instead (M2 step 4/6).
         /// </summary>
-        public bool RegisterWorldItem(EntityId item)
+        public bool RegisterWorldItem(EntityId item, ItemMass? mass = null)
         {
             if (!item.IsValid)
             {
                 throw new ArgumentException("Item must be a valid entity.", nameof(item));
             }
 
-            var change = _simulation.BeginChange()
+            var builder = _simulation.BeginChange()
                 .Add(EntityOperations.Register(item, EntityKind.Item))
-                .Add(ItemOperations.PlaceInWorld(item))
-                .Build();
+                .Add(ItemOperations.PlaceInWorld(item));
+            if (mass.HasValue)
+            {
+                builder.Add(ItemOperations.DeclareMass(item, mass.Value));
+            }
+
+            var change = builder.Build();
             return _simulation.Commit(change).IsCommitted;
         }
 

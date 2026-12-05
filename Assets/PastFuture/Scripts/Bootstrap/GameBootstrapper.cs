@@ -53,6 +53,12 @@ namespace PastFuture.Bootstrap
             _root?.Simulation.Tick(UnityEngine.Time.unscaledDeltaTime);
         }
 
+        private void FixedUpdate()
+        {
+            // One-time physical effects the Domain approved are applied in the physics step (ADR-584).
+            _root?.PhysicalEffectApplier.Step();
+        }
+
         private void OnDestroy()
         {
             if (s_active != this)

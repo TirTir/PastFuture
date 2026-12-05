@@ -69,5 +69,41 @@ namespace PastFuture.Domain.World
 
         /// <summary>The ability choice was already prepared for this loop.</summary>
         AbilitySelectionAlreadyPrepared = 22,
+
+        /// <summary>The loop's chosen ability is not this one, or its initial effect has not completed (ADR-583).</summary>
+        AbilityNotAvailable = 23,
+
+        /// <summary>The actor is not the one who has the loop's ability (the selector).</summary>
+        NotAbilityOwner = 24,
+
+        /// <summary>The item's mass is not known, so a weight limit cannot be checked (ADR-583).</summary>
+        ItemMassUnknown = 25,
+
+        /// <summary>The item is heavier than the ability may move (GDD 5.1 무게).</summary>
+        TooHeavy = 26,
+
+        /// <summary>The actor already controls as many targets as allowed (동시 조작 수).</summary>
+        ActivationLimitReached = 27,
+
+        /// <summary>The item is already under someone's telekinesis.</summary>
+        AlreadyControlled = 28,
+
+        /// <summary>No active ability activation with that id.</summary>
+        UnknownActivation = 29,
+
+        /// <summary>Only the actor who started an activation may end it.</summary>
+        NotActivationOwner = 30,
+
+        /// <summary>The item is held up by telekinesis; it is not lying anywhere.</summary>
+        ItemUnderTelekinesis = 31,
+
+        /// <summary>The item's mass is already known with a different value.</summary>
+        ItemMassConflict = 32,
+
+        /// <summary>No physical effect request with that id (ADR-584).</summary>
+        UnknownPhysicalEffect = 33,
+
+        /// <summary>The physical effect request was already completed.</summary>
+        PhysicalEffectNotPending = 34,
     }
 }

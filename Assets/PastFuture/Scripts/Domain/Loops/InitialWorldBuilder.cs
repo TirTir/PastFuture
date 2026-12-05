@@ -30,17 +30,26 @@ namespace PastFuture.Domain.Loops
             var change = world.BeginChange(LoopDefinition.StartTime)
                 .Add(EntityOperations.Register(loopDefinition.Protagonist, EntityKind.Actor));
 
-            var options = new List<AbilityOption>();
-            foreach (var ability in loopDefinition.Abilities)
+            switch (loopDefinition.SelectionPolicy)
             {
-                change.Add(EntityOperations.Register(ability.SelectionItem, EntityKind.Item))
-                    .Add(ItemOperations.PlaceInWorld(ability.SelectionItem));
-                options.Add(ability.ToOption());
-            }
+                case AbilitySelectionPolicy.ChooseOne:
+                    var options = new List<AbilityOption>();
+                    foreach (var ability in loopDefinition.Abilities)
+                    {
+                        change.Add(EntityOperations.Register(ability.SelectionItem, EntityKind.Item))
+                            .Add(ItemOperations.PlaceInWorld(ability.SelectionItem));
+                        options.Add(ability.ToOption());
+                    }
 
-            change.Add(loopDefinition.SelectionPolicy == AbilitySelectionPolicy.ChooseOne
-                ? AbilitySelectionOperations.Offer(loopDefinition.Protagonist, options)
-                : AbilitySelectionOperations.OfferNothing(loopDefinition.Protagonist));
+                    change.Add(AbilitySelectionOperations.Offer(loopDefinition.Protagonist, options));
+                    break;
+                case AbilitySelectionPolicy.PreselectedTestOnly:
+                    change.Add(AbilitySelectionOperations.PreselectForTest(loopDefinition.Protagonist, loopDefinition.Abilities[0].Id));
+                    break;
+                default:
+                    change.Add(AbilitySelectionOperations.OfferNothing(loopDefinition.Protagonist));
+                    break;
+            }
 
             foreach (var initial in loopDefinition.InitialEvents)
             {
@@ -95,7 +104,8 @@ namespace PastFuture.Domain.Loops
                 problems.Add($"protagonist {loop.Protagonist} is not an actor");
             }
 
-            foreach (var ability in loop.Abilities)
+            var offers = loop.SelectionPolicy == AbilitySelectionPolicy.ChooseOne;
+            foreach (var ability in offers ? loop.Abilities : Array.Empty<AbilityDefinition>())
             {
                 if (!world.Entities.TryGetKind(ability.SelectionItem, out var kind) || kind != EntityKind.Item
                     || !world.Items.TryGetPlacement(ability.SelectionItem, out var placement) || placement.Kind != ItemPlacementKind.InWorld)
@@ -109,19 +119,37 @@ namespace PastFuture.Domain.Loops
                 }
             }
 
-            var expectedEntities = 1 + loop.Abilities.Count;
+            var expectedEntities = 1 + (offers ? loop.Abilities.Count : 0);
             if (world.Entities.Count != expectedEntities)
             {
                 problems.Add($"expected {expectedEntities} entities, found {world.Entities.Count}");
             }
 
-            var expectedStatus = loop.SelectionPolicy == AbilitySelectionPolicy.ChooseOne
-                ? AbilitySelectionStatus.AwaitingSelection
-                : AbilitySelectionStatus.NotOffered;
+            AbilitySelectionStatus expectedStatus;
+            var expectedSelected = AbilityId.None;
+            switch (loop.SelectionPolicy)
+            {
+                case AbilitySelectionPolicy.ChooseOne:
+                    expectedStatus = AbilitySelectionStatus.AwaitingSelection;
+                    break;
+                case AbilitySelectionPolicy.PreselectedTestOnly:
+                    expectedStatus = AbilitySelectionStatus.Completed;
+                    expectedSelected = loop.Abilities[0].Id;
+                    break;
+                default:
+                    expectedStatus = AbilitySelectionStatus.NotOffered;
+                    break;
+            }
+
             if (world.Abilities.Status != expectedStatus || world.Abilities.Selector != loop.Protagonist
-                || world.Abilities.Options.Count != loop.Abilities.Count || world.Abilities.Selected.IsValid)
+                || world.Abilities.Options.Count != (offers ? loop.Abilities.Count : 0) || world.Abilities.Selected != expectedSelected)
             {
                 problems.Add($"ability selection is {world.Abilities.Status} for {world.Abilities.Selector}, expected {expectedStatus} for {loop.Protagonist}");
+            }
+
+            if (world.Activations.Active.Count != 0 || world.Activations.NextActivationId != 1 || world.PhysicalEffects.Count != 0)
+            {
+                problems.Add("ability activations or physical effects exist in the initial world");
             }
 
             foreach (var initial in loop.InitialEvents)
