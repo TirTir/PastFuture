@@ -1,7 +1,7 @@
 # Past, Future — 진행 현황
 
 - 갱신: 2026-12-05
-- 현재 단계: 로드맵 17 핵심 게임플레이 프로토타입 / **M0 개발 환경 종료** (실제 Windows 실행은 이월, 2026-11-26 사용자 결정) → **M1 1인칭 기본** (자동 검증 완료, 직접 플레이 확인 대기) → **M2 TimeLoop Core (진행 중, 2026-12-04 사용자 지시로 M1 종료 전에 시작. 4단계까지 완료)**
+- 현재 단계: 로드맵 17 핵심 게임플레이 프로토타입 / **M0 개발 환경 종료** (실제 Windows 실행은 이월, 2026-11-26 사용자 결정) → **M1 1인칭 기본** (자동 검증 완료, 직접 플레이 확인 대기) → **M2 TimeLoop Core (진행 중, 2026-12-04 사용자 지시로 M1 종료 전에 시작. 5단계까지 완료, 염력 조작감 직접 확인 대기)**
 - 규칙: 실제 실행 근거(명령, 결과, 커밋)가 있는 항목만 완료로 적는다. 근거가 없으면 NotRun 또는 미확인이다.
 
 ## 1. 확인된 개발 환경 (2026-11-24~25 실측)
@@ -84,12 +84,18 @@
 | LOOP_T010 | `LOOP_T010_SameDefinition_BuildsTheSameInitialWorld` | Passed | 2026-12-05 | 469de43 |
 | Handover ID 없음 | `SessionLoopTests` 나머지 5개 (초기 세계와 `Validate`, 초기 이벤트는 시작 뒤·한 번, 잘못된 후보 세계 미활성, 테스트 정의 회차 즉시 Running, 선택 중 07:00 hold와 Command 처리) (ADR-581) | Passed | 2026-12-05 | 469de43 |
 | LOOP_T004 | `LOOP_T004_StartRoom_OffersTheNineObjectsOfGdd51` | Passed | 2026-12-05 | 469de43 |
-| LOOP_T005 | `LOOP_T005_ChoosingOneObject_RegistersOneAbility_ThenItsInitialEffect_ThenFreePlay` | Passed | 2026-12-05 | 469de43 |
+| LOOP_T005 | `LOOP_T005_ChoosingOneObject_RegistersOneAbility_ThenItsInitialEffect_ThenFreePlay` (5단계부터 Applied와 연필꽂이 들어 올리기 요청 1개 기대, ADR-584) | Passed | 2026-12-05 | 8257de9 |
 | LOOP_T006 | `LOOP_T006_TwoObjectsChosenInTheSameBoundary_OnlyTheFirstIsConfirmed` | Passed | 2026-12-05 | 469de43 |
 | LOOP_T007 | `LOOP_T007_RepeatedChoice_NeverRepeatsTheInitialEffect` | Passed | 2026-12-05 | 469de43 |
 | Handover ID 없음 | `AbilitySelectionTests` 나머지 6개 (selector·선택지 검사, 선택 없는 회차, 효과·완료 원자성과 EffectRejected, handler 예외 HandlerFault, 효과 등록 1회, 두 번째 준비·대기 아닌 완료 거부) (ADR-582) | Passed | 2026-12-05 | 469de43 |
 | Handover ID 없음 (headless) | `Loop001_ChoosesOneAbility_ThenTimeFlows_Headless` (ADR-581, ADR-582) | Passed | 2026-12-05 | 469de43 |
-| Handover ID 없음 (PlayMode) | `Bootstrapper_StartsLoop001_FromTheTestRoomDefinition` (테스트 방 정의로 Loop 001, 주인공 900001 Actor) (ADR-581) | Passed | 2026-12-05 | 469de43 |
+| Handover ID 없음 (PlayMode) | `Bootstrapper_StartsLoop001_FromTheTestRoomDefinition` (테스트 방 정의로 Loop 001, 주인공 900001 Actor. 5단계부터 AB_009 미리 선택 확인) (ADR-581, ADR-583) | Passed | 2026-12-05 | 8257de9 |
+| UNITY_T035 | `UNITY_T035_PressF_MovesTheBoxWithoutPossession_ThenReleaseLetsItFallAndRest` (PlayMode, F로 3.4 m 밖 상자 조작, InWorld·HeldBy 없음, 놓으면 떨어져 정지 위치 기록) (ADR-583) | Passed | 2026-12-05 | 8257de9 |
+| Handover ID 없음 (PlayMode) | 염력 PlayMode 나머지 3개 (20 kg 상자 `TooHeavy`, 사거리 밖 OutOfRange 종료, 씬 재로드 뒤 조작 유지) (ADR-583) | Passed | 2026-12-05 | 8257de9 |
+| Handover ID 없음 (PlayMode) | `PhysicalEffect_LiftsItsItemOnce_AndNotAgainAfterASceneReload` (ADR-584) | Passed | 2026-12-05 | 8257de9 |
+| Handover ID 없음 | `TelekinesisTests` 11개 (점유 없는 조작, 거부 사유, 능력 소유자·초기 효과 뒤, 처리 시점 거리·binding, 줍기가 조작 종료, 조작 중 정지 거부, 종료 규칙, 기록 제한, 거부 시 흔적 없음, 질량 1회 선언, `PreselectedTestOnly`) (ADR-583) | Passed | 2026-12-05 | 8257de9 |
+| Handover ID 없음 | `TelekinesisInitialEffectTests` 4개 (연필꽂이 들어 올리기 요청과 완료 한 transaction, 다른 선택은 요청 없음, 현재 view의 1회 보고, occurrence당 1회) (ADR-584) | Passed | 2026-12-05 | 8257de9 |
+| Handover ID 없음 (headless) | `PencilHolder_LiftsOnce_ThenTelekinesisControlsWithoutPossession_Headless` (ADR-583, ADR-584) | Passed | 2026-12-05 | 8257de9 |
 | UNITY_T010 | `UNITY_T010_GameClockAt20x_LeavesPhysicsSpeedUnchanged` (PlayMode. 1배·20배에서 상자 낙하 27 fixed step, 실제 0.529·0.540 s, 게임 529·10,796 ms) | Passed | 2026-12-04 | 05e3d70 |
 | UNITY_T049 | Windows Development Build → 실제 실행/Profiler | NotRun (빌드만 성공, Windows 장비 없음, 이월) | - | - |
 | UNITY_T008 | `UNITY_T008_BootstrapRestartedInSameDomain_CreatesFreshRootAndDisposesPrevious` (PlayMode, 같은 도메인 재시작 범위) | Passed | 2026-11-26 | c19ebf3 |
@@ -99,7 +105,8 @@
 - `HaveNoCycles`의 실패 사례는 실행하지 못했다 (Unity가 순환 asmdef를 컴파일 단계에서 거부).
 - headless: 2026-11-25 `dotnet test` ([DevelopmentRules.md](DevelopmentRules.md) 5절) 2/2 Passed, exit 0, 빌드 경고 0건.
 - UNITY_T003/T008: 2026-11-26 PlayMode 자동 테스트 2/2 Passed (ADR-565). UNITY_T008은 Domain Reload를 끈 Play 반복과 같은 조건(같은 도메인에서 재시작)만 다룬다. Editor Play/Stop 버튼 반복은 자동화하지 않았다. 음성 확인(중복 검사·해제 제거)에서 둘 다 Failed, 되돌린 뒤 Passed.
-- 최근 실행: 2026-12-05 M2 4단계 변경 후. 사용자가 원래 프로젝트를 Editor로 열고 있어 scratchpad 사본에서 batchmode 실행. EditMode 121/121 Passed(새 테스트 20개). PlayMode 39/39 Passed(PastFuture 37, Input System 패키지 2). exit 0, 컴파일 경고·오류 0건. headless 6/6 Passed(원래 프로젝트). 새 `.meta` 25개(파일 19, 폴더 6)는 사본에서 Unity가 만든 것을 복사했다. 음성 확인은 ADR-581·582.
+- 최근 실행: 2026-12-05 M2 5단계 변경 후. 사용자가 원래 프로젝트를 Editor로 열고 있어 scratchpad 사본에서 batchmode 실행. EditMode 136/136 Passed(새 테스트 15개). PlayMode 44/44 Passed(PastFuture 42, Input System 패키지 2). exit 0, 컴파일 경고·오류 0건. headless 7/7 Passed(원래 프로젝트). 새 `.meta` 18개(파일 17, 폴더 1)와 다시 생성한 `M1_TestRoom.unity`는 사본에서 Unity가 만든 것을 복사했다. 음성 확인은 ADR-583·584.
+- 같은 날 4단계 변경 후. 사용자가 원래 프로젝트를 Editor로 열고 있어 scratchpad 사본에서 batchmode 실행. EditMode 121/121 Passed(새 테스트 20개). PlayMode 39/39 Passed(PastFuture 37, Input System 패키지 2). exit 0, 컴파일 경고·오류 0건. headless 6/6 Passed(원래 프로젝트). 새 `.meta` 25개(파일 19, 폴더 6)는 사본에서 Unity가 만든 것을 복사했다. 음성 확인은 ADR-581·582.
 - 같은 날 3b 변경 후. 사용자가 원래 프로젝트를 Editor로 열고 있어 scratchpad 사본에서 batchmode 실행. EditMode 101/101 Passed. PlayMode 38/38 Passed(PastFuture 36, Input System 패키지 2). exit 0, 컴파일 경고·오류 0건. headless 5/5 Passed(원래 프로젝트). 새 `.meta` 7개는 사본에서 Unity가 만든 것을 복사했다. 음성 확인은 ADR-580.
 - 같은 날 3a 변경 후: EditMode 87/87, PlayMode 38/38, headless 4/4. 새 `.meta` 14개 복사. 음성 확인은 ADR-579.
 - 이전 실행: 2026-12-04 M2 2단계 변경 후. 사용자가 원래 프로젝트를 Editor로 열고 있어 scratchpad 사본에서 batchmode 실행. EditMode 75/75 Passed. PlayMode 38/38 Passed(PastFuture 36, Input System 패키지 2). exit 0, 컴파일 경고·오류 0건. headless 3/3 Passed(원래 프로젝트). 새 `.meta`는 사본에서 Unity가 만든 것을 원래 프로젝트로 복사했다. 음성 확인은 ADR-578.
@@ -129,6 +136,8 @@
 | 3b. Event Scheduler(세계 store, min-heap·ScheduleVersion, 예약·연기·취소·완료, occurrence key), phase 4, heartbeat 사이 정확한 이벤트 경계와 `ProcessingTime`, 예외 모아 던지기, frame pass는 외부 Command만 | 완료 (267a3f5) | ADR-580. EditMode 101/101, PlayMode 38/38, headless 5/5 (2026-12-05, scratchpad 사본 batchmode). 음성 확인 포함 |
 | 4a. `SessionRuntime`·`LoopRuntime`, `LoopDefinition`·`SessionDefinition`·`ContentVersion`, `InitialWorldBuilder`(정의에서 새로 만들고 검증 뒤 활성화), 초기 이벤트 정의 형식, `GameClock` hold, phase 0 `ILifecycleWork`, Actor 검사, Bootstrap이 테스트 정의로 Loop 001 시작 | 완료 (469de43) | ADR-581. EditMode 121/121, PlayMode 39/39, headless 6/6 (2026-12-05, scratchpad 사본 batchmode). LOOP_T001/T003/T010 Passed. 음성 확인 포함 |
 | 4b. `AbilityDefinition`·선택 store·operation, `Ability.Select` Command(선택 물건 EntityId), `AbilitySelectionService`(hold, phase 0 초기 효과 틀, NoEffectDefined), `MainScenarioContent`(주인공 1, AB_001~009 = 101~109) | 완료 (469de43) | ADR-582. 같은 실행. LOOP_T004~T007 Passed. 음성 확인 포함 |
+| 5a. 물건 질량(`ItemMass`, 1회 선언), `AbilityActivation` store, `TelekinesisOperations`(점유와 분리된 조작, 8 m·5 kg·1개 잠정), `TelekinesisService`, F 키 `PlayerTelekinesis`, `PreselectedTestOnly` 테스트 방, 20 kg 상자 | 자동 테스트 완료 (8257de9), 조작감 NotRun | ADR-583. EditMode 136/136, PlayMode 44/44, headless 7/7 (2026-12-05, scratchpad 사본 batchmode). UNITY_T035 Passed. 음성 확인 포함 |
+| 5b. AB_009 초기 효과(연필꽂이 109 1회 들어 올리기), `PhysicalEffectRequest` store·operation, `PhysicalEffectService`, `PhysicalEffectApplier` | 완료 (8257de9) | ADR-584. 같은 실행. 음성 확인 포함. 시작 방 씬에서의 확인은 씬이 생긴 뒤 |
 
 ## 5. 커밋 이력
 
@@ -168,6 +177,8 @@
 | 267a3f5 | M2 3단계: Command 처리 경로·Phase 골격·세계 이벤트 전달, Event Scheduler와 정확한 이벤트 경계 (ADR-579, ADR-580) |
 | 4ac8f3c | ADR-579·580, M2 3단계 기록 |
 | 469de43 | M2 4단계: Session/Loop 골격, 초기 세계, 선택 중 시간 hold, Actor 검사, 능력 선택과 초기 효과 틀 (ADR-581, ADR-582) |
+| f448bb7 | ADR-581·582, M2 4단계 기록 |
+| 8257de9 | M2 5단계: 염력(AB_009) 발동과 물건 질량, 점유와 분리된 조작, AB_009 초기 효과와 1회성 물리 효과 요청 (ADR-583, ADR-584) |
 
 ## 6. 이번 단계에서 정한 사항
 
@@ -193,10 +204,18 @@ ADR-563~571 ([ADR/README.md](ADR/README.md)).
   - `RegisterWorldItem`(씬이 물건을 등록하는 직접 commit 경로)은 그대로 둔다. 초기 세계가 씬 물건까지 만들 때 줄인다
   - 선택 store 저장과 불러온 뒤 초기 효과를 다시 실행하지 않음(LOOP_T008·T009)은 7단계
   - `DevelopmentContent.TestRoomPlayer`(900001)는 `M1TestSceneBuilder.PlayerEntityId`와 같은 값을 따로 적는다. 테스트(`Bootstrapper_StartsLoop001…`)가 둘이 맞는지 확인한다
+  - 2026-12-05 5단계에서 처리: AB_009 초기 효과(ADR-584). 테스트 방은 `NotOfferedTestOnly` 대신 `PreselectedTestOnly`(AB_009)로 시작한다
+- M2 5단계 범위 (2026-12-05 사용자 승인 "권장안대로 진행"): 5a 발동(ADR-583)·5b 초기 효과(ADR-584). 잠정 수치 8 m·5 kg·1개, 비용·쿨다운·지속 없음(사용 횟수만), 질량은 Domain에 1회 선언, 조작 ≠ 점유, 줍기가 조작 종료, 속도로 끌기·중력 끔·충돌 켬, F 키, 테스트 방 `PreselectedTestOnly`, 20 kg 상자, 씬 재로드 뒤 유지, 연필꽂이 자체 1회 들어 올리기(새 콘텐츠 ID 없음). 비용·쿨다운, NPC 목격, 피해, 9개 능력 계약 테스트, 시작 방 씬·UI는 범위 밖
+- 5단계 이후 남은 것 (ADR-583·584):
+  - 직접 확인(사용자): `M1_TestRoom`에서 F로 상자(1.5 kg)·컵 잡기와 놓기, 20 kg 상자 거부, 끌 때의 조작감. 잠정값(8 m, 5 kg, adapter 0.5 m·25 step·최소 1.2 m, gain 8·최대 6 m/s, 들어 올리기 2.5 m/s)은 조작감 확인 때 조정
+  - 시작 방 선택 물건 101~109에 질량이 없다. 시작 방 씬이 생길 때 선언한다. 그 전까지 시작 방 물건은 염력 대상이 아니다(`ItemMassUnknown`). 연필꽂이 들어 올리기 요청은 view가 생길 때까지 기다린다
+  - 물리 효과 보고가 거부되면(binding 교체) 다시 적용되어 두 번 들릴 수 있다. 시작 방에서 다시 본다
+  - 조작 중 위치는 세계에 기록되지 않는다(놓고 정지했을 때만). NPC 목격·염력 연출(떨림·소리)·비용·쿨다운은 이후
+  - PlayMode 테스트 순서 의존: `AutoBootstrapTests`(Bootstrap namespace)는 활성 씬이 러너의 `InitTestScene`이라고 가정한다. 알파벳순으로 앞에 오는 fixture(예: `PlayMode.Abilities`)가 씬을 바꾸면 실패한다. 염력 PlayMode 테스트는 `PlayMode.Items`에 두어 피했다. `AutoBootstrapTests` 수정 여부는 사용자 결정
 - 3b 구현에서 범위안과 다르게 정한 것 (ADR-580): 이벤트 상태는 Scheduled/Completed/Cancelled/Faulted만 쓴다(Executing·Deferred 상태 없음, 연기는 version·Deferrals로 표시). 예정 이벤트는 만드는 시각보다 뒤여야 한다. frame pass는 경계 밖에서 제출된 Command만 처리한다(프레임 분할과 무관한 결정성). 예외는 Tick 끝에 모아 던진다
 - 줍기가 처리되기 전(1 프레임 안)에 씬을 다시 불러오면 처리된 줍기의 view가 다음 씬 로드 전까지 held로 표시되지 않을 수 있다. 세계 상태는 맞다 (ADR-579 Consequences)
 - 시간 관련 임시값 (ADR-578): heartbeat 상한 `MaxHeartbeatsPerTick` 60(원문 수치 없음), Esc 커서 해제는 시간을 멈추지 않음, 메뉴·노트 정지 여부 미정(16-3 후보), 시계 표시 UI 없음
-- M2 권장안 중 아직 확인받지 않은 것 (2026-12-04 제시): JSON serializer(`com.unity.nuget.newtonsoft-json`을 Infrastructure에서만 참조, 패키지·asmdef 변경 승인 필요), Debug 사망 Command와 테스트용 사고 이벤트, AB_009 잠정 수치와 선택 초기 효과, 프롤로그·Loop 000 제외, 템플릿 `InputSystem_Actions` 처리. 해당 단계 시작 전에 확인한다
+- M2 권장안 중 아직 확인받지 않은 것 (2026-12-04 제시): JSON serializer(`com.unity.nuget.newtonsoft-json`을 Infrastructure에서만 참조, 패키지·asmdef 변경 승인 필요), Debug 사망 Command와 테스트용 사고 이벤트, 프롤로그·Loop 000 제외, 템플릿 `InputSystem_Actions` 처리. 해당 단계 시작 전에 확인한다. AB_009 잠정 수치와 초기 효과는 2026-12-05 승인(5단계)
 - 2026-11-26 전날 실행한 Unity Editor 프로세스가 "Hold on..." 상태로 멈춘 채 남아 있었다. 사용자가 새로 연 Editor와 같은 프로젝트를 동시에 열고 있었고, 사용자 승인으로 종료했다. Editor를 다시 켤 때는 이전 프로세스가 끝났는지 확인한다
 - Play 시작 직후 Game 화면 밖에 있던 마우스의 움직임이 시점 회전으로 들어갈 수 있음 (ADR-572). 조작감 확인 때 처리 결정
 - 템플릿 `Assets/InputSystem_Actions.inputactions`: 게임 입력은 `PastFutureControls`로 옮겼다. 템플릿 파일은 아직 project-wide actions로 등록되어 있다. 삭제하거나 등록을 해제할지 미정 (ADR-567, ADR-572)

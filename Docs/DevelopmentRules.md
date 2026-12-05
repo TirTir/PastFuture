@@ -209,9 +209,21 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 ## 7.11 Session·Loop와 능력 선택 (ADR-581, ADR-582)
 
 - 세션은 `SessionRuntime`, 회차는 `LoopRuntime`(세계·simulation·능력 선택 서비스)이다. 회차는 `StartFirstLoop()`처럼 세션이 만든다. `LoopRuntime`을 직접 조립하지 않는다.
-- 정식 정의는 `MainScenarioContent`, 테스트 방 정의는 Bootstrap의 `DevelopmentContent`(TestFixture, `AbilitySelectionPolicy.NotOfferedTestOnly`)이다. 테스트 전용 정책을 정식 콘텐츠에 쓰지 않는다.
+- 정식 정의는 `MainScenarioContent`, 테스트 방 정의는 Bootstrap의 `DevelopmentContent`(TestFixture, `AbilitySelectionPolicy.PreselectedTestOnly`로 AB_009를 미리 고름, 초기 효과 실행 안 함, ADR-583)이다. 테스트 전용 정책을 정식 콘텐츠에 쓰지 않는다.
 - 능력 선택은 `Ability.Select` Command(payload: 선택 물건 EntityId)로만 한다. 회차마다 한 번이며, 고른 뒤에는 `AbilityAlreadySelected`로 거부된다.
 - 능력 초기 효과는 `AbilitySelectionService.RegisterInitialEffect`로 능력마다 하나 등록한다. handler(`IInitialAbilityEffectHandler`)는 `context.Change`에 실제 물건·공간·정보 operation을 더하기만 한다. 완료 표시와 commit은 서비스가 하며 효과와 완료가 한 transaction이다. 효과가 없는 능력은 NoEffectDefined로 완료된다. 9개 능력 정의가 있다고 능력이 구현된 것으로 표시하지 않는다(Handover 3.1).
+
+## 7.12 염력과 물리 효과 (ADR-583, ADR-584)
+
+- 물건 질량은 Domain의 `ItemMass`(정수 gram)로 한 번만 선언한다(`ItemOperations.DeclareMass`, 씬 등록은 `RegisterWorldItem(item, mass)`). 다른 값을 다시 선언하면 `ItemMassConflict`이다. 질량 규칙은 Unity Rigidbody를 직접 읽지 않는다.
+- 능력 사용(발동)은 `AbilityActivation`(세계 store `Activations`)으로 기록한다. 초기 효과는 사용이 아니며 사용 횟수를 늘리지 않는다(16-9).
+- 염력 조작은 점유가 아니다. 조작 중인 물건은 InWorld이고 HeldBy가 없다. 물건 배치를 HeldBy로 바꿔 조작을 표현하지 않는다. 손으로 주우면 같은 transaction에서 조작이 끝나고, 조작 중에는 정지 위치를 기록하지 않는다.
+- 염력 시작·종료는 `TelekinesisService`의 Player Command이다. 거리는 처리기가 adapter 관측으로 확인한다. adapter가 낼 수 있는 종료 이유는 Released·OutOfRange뿐이다.
+- Unity 쪽은 세계의 진행 중인 발동을 따라 대상의 현재 view를 속도로 끈다(중력 끔, 충돌 켬, kinematic·부모 변경 금지). 게임 시계 배율이나 `Time.timeScale`을 쓰지 않는다.
+- 초기 효과 등 한 번만 일어나야 하는 물리 현상은 `PhysicalEffectOperations.Request`(occurrence key)로 요청한다. `PhysicalEffectApplier`가 현재 view에 한 번 적용하고 `PhysicalEffectService.Complete`로 보고한다. Domain은 도착 위치를 정하지 않는다.
+- 염력 입력은 F 키(`PastFutureControls` Interaction/Telekinesis)이다. 테스트 방에는 1.5 kg 상자와 20 kg 상자(900203)가 있고 Entity view는 5개이다. 배치를 바꾸면 PlayMode 테스트의 view 수와 좌표도 고친다(7.1절).
+- 잠정 수치(8 m, 5 kg, 1개, adapter 값)는 상수 한 곳(`TelekinesisAbility`, `PlayerTelekinesis`, `ItemView`)에 둔다. 확정 수치로 표시하지 않는다.
+- PlayMode 테스트는 namespace 알파벳순으로 실행된다. `PastFuture.Tests.PlayMode.Bootstrap`보다 앞에 오는 namespace에 씬을 바꾸는 fixture를 두지 않는다(`AutoBootstrapTests`가 러너 씬을 가정).
 
 ## 8. Windows 빌드 (ADR-571)
 

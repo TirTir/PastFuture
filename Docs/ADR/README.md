@@ -25,3 +25,5 @@
 | [ADR-580](ADR-580.md) | M2 Event Scheduler와 정확한 이벤트 경계 | Validated | 2026-12-05 |
 | [ADR-581](ADR-581.md) | M2 Session/Loop 골격, 초기 세계, 선택 중 시간 정지(hold), Actor 검사 | Validated (시작 방 씬·정식 정의 Bootstrap은 이후) | 2026-12-05 |
 | [ADR-582](ADR-582.md) | M2 능력 정의와 시작 방 선택, 초기 효과 틀 | Validated (실제 초기 효과는 5단계부터) | 2026-12-05 |
+| [ADR-583](ADR-583.md) | M2 염력(AB_009) 발동: 물건 질량, 능력 발동 기록, 점유와 분리된 조작 | Validated (조작감·직접 플레이 미확인) | 2026-12-05 |
+| [ADR-584](ADR-584.md) | M2 AB_009 초기 효과와 1회성 물리 효과 요청 | Validated (시작 방 씬 확인은 이후) | 2026-12-05 |
