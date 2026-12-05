@@ -1,0 +1,166 @@
+using System;
+using System.Collections.Generic;
+using PastFuture.Domain.Abilities;
+using PastFuture.Domain.Entities;
+using PastFuture.Domain.Scheduling;
+using PastFuture.Domain.Time;
+using PastFuture.Domain.World;
+
+namespace PastFuture.Domain.Loops
+{
+    /// <summary>How a loop offers its ability (16-15 AbilitySelectionPolicy, ADR-582).</summary>
+    public enum AbilitySelectionPolicy
+    {
+        /// <summary>The start-room objects are offered and exactly one must be chosen before free play (Handover 1절).</summary>
+        ChooseOne = 1,
+
+        /// <summary>
+        /// Test fixtures only (e.g. the M1 test room): no choice, the loop runs at once. Not a game route; whether a loop
+        /// without an ability exists is undecided (Handover 1절, GDD 5.1).
+        /// </summary>
+        NotOfferedTestOnly = 2,
+    }
+
+    /// <summary>
+    /// Immutable definition of how a loop starts (Handover 16-15 LoopDefinition, ADR-581 subset): start time, the
+    /// scheduled accident time (reference), the protagonist, the ability selection policy with its abilities, and the
+    /// initial events. Start Day 1 07:00 and accident Day 2 19:00 are fixed game rules (Handover 1절), so they are not
+    /// parameters. Initial player location, snapshot refs and randomization/termination policies come with the scenes,
+    /// RNG and step 6.
+    /// </summary>
+    public sealed class LoopDefinition
+    {
+        private readonly AbilityDefinition[] _abilities;
+        private readonly ScheduledEventDefinition[] _initialEvents;
+
+        public LoopDefinition(
+            string id,
+            EntityId protagonist,
+            AbilitySelectionPolicy selectionPolicy,
+            IEnumerable<AbilityDefinition> abilities,
+            IEnumerable<ScheduledEventDefinition> initialEvents)
+        {
+            if (string.IsNullOrEmpty(id))
+            {
+                throw new ArgumentException("Loop definition id must not be empty.", nameof(id));
+            }
+
+            if (!protagonist.IsValid)
+            {
+                throw new ArgumentException("Protagonist must be a valid entity.", nameof(protagonist));
+            }
+
+            if (!Enum.IsDefined(typeof(AbilitySelectionPolicy), selectionPolicy))
+            {
+                throw new ArgumentOutOfRangeException(nameof(selectionPolicy), selectionPolicy, "Unknown selection policy.");
+            }
+
+            _abilities = Copy(abilities, nameof(abilities));
+            _initialEvents = Copy(initialEvents, nameof(initialEvents));
+
+            if (selectionPolicy == AbilitySelectionPolicy.ChooseOne && _abilities.Length == 0)
+            {
+                throw new ArgumentException("A loop that offers a choice needs abilities.", nameof(abilities));
+            }
+
+            if (selectionPolicy == AbilitySelectionPolicy.NotOfferedTestOnly && _abilities.Length > 0)
+            {
+                throw new ArgumentException("A loop without a choice offers no abilities.", nameof(abilities));
+            }
+
+            var abilityIds = new HashSet<AbilityId>();
+            var items = new HashSet<EntityId> { protagonist };
+            foreach (var ability in _abilities)
+            {
+                if (!abilityIds.Add(ability.Id))
+                {
+                    throw new ArgumentException($"Ability {ability.Id} is defined twice.", nameof(abilities));
+                }
+
+                if (!items.Add(ability.SelectionItem))
+                {
+                    throw new ArgumentException($"{ability.SelectionItem} is used twice.", nameof(abilities));
+                }
+            }
+
+            var occurrences = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var initial in _initialEvents)
+            {
+                if (initial.Time <= StartTime)
+                {
+                    // The schedule takes only future times (ADR-580); what happens at the start is part of the initial
+                    // state or of the lifecycle (ADR-581).
+                    throw new ArgumentException($"Initial event {initial} must be later than the loop start.", nameof(initialEvents));
+                }
+
+                if (!occurrences.Add(initial.EventType + "\n" + initial.OccurrenceIdentity))
+                {
+                    throw new ArgumentException($"Initial event {initial} is defined twice.", nameof(initialEvents));
+                }
+            }
+
+            Id = id;
+            Protagonist = protagonist;
+            SelectionPolicy = selectionPolicy;
+        }
+
+        /// <summary>Day 1 07:00 (Handover 1절).</summary>
+        public static GameTime StartTime => GameTime.Start;
+
+        /// <summary>Day 2 19:00, the accident of the default future (Handover 1절). A reference, not a timer (GDD 6.1).</summary>
+        public static GameTime ScheduledAccidentTime => GameTime.At(2, 19, 0);
+
+        public string Id { get; }
+
+        /// <summary>The player's actor entity.</summary>
+        public EntityId Protagonist { get; }
+
+        public AbilitySelectionPolicy SelectionPolicy { get; }
+
+        public IReadOnlyList<AbilityDefinition> Abilities => _abilities;
+
+        public IReadOnlyList<ScheduledEventDefinition> InitialEvents => _initialEvents;
+
+        public override string ToString() => $"LoopDefinition {Id}";
+
+        private static T[] Copy<T>(IEnumerable<T> source, string name)
+            where T : class
+        {
+            if (source == null)
+            {
+                return Array.Empty<T>();
+            }
+
+            var list = new List<T>(source);
+            if (list.Contains(null))
+            {
+                throw new ArgumentException("Definitions must not contain null.", name);
+            }
+
+            return list.ToArray();
+        }
+    }
+
+    /// <summary>
+    /// Immutable definition of a session (Handover 16-15 SessionDefinition, ADR-581 subset): the content version and the
+    /// loop definition. Historical truth, prologue and persistence/archive policies come later (prologue and Loop 000 are
+    /// out of scope, 2026-12-05).
+    /// </summary>
+    public sealed class SessionDefinition
+    {
+        public SessionDefinition(ContentVersion content, LoopDefinition loop)
+        {
+            if (!content.IsValid)
+            {
+                throw new ArgumentException("Content version must be valid.", nameof(content));
+            }
+
+            Content = content;
+            Loop = loop ?? throw new ArgumentNullException(nameof(loop));
+        }
+
+        public ContentVersion Content { get; }
+
+        public LoopDefinition Loop { get; }
+    }
+}

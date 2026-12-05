@@ -2,10 +2,9 @@ using System;
 using PastFuture.Application.Entities;
 using PastFuture.Application.Items;
 using PastFuture.Application.Lifecycle;
+using PastFuture.Application.Loops;
 using PastFuture.Application.Physics;
 using PastFuture.Application.Simulation;
-using PastFuture.Domain.Loops;
-using PastFuture.Domain.Time;
 using PastFuture.Domain.World;
 using PastFuture.UnityAdapters.Entities;
 
@@ -15,10 +14,12 @@ namespace PastFuture.Bootstrap
     /// Manual constructor DI composition root (Handover 16-1, 16-17; ADR-481, ADR-482, ADR-569).
     /// The only place that constructs services. Planned order (16-17):
     /// App registry/save/profile → menu → Session → Loop → Scene → bindings → simulation.
-    /// So far it creates the Application scope, the entity presentation registry (ADR-573), the loop's
-    /// <see cref="RuntimeWorldState"/> (ADR-577) with its <see cref="GameClock"/> and <see cref="SimulationCoordinator"/>
-    /// (ADR-578), the item handler (ADR-574) and the physics observation processor (ADR-575), which both commit through
-    /// the coordinator. Scene work starts only when
+    /// So far it creates the Application scope, the entity presentation registry (ADR-573), a new
+    /// <see cref="SessionRuntime"/> and its Loop 001 (ADR-581; the loop builds its <see cref="RuntimeWorldState"/>, clock,
+    /// <see cref="SimulationCoordinator"/> and ability choice), the item handler (ADR-574) and the physics observation
+    /// processor (ADR-575), which both commit through the coordinator. Until a start-room scene exists the session uses the
+    /// test-fixture definition of the M1 test room (<see cref="DevelopmentContent"/>, no ability choice). Scene work starts
+    /// only when
     /// <see cref="StartSceneBindings"/> is called from the running game.
     /// </summary>
     public sealed class CompositionRoot : IDisposable
@@ -29,9 +30,10 @@ namespace PastFuture.Bootstrap
         {
             ApplicationScope = new LifetimeScope(ScopeKind.Application);
             EntityPresentations = new EntityPresentationRegistry();
-            // Interim until the Session/Loop lifecycle (M2 step 4): one new session, Loop 001.
-            World = new RuntimeWorldState(new SessionId(Guid.NewGuid()), LoopId.First);
-            Simulation = new SimulationCoordinator(World, new GameClock());
+            Session = ApplicationScope.Register(SessionRuntime.CreateNew(DevelopmentContent.CreateTestRoomSession()));
+            Loop = Session.StartFirstLoop();
+            World = Loop.World;
+            Simulation = Loop.Simulation;
             Items = new ItemInteractionService(Simulation, EntityPresentations);
             PhysicsObservations = new PhysicsObservationProcessor(Simulation, EntityPresentations);
         }
@@ -40,6 +42,12 @@ namespace PastFuture.Bootstrap
 
         /// <summary>Entity ↔ presentation bindings. Not WorldState.</summary>
         public IEntityPresentationRegistry EntityPresentations { get; }
+
+        /// <summary>The play-through: session id and the active loop (ADR-581).</summary>
+        public SessionRuntime Session { get; }
+
+        /// <summary>The active loop (Loop 001 until restarts exist, step 6).</summary>
+        public LoopRuntime Loop { get; }
 
         /// <summary>The current loop's actual world. Read it; change it only through the services (ADR-577).</summary>
         public RuntimeWorldState World { get; }

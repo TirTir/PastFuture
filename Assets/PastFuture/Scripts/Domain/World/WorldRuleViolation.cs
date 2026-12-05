@@ -51,5 +51,23 @@ namespace PastFuture.Domain.World
 
         /// <summary>A deferral that does not move the event later.</summary>
         DeferNotLater = 16,
+
+        /// <summary>The ability choice is not open: the loop offers none or was not prepared (ADR-582).</summary>
+        AbilitySelectionNotOpen = 17,
+
+        /// <summary>An ability was already chosen in this loop; one loop, one ability (Handover 1절).</summary>
+        AbilityAlreadySelected = 18,
+
+        /// <summary>Only the loop's selector (the protagonist) may choose.</summary>
+        NotAbilitySelector = 19,
+
+        /// <summary>The object is not one of the offered start-room objects.</summary>
+        NotASelectionItem = 20,
+
+        /// <summary>No initial effect is pending for that ability.</summary>
+        InitialEffectNotPending = 21,
+
+        /// <summary>The ability choice was already prepared for this loop.</summary>
+        AbilitySelectionAlreadyPrepared = 22,
     }
 }

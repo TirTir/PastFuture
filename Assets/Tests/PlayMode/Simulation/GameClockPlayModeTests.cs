@@ -3,6 +3,7 @@ using System.Linq;
 using NUnit.Framework;
 using PastFuture.Bootstrap;
 using PastFuture.Domain.Entities;
+using PastFuture.Domain.Loops;
 using PastFuture.Domain.Time;
 using PastFuture.UnityAdapters.Entities;
 using PastFuture.UnityAdapters.Items;
@@ -95,6 +96,25 @@ namespace PastFuture.Tests.PlayMode.Simulation
             pause.Dispose();
             yield return new UnityEngine.WaitForSeconds(0.5f);
             Assert.That(_root.Simulation.Now, Is.GreaterThan(frozen), "The clock resumes after the pause is released.");
+        }
+
+        // ADR-581: until a start-room scene exists the running game starts Loop 001 from the test-room definition: no
+        // ability choice, so time is not held, and the room's player entity is the protagonist actor.
+        [UnityTest]
+        public IEnumerator Bootstrapper_StartsLoop001_FromTheTestRoomDefinition()
+        {
+            yield return OpenRoomThroughBootstrap();
+            yield return null;
+
+            Assert.That(_root.Session.Id.IsValid, Is.True);
+            Assert.That(_root.Session.ActiveLoop, Is.SameAs(_root.Loop));
+            Assert.That(_root.Loop.Id, Is.EqualTo(LoopId.First));
+            Assert.That(_root.World, Is.SameAs(_root.Loop.World));
+            Assert.That(_root.World.Content.ScenarioId, Is.EqualTo("PastFuture.Test.M1TestRoom"));
+            Assert.That(_root.Loop.Lifecycle, Is.EqualTo(LoopLifecycleState.Running));
+            Assert.That(_root.Simulation.Clock.IsHeld, Is.False);
+            Assert.That(_root.World.Entities.TryGetKind(new EntityId(900001), out var kind), Is.True);
+            Assert.That(kind, Is.EqualTo(EntityKind.Actor));
         }
 
         private IEnumerator MeasureFall(ItemView box, FallMeasurement result)

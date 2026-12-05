@@ -36,6 +36,8 @@ namespace PastFuture.Tests.Headless
             var items = new ItemInteractionService(simulation, registry);
             var cup = new EntityId(20);
             var actor = new EntityId(10);
+            // Player Commands need an Actor of the world (ADR-581).
+            Assert.That(simulation.Commit(simulation.BeginChange().Add(EntityOperations.Register(actor, EntityKind.Actor)).Build()).IsCommitted, Is.True);
             Assert.That(items.RegisterWorldItem(cup), Is.True);
             registry.TryBind(cup, new Presentation(cup), out var binding);
 

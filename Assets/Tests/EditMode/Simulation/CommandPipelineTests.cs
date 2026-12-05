@@ -121,6 +121,29 @@ namespace PastFuture.Tests.EditMode.Simulation
         }
 
         [Test]
+        public void PlayerAndNpcCommands_NeedAnActorOfTheWorld_OtherSourcesMayNameNone()
+        {
+            // ADR-581. Actor and OtherActor are registered actors of the fixture world; Cup is an item; 12 is unknown.
+            var unknown = new EntityId(12);
+
+            Assert.That(_simulation.Submit(CommandSource.Player, unknown, new TestCommand("a")).Rejection, Is.EqualTo(CommandRejection.UnknownActor));
+            Assert.That(_simulation.Submit(CommandSource.Npc, EntityId.None, new TestCommand("b")).Rejection, Is.EqualTo(CommandRejection.UnknownActor));
+            Assert.That(_simulation.Submit(CommandSource.Player, Cup, new TestCommand("c")).Rejection, Is.EqualTo(CommandRejection.UnknownActor),
+                "An item is not an actor.");
+            Assert.That(_simulation.Submit(CommandSource.Debug, unknown, new TestCommand("d")).Rejection, Is.EqualTo(CommandRejection.UnknownActor),
+                "A named actor must exist whatever the source.");
+            Assert.That(_simulation.PendingCommandCount, Is.EqualTo(0));
+
+            Assert.That(_simulation.Submit(CommandSource.System, EntityId.None, new TestCommand("system")).Status, Is.EqualTo(CommandSubmissionStatus.Queued));
+            Assert.That(_simulation.Submit(CommandSource.Player, Actor, new TestCommand("player")).Status, Is.EqualTo(CommandSubmissionStatus.Queued));
+            Assert.That(_simulation.Submit(CommandSource.Npc, OtherActor, new TestCommand("npc")).Status, Is.EqualTo(CommandSubmissionStatus.Queued));
+
+            _simulation.Tick(0);
+
+            Assert.That(_log, Is.EqualTo(new[] { "system", "player", "npc" }));
+        }
+
+        [Test]
         public void Boundary_RunsPhysicsCommandsInPhase1_ThenOthersInAcceptanceOrder()
         {
             _simulation.RegisterHandler(TestObservation.TypeName, new TestHandler(_log));

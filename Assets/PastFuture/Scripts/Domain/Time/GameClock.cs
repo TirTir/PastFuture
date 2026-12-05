@@ -7,9 +7,13 @@ namespace PastFuture.Domain.Time
     /// The loop's logical clock state (Handover 16-3 ClockState, ADR-578 subset): CommittedTime, PendingTimeBudget,
     /// FractionalRemainder, the time scale and nested pause tokens, plus the heartbeat count (16-3 SimulationState
     /// TickIndex). Real time is converted into a game-time budget; the budget is spent in whole 1-game-second
-    /// heartbeats, so the committed time moves only in processed steps. RequestedTargetTime, ProcessingTime and
-    /// skipping come with time skip and event boundaries. Owned and changed only by the Application
-    /// SimulationCoordinator (Single Writer). Not thread-safe.
+    /// heartbeats, so the committed time moves only in processed steps. RequestedTargetTime and skipping come with
+    /// time skip. Owned and changed only by the Application SimulationCoordinator (Single Writer). Not thread-safe.
+    /// <para>
+    /// Two ways to stop time (ADR-581): a <see cref="Pause"/> stops the whole simulation (menus); a
+    /// <see cref="Hold"/> keeps the clock at the current instant while the simulation still processes Commands at that
+    /// instant (16-15 "시작 방 선택 중 Day 1 07:00 동결"). Neither accrues budget.
+    /// </para>
     /// </summary>
     public sealed class GameClock
     {
@@ -20,6 +24,7 @@ namespace PastFuture.Domain.Time
         public const double DefaultScale = 20.0;
 
         private readonly HashSet<PauseToken> _pauses = new HashSet<PauseToken>();
+        private readonly HashSet<HoldToken> _holds = new HashSet<HoldToken>();
 
         public GameClock(double scale = DefaultScale)
         {
@@ -43,10 +48,15 @@ namespace PastFuture.Domain.Time
 
         public bool IsPaused => _pauses.Count > 0;
 
-        /// <summary>True if <see cref="TryAdvanceHeartbeat"/> would advance: not paused and a whole heartbeat of budget.</summary>
-        public bool CanAdvanceHeartbeat => !IsPaused && PendingTimeBudget >= HeartbeatMilliseconds;
+        /// <summary>True while any hold is active: time stands still but the current instant is still processed.</summary>
+        public bool IsHeld => _holds.Count > 0;
+
+        /// <summary>True if <see cref="TryAdvanceHeartbeat"/> would advance: not paused, not held and a whole heartbeat of budget.</summary>
+        public bool CanAdvanceHeartbeat => !IsPaused && !IsHeld && PendingTimeBudget >= HeartbeatMilliseconds;
 
         public int PauseCount => _pauses.Count;
+
+        public int HoldCount => _holds.Count;
 
         public void SetScale(double scale)
         {
@@ -59,7 +69,7 @@ namespace PastFuture.Domain.Time
         }
 
         /// <summary>
-        /// Converts elapsed real seconds into game budget. Ignored while paused. Returns the whole milliseconds added.
+        /// Converts elapsed real seconds into game budget. Ignored while paused or held. Returns the whole milliseconds added.
         /// </summary>
         public long AccumulateRealTime(double realSeconds)
         {
@@ -68,7 +78,7 @@ namespace PastFuture.Domain.Time
                 throw new ArgumentOutOfRangeException(nameof(realSeconds), realSeconds, "Elapsed real time must be finite and not negative.");
             }
 
-            if (IsPaused)
+            if (IsPaused || IsHeld)
             {
                 return 0;
             }
@@ -82,11 +92,11 @@ namespace PastFuture.Domain.Time
 
         /// <summary>
         /// Moves the committed time forward by one heartbeat if a whole heartbeat of budget is available and the clock
-        /// is not paused. A pause freezes the committed time; the budget earned before it is kept.
+        /// is neither paused nor held. A pause or hold freezes the committed time; the budget earned before it is kept.
         /// </summary>
         public bool TryAdvanceHeartbeat()
         {
-            if (IsPaused || PendingTimeBudget < HeartbeatMilliseconds)
+            if (IsPaused || IsHeld || PendingTimeBudget < HeartbeatMilliseconds)
             {
                 return false;
             }
@@ -123,7 +133,38 @@ namespace PastFuture.Domain.Time
             return reasons;
         }
 
+        /// <summary>
+        /// Keeps the clock at the current instant until the returned token is disposed. Holds nest. Unlike a pause, the
+        /// simulation keeps processing work at the current time.
+        /// </summary>
+        public HoldToken Hold(string reason)
+        {
+            if (string.IsNullOrEmpty(reason))
+            {
+                throw new ArgumentException("A hold needs a reason.", nameof(reason));
+            }
+
+            var token = new HoldToken(this, reason);
+            _holds.Add(token);
+            return token;
+        }
+
+        /// <summary>Reasons of the active holds, for debugging.</summary>
+        public IReadOnlyList<string> GetHoldReasons()
+        {
+            var reasons = new List<string>(_holds.Count);
+            foreach (var token in _holds)
+            {
+                reasons.Add(token.Reason);
+            }
+
+            reasons.Sort(StringComparer.Ordinal);
+            return reasons;
+        }
+
         private void Release(PauseToken token) => _pauses.Remove(token);
+
+        private void Release(HoldToken token) => _holds.Remove(token);
 
         public sealed class PauseToken : IDisposable
         {
@@ -140,6 +181,28 @@ namespace PastFuture.Domain.Time
             public bool IsActive => _clock != null;
 
             /// <summary>Releases this pause. Releasing twice does nothing.</summary>
+            public void Dispose()
+            {
+                _clock?.Release(this);
+                _clock = null;
+            }
+        }
+
+        public sealed class HoldToken : IDisposable
+        {
+            private GameClock _clock;
+
+            internal HoldToken(GameClock clock, string reason)
+            {
+                _clock = clock;
+                Reason = reason;
+            }
+
+            public string Reason { get; }
+
+            public bool IsActive => _clock != null;
+
+            /// <summary>Releases this hold. Releasing twice does nothing.</summary>
             public void Dispose()
             {
                 _clock?.Release(this);

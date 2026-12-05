@@ -44,6 +44,12 @@ namespace PastFuture.Application.Commands
 
         /// <summary>The world refused the change set as a whole (wrong loop, revision or time); see the commit status.</summary>
         CommitRefused = 8,
+
+        /// <summary>
+        /// The actor is not an Actor of this world: Player and NPC Commands need one, other sources may name none (ADR-581).
+        /// Checked at submission and again at processing.
+        /// </summary>
+        UnknownActor = 9,
     }
 
     /// <summary>What a handler reports back to the coordinator.</summary>

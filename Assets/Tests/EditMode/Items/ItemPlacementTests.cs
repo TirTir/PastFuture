@@ -187,11 +187,16 @@ namespace PastFuture.Tests.EditMode.Items
             return result;
         }
 
-        /// <summary>A world with Cup and Box registered as items lying in the world.</summary>
+        /// <summary>
+        /// A world with Actor and OtherActor registered as actors (Player/NPC Commands need one, ADR-581) and Cup and Box
+        /// registered as items lying in the world.
+        /// </summary>
         internal static RuntimeWorldState CreateWorld()
         {
             var world = new RuntimeWorldState(new SessionId(new Guid("11111111-2222-3333-4444-555555555555")), LoopId.First);
             var change = world.BeginChange(GameTime.Start)
+                .Add(EntityOperations.Register(Actor, EntityKind.Actor))
+                .Add(EntityOperations.Register(OtherActor, EntityKind.Actor))
                 .Add(EntityOperations.Register(Cup, EntityKind.Item))
                 .Add(ItemOperations.PlaceInWorld(Cup))
                 .Add(EntityOperations.Register(Box, EntityKind.Item))

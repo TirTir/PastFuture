@@ -11,6 +11,12 @@ namespace PastFuture.Domain.World
         ItemPickedUp = 3,
         ItemDropped = 4,
         ItemCameToRest = 5,
+
+        /// <summary>Subject: the selected start-room object; related: the actor who chose (ADR-582).</summary>
+        AbilitySelected = 6,
+
+        /// <summary>Subject: the selected object; related: the selector. The initial effect has run (ADR-582).</summary>
+        AbilityInitialEffectCompleted = 7,
     }
 
     /// <summary>

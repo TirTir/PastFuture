@@ -32,6 +32,15 @@ namespace PastFuture.Application.Simulation
     /// than the change that makes them). Nothing is processed while the clock is paused.
     /// </para>
     /// <para>
+    /// Lifecycle (ADR-581): registered <see cref="ILifecycleWork"/> runs in phase 0 of every boundary at which it has
+    /// work, including the frame pass. A time hold (<see cref="HoldTime"/>) keeps the clock at the current instant while
+    /// Commands and lifecycle work still run there; a pause stops everything.
+    /// </para>
+    /// <para>
+    /// Actors (ADR-581): Player and NPC Commands must name an Actor of the world; other sources may name none. Checked
+    /// when submitted and again when processed (<see cref="CommandRejection.UnknownActor"/>).
+    /// </para>
+    /// <para>
     /// Faults: a handler or subscriber that throws is recorded (Faulted receipt or event) and processing goes on, so time
     /// stays consistent; the errors are thrown together as an <see cref="AggregateException"/> when the Tick ends.
     /// </para>
@@ -56,6 +65,7 @@ namespace PastFuture.Application.Simulation
         private readonly Dictionary<CommandId, CommandReceipt> _receipts = new Dictionary<CommandId, CommandReceipt>();
         private readonly List<WorldEvent> _outbox = new List<WorldEvent>();
         private readonly List<Subscription> _subscribers = new List<Subscription>();
+        private readonly List<ILifecycleWork> _lifecycleWork = new List<ILifecycleWork>();
 
         private long _lastIssuedCommandId;
         private long _lastCommandSequence;
@@ -122,7 +132,7 @@ namespace PastFuture.Application.Simulation
                 return 0;
             }
 
-            if (HasExternalPending() || _outbox.Count > 0 || HasEventDueBy(Now))
+            if (HasExternalPending() || _outbox.Count > 0 || HasEventDueBy(Now) || HasLifecycleWork())
             {
                 RunBoundary(Now, framePass: true);
             }
@@ -143,6 +153,22 @@ namespace PastFuture.Application.Simulation
 
             ThrowCollectedFaults();
             return processed;
+        }
+
+        /// <summary>Registers work for phase 0. Each instance once; run in registration order (ADR-581).</summary>
+        public void RegisterLifecycleWork(ILifecycleWork work)
+        {
+            if (work == null)
+            {
+                throw new ArgumentNullException(nameof(work));
+            }
+
+            if (_lifecycleWork.Contains(work))
+            {
+                throw new InvalidOperationException($"{work.Name} is already registered.");
+            }
+
+            _lifecycleWork.Add(work);
         }
 
         /// <summary>Registers the handler for one scheduled event type. One handler per type.</summary>
@@ -230,6 +256,11 @@ namespace PastFuture.Application.Simulation
                 return new CommandSubmission(CommandSubmissionStatus.Rejected, id, CommandRejection.UnknownCommandType);
             }
 
+            if (!IsAcceptableActor(source, actor))
+            {
+                return new CommandSubmission(CommandSubmissionStatus.Rejected, id, CommandRejection.UnknownActor);
+            }
+
             var envelope = new CommandEnvelope(id, _world.Loop, source, actor, ProcessingTime, ++_lastCommandSequence, causes, payload, _inBoundary);
             _pending.Add(envelope);
             _pendingById.Add(id, envelope);
@@ -276,10 +307,20 @@ namespace PastFuture.Application.Simulation
         /// <summary>Stops game time until the token is disposed (16-3 Pause token; nests).</summary>
         public GameClock.PauseToken Pause(string reason) => _clock.Pause(reason);
 
+        /// <summary>
+        /// Keeps game time at the current instant until the token is disposed (ADR-581). Unlike <see cref="Pause"/>, queued
+        /// Commands and lifecycle work still run at that instant. Holds nest.
+        /// </summary>
+        public GameClock.HoldToken HoldTime(string reason) => _clock.Hold(reason);
+
         /// <summary>Changes game seconds per real second (Handover 1절: the 20× default is adjustable).</summary>
         public void SetTimeScale(double scale) => _clock.SetScale(scale);
 
         internal WorldCommitResult CommitForCommand(WorldChangeSet changeSet) => CommitAndCollect(changeSet);
+
+        internal WorldCommitResult CommitForLifecycle(WorldChangeSet changeSet) => CommitAndCollect(changeSet);
+
+        internal void ReportFault(Exception fault) => _faults.Add(fault ?? throw new ArgumentNullException(nameof(fault)));
 
         private WorldCommitResult CommitAndCollect(WorldChangeSet changeSet)
         {
@@ -306,6 +347,7 @@ namespace PastFuture.Application.Simulation
                 var arrived = framePass ? _pending.FindAll(c => !c.SubmittedDuringProcessing).ToArray() : _pending.ToArray();
 
                 CurrentPhase = SimulationPhase.Lifecycle;
+                RunLifecycleWork();
 
                 CurrentPhase = SimulationPhase.ActionsAndObservations;
                 foreach (var command in arrived)
@@ -346,6 +388,13 @@ namespace PastFuture.Application.Simulation
             _pendingById.Remove(command.Id);
             var sequence = ++ExecutionSequence;
             var context = new CommandContext(this, command);
+            if (!IsAcceptableActor(command.Source, command.Actor))
+            {
+                // Re-checked at processing: what was true at submission may no longer be (16-4).
+                _receipts.Add(command.Id, CreateReceipt(command, CommandResultStatus.Rejected, CommandRejection.UnknownActor, WorldRuleViolation.None, context, phase, sequence));
+                return;
+            }
+
             CommandHandlerResult result;
             _activeWork = command.Id.ToString();
             try
@@ -381,6 +430,46 @@ namespace PastFuture.Application.Simulation
         }
 
         private bool HasExternalPending() => _pending.Exists(c => !c.SubmittedDuringProcessing);
+
+        private bool HasLifecycleWork() => _lifecycleWork.Exists(w => w.HasWork(_world));
+
+        /// <summary>Player and NPC Commands need an Actor of this world; other sources may name none, or an Actor.</summary>
+        private bool IsAcceptableActor(CommandSource source, EntityId actor)
+        {
+            if (!actor.IsValid)
+            {
+                return source != CommandSource.Player && source != CommandSource.Npc;
+            }
+
+            return _world.Entities.TryGetKind(actor, out var kind) && kind == EntityKind.Actor;
+        }
+
+        /// <summary>Phase 0: every registered lifecycle work that has work now, in registration order.</summary>
+        private void RunLifecycleWork()
+        {
+            foreach (var work in _lifecycleWork.ToArray())
+            {
+                if (!work.HasWork(_world))
+                {
+                    continue;
+                }
+
+                var sequence = ++ExecutionSequence;
+                _activeWork = work.Name;
+                try
+                {
+                    work.Run(new LifecycleContext(this, sequence));
+                }
+                catch (Exception e)
+                {
+                    _faults.Add(e);
+                }
+                finally
+                {
+                    _activeWork = null;
+                }
+            }
+        }
 
         private bool HasEventDueBy(GameTime time) => _world.Schedule.TryPeekNext(out var next) && next.ScheduledTime <= time;
 

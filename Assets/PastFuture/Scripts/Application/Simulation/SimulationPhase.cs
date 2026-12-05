@@ -7,7 +7,7 @@ namespace PastFuture.Application.Simulation
     /// </summary>
     public enum SimulationPhase
     {
-        /// <summary>0: lifecycle and integrity. Nothing yet.</summary>
+        /// <summary>0: lifecycle and integrity: registered <see cref="ILifecycleWork"/> (the initial ability effect, ADR-582).</summary>
         Lifecycle = 0,
 
         /// <summary>1: completion of running Actions and valid observations (physics Commands).</summary>

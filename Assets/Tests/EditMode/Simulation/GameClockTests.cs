@@ -115,6 +115,33 @@ namespace PastFuture.Tests.EditMode.Simulation
         }
 
         [Test]
+        public void GameClock_HoldTokens_Nest_FreezeTime_AndAreSeparateFromPauses()
+        {
+            // ADR-581: a hold keeps the clock at the current instant; the coordinator still processes that instant.
+            var clock = new GameClock();
+            clock.AccumulateRealTime(0.075); // 1,500 ms
+            var selection = clock.Hold("selection");
+            var other = clock.Hold("other");
+
+            Assert.That(clock.IsHeld, Is.True);
+            Assert.That(clock.IsPaused, Is.False, "A hold is not a pause.");
+            Assert.That(clock.GetHoldReasons(), Is.EqualTo(new[] { "other", "selection" }));
+            Assert.That(clock.CanAdvanceHeartbeat, Is.False);
+            Assert.That(clock.AccumulateRealTime(10.0), Is.EqualTo(0), "No budget accrues while held.");
+            Assert.That(clock.TryAdvanceHeartbeat(), Is.False);
+
+            selection.Dispose();
+            selection.Dispose();
+            Assert.That(clock.HoldCount, Is.EqualTo(1), "Releasing twice does nothing.");
+            other.Dispose();
+
+            Assert.That(clock.IsHeld, Is.False);
+            Assert.That(clock.TryAdvanceHeartbeat(), Is.True, "Budget earned before the hold is kept.");
+            Assert.That(clock.CommittedTime, Is.EqualTo(GameTime.Start.Add(GameDuration.FromSeconds(1))));
+            Assert.Throws<ArgumentException>(() => clock.Hold(null));
+        }
+
+        [Test]
         public void Coordinator_Tick_ProcessesWholeHeartbeats_AndCarriesTheRest()
         {
             var simulation = NewCoordinator();
