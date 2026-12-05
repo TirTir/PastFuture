@@ -29,8 +29,8 @@ namespace PastFuture.Domain.Loops
 
     /// <summary>
     /// Immutable definition of how a loop starts (Handover 16-15 LoopDefinition, ADR-581 subset): start time, the
-    /// scheduled accident time (reference), the protagonist, the ability selection policy with its abilities, and the
-    /// initial events. Start Day 1 07:00 and accident Day 2 19:00 are fixed game rules (Handover 1절), so they are not
+    /// scheduled accident time (reference), the protagonist, the other actors present at the start (ADR-585; NPCs come
+    /// with M3), the ability selection policy with its abilities, and the initial events. Start Day 1 07:00 and accident Day 2 19:00 are fixed game rules (Handover 1절), so they are not
     /// parameters. Initial player location, snapshot refs and randomization/termination policies come with the scenes,
     /// RNG and step 6.
     /// </summary>
@@ -38,13 +38,15 @@ namespace PastFuture.Domain.Loops
     {
         private readonly AbilityDefinition[] _abilities;
         private readonly ScheduledEventDefinition[] _initialEvents;
+        private readonly EntityId[] _initialActors;
 
         public LoopDefinition(
             string id,
             EntityId protagonist,
             AbilitySelectionPolicy selectionPolicy,
             IEnumerable<AbilityDefinition> abilities,
-            IEnumerable<ScheduledEventDefinition> initialEvents)
+            IEnumerable<ScheduledEventDefinition> initialEvents,
+            IEnumerable<EntityId> initialActors = null)
         {
             if (string.IsNullOrEmpty(id))
             {
@@ -94,6 +96,15 @@ namespace PastFuture.Domain.Loops
                 }
             }
 
+            _initialActors = initialActors == null ? Array.Empty<EntityId>() : new List<EntityId>(initialActors).ToArray();
+            foreach (var actor in _initialActors)
+            {
+                if (!actor.IsValid || !items.Add(actor))
+                {
+                    throw new ArgumentException($"Initial actor {actor} is invalid or used twice.", nameof(initialActors));
+                }
+            }
+
             var occurrences = new HashSet<string>(StringComparer.Ordinal);
             foreach (var initial in _initialEvents)
             {
@@ -131,6 +142,9 @@ namespace PastFuture.Domain.Loops
         public IReadOnlyList<AbilityDefinition> Abilities => _abilities;
 
         public IReadOnlyList<ScheduledEventDefinition> InitialEvents => _initialEvents;
+
+        /// <summary>Actors other than the protagonist present at the start (alive). None in the main scenario yet (M3).</summary>
+        public IReadOnlyList<EntityId> InitialActors => _initialActors;
 
         public override string ToString() => $"LoopDefinition {Id}";
 

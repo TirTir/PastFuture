@@ -189,6 +189,13 @@ namespace PastFuture.Editor.Dev
             telekinesisSerialized.FindProperty("actor").objectReferenceValue = player.GetComponent<EntityView>();
             telekinesisSerialized.FindProperty("viewOrigin").objectReferenceValue = cameraObject.transform;
             telekinesisSerialized.ApplyModifiedPropertiesWithoutUndo();
+
+            // F10 restart (Y/N) and F9 debug death (ADR-585).
+            var loopControls = player.AddComponent<PlayerLoopControls>();
+            var loopControlsSerialized = new UnityEditor.SerializedObject(loopControls);
+            loopControlsSerialized.FindProperty("rig").objectReferenceValue = rig;
+            loopControlsSerialized.FindProperty("actor").objectReferenceValue = player.GetComponent<EntityView>();
+            loopControlsSerialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
         private static void Item(UnityEngine.Transform parent, string name, UnityEngine.Vector3 position, float size, float mass, long entityId)

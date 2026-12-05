@@ -50,6 +50,18 @@ namespace PastFuture.Application.Commands
         /// Checked at submission and again at processing.
         /// </summary>
         UnknownActor = 9,
+
+        /// <summary>The loop this coordinator served is no longer active (ended and replaced, ADR-585).</summary>
+        LoopNotActive = 10,
+
+        /// <summary>The loop's termination was requested; the world takes no more Player or NPC Commands (ADR-585).</summary>
+        LoopTerminated = 11,
+
+        /// <summary>The actor is dead (16-2 "실제 사망 이후 정상 행동 불가"). Checked at submission and processing.</summary>
+        ActorDead = 12,
+
+        /// <summary>This Command type is not accepted from that source (e.g. a debug death from the player).</summary>
+        SourceNotAllowed = 13,
     }
 
     /// <summary>What a handler reports back to the coordinator.</summary>

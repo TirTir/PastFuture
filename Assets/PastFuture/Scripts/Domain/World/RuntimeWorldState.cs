@@ -1,7 +1,9 @@
 using System;
 using PastFuture.Domain.Abilities;
 using PastFuture.Domain.Entities;
+using PastFuture.Domain.Health;
 using PastFuture.Domain.Items;
+using PastFuture.Domain.Knowledge;
 using PastFuture.Domain.Loops;
 using PastFuture.Domain.Physics;
 using PastFuture.Domain.Scheduling;
@@ -14,7 +16,8 @@ namespace PastFuture.Domain.World
     /// (SessionId, LoopId, ContentVersion (ADR-581), WorldRevision) and the logical stores implemented so far:
     /// <see cref="Entities"/>, <see cref="Items"/>, the <see cref="Ids"/> allocator, the <see cref="Schedule"/> of events
     /// (ADR-580), the <see cref="Abilities"/> selection (ADR-582), the ability <see cref="Activations"/> (ADR-583) and the
-    /// one-time <see cref="PhysicalEffects"/> (ADR-584). Everyone may read the stores; the only way to
+    /// one-time <see cref="PhysicalEffects"/> (ADR-584), the loop's own state with its termination (<see cref="LoopState"/>), the
+    /// actors' <see cref="Health"/> (ADR-585) and what actors learned in this loop (<see cref="Knowledge"/>, ADR-586). Everyone may read the stores; the only way to
     /// change them is <see cref="Commit"/>, which applies a <see cref="WorldChangeSet"/> atomically:
     /// check loop, expected revision and game time → apply operations in order → on any refusal or exception undo all
     /// of them → if something changed, increase the revision once, assign a transaction ID and seal the events.
@@ -56,6 +59,9 @@ namespace PastFuture.Domain.World
             Abilities = new AbilitySelectionStore();
             Activations = new AbilityActivationStore();
             PhysicalEffects = new PhysicalEffectStore();
+            LoopState = new LoopStateStore();
+            Health = new HealthStore();
+            Knowledge = new KnowledgeStore();
         }
 
         public SessionId Session { get; }
@@ -91,6 +97,15 @@ namespace PastFuture.Domain.World
 
         /// <summary>One-time physical effects for the physics adapter (ADR-584).</summary>
         public PhysicalEffectStore PhysicalEffects { get; }
+
+        /// <summary>The protagonist and the requested termination of this loop (ADR-585).</summary>
+        public LoopStateStore LoopState { get; }
+
+        /// <summary>Confirmed deaths of this loop's actors (ADR-585).</summary>
+        public HealthStore Health { get; }
+
+        /// <summary>What actors learned in this loop (ADR-586). Knowledge kept across loops is the session's.</summary>
+        public KnowledgeStore Knowledge { get; }
 
         /// <summary>Sequence number of the last committed world event, 0 before the first.</summary>
         public long LastEventSequence => _lastEventSequence;

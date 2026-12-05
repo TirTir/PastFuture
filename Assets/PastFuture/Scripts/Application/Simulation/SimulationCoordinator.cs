@@ -37,8 +37,16 @@ namespace PastFuture.Application.Simulation
     /// Commands and lifecycle work still run there; a pause stops everything.
     /// </para>
     /// <para>
-    /// Actors (ADR-581): Player and NPC Commands must name an Actor of the world; other sources may name none. Checked
-    /// when submitted and again when processed (<see cref="CommandRejection.UnknownActor"/>).
+    /// Actors (ADR-581, ADR-585): Player and NPC Commands must name a living Actor of the world; other sources may name
+    /// none. Checked when submitted and again when processed (<see cref="CommandRejection.UnknownActor"/>,
+    /// <see cref="CommandRejection.ActorDead"/>).
+    /// </para>
+    /// <para>
+    /// Loop end (ADR-585): once the world's termination is requested the world is final. The rest of that boundary still
+    /// runs (same-instant results settle, but Player and NPC Commands are refused with
+    /// <see cref="CommandRejection.LoopTerminated"/>); after it nothing is processed and time does not move. When the
+    /// session replaces the loop it calls <see cref="Close"/>: queued Commands get <see cref="CommandRejection.LoopNotActive"/>,
+    /// registrations and subscriptions are dropped, and every later submission is refused the same way.
     /// </para>
     /// <para>
     /// Faults: a handler or subscriber that throws is recorded (Faulted receipt or event) and processing goes on, so time
@@ -73,6 +81,7 @@ namespace PastFuture.Application.Simulation
         private bool _dispatching;
         private string _activeWork;
         private GameTime _processingTime;
+        private bool _closed;
 
         public SimulationCoordinator(RuntimeWorldState world, GameClock clock, int maxHeartbeatsPerTick = DefaultMaxHeartbeatsPerTick)
         {
@@ -114,6 +123,17 @@ namespace PastFuture.Application.Simulation
 
         public int PendingCommandCount => _pending.Count;
 
+        /// <summary>True once the loop's termination is requested: the world is final and nothing more is processed.</summary>
+        public bool IsFinal => _world.LoopState.IsTerminationRequested;
+
+        /// <summary>True after <see cref="Close"/>: the loop is no longer active.</summary>
+        public bool IsClosed => _closed;
+
+        /// <summary>Command, event and lifecycle registrations, for leak checks (LOOP_T055).</summary>
+        public int RegistrationCount => _handlers.Count + _eventHandlers.Count + _lifecycleWork.Count;
+
+        public int SubscriberCount => _subscribers.Count;
+
         public int ReceiptCount => _receipts.Count;
 
         /// <summary>Committed events not yet handed to subscribers.</summary>
@@ -126,8 +146,13 @@ namespace PastFuture.Application.Simulation
         public int Tick(double realDeltaSeconds)
         {
             ThrowIfProcessing(nameof(Tick));
+            if (_closed)
+            {
+                return 0;
+            }
+
             _clock.AccumulateRealTime(realDeltaSeconds);
-            if (_clock.IsPaused)
+            if (_clock.IsPaused || IsFinal)
             {
                 return 0;
             }
@@ -138,12 +163,18 @@ namespace PastFuture.Application.Simulation
             }
 
             var processed = 0;
-            while (processed < MaxHeartbeatsPerTick && _clock.CanAdvanceHeartbeat)
+            while (processed < MaxHeartbeatsPerTick && !IsFinal && _clock.CanAdvanceHeartbeat)
             {
                 var target = new GameTime(checked(Now.Milliseconds + GameClock.HeartbeatMilliseconds));
-                while (_world.Schedule.TryPeekNext(out var next) && next.ScheduledTime < target)
+                while (!IsFinal && _world.Schedule.TryPeekNext(out var next) && next.ScheduledTime < target)
                 {
                     RunBoundary(next.ScheduledTime, framePass: false);
+                }
+
+                if (IsFinal)
+                {
+                    // The loop ended at an exact event time: time does not go on to the heartbeat (16-15).
+                    break;
                 }
 
                 _clock.TryAdvanceHeartbeat();
@@ -232,6 +263,11 @@ namespace PastFuture.Application.Simulation
                 return new CommandSubmission(CommandSubmissionStatus.Rejected, id, CommandRejection.Malformed);
             }
 
+            if (_closed)
+            {
+                return new CommandSubmission(CommandSubmissionStatus.Rejected, id, CommandRejection.LoopNotActive);
+            }
+
             if (!id.IsValid || id.Value > _lastIssuedCommandId)
             {
                 return new CommandSubmission(CommandSubmissionStatus.Rejected, id, CommandRejection.InvalidCommandId);
@@ -256,9 +292,10 @@ namespace PastFuture.Application.Simulation
                 return new CommandSubmission(CommandSubmissionStatus.Rejected, id, CommandRejection.UnknownCommandType);
             }
 
-            if (!IsAcceptableActor(source, actor))
+            var refusal = CheckActorAndLoop(source, actor);
+            if (refusal != CommandRejection.None)
             {
-                return new CommandSubmission(CommandSubmissionStatus.Rejected, id, CommandRejection.UnknownActor);
+                return new CommandSubmission(CommandSubmissionStatus.Rejected, id, refusal);
             }
 
             var envelope = new CommandEnvelope(id, _world.Loop, source, actor, ProcessingTime, ++_lastCommandSequence, causes, payload, _inBoundary);
@@ -291,6 +328,11 @@ namespace PastFuture.Application.Simulation
         /// </summary>
         public WorldCommitResult Commit(WorldChangeSet changeSet)
         {
+            if (_closed)
+            {
+                throw new InvalidOperationException($"{_world.Loop} is no longer active; its world does not change.");
+            }
+
             if (_dispatching)
             {
                 throw new InvalidOperationException("World event subscribers must not commit; submit a Command instead (16-1).");
@@ -315,6 +357,40 @@ namespace PastFuture.Application.Simulation
 
         /// <summary>Changes game seconds per real second (Handover 1절: the 20× default is adjustable).</summary>
         public void SetTimeScale(double scale) => _clock.SetScale(scale);
+
+        /// <summary>
+        /// Ends this coordinator's service when the session replaces the loop (ADR-585, 16-15 "새 회차는 이전 scope 권한
+        /// 제거, 취소, 구독 해제, 콜백 거부"). Queued Commands get a LoopNotActive receipt; handlers, lifecycle work and
+        /// subscriptions are dropped; later submissions, ticks and commits are refused. Idempotent.
+        /// </summary>
+        public void Close()
+        {
+            ThrowIfProcessing(nameof(Close));
+            if (_closed)
+            {
+                return;
+            }
+
+            _closed = true;
+            foreach (var command in _pending.ToArray())
+            {
+                _receipts.Add(command.Id, new CommandReceipt(
+                    command, CommandResultStatus.Rejected, CommandRejection.LoopNotActive, WorldRuleViolation.None, null, 0, Now, SimulationPhase.Lifecycle, 0));
+            }
+
+            _pending.Clear();
+            _pendingById.Clear();
+            _handlers.Clear();
+            _eventHandlers.Clear();
+            _lifecycleWork.Clear();
+            _outbox.Clear();
+            foreach (var subscription in _subscribers.ToArray())
+            {
+                subscription.Dispose();
+            }
+
+            _faults.Clear();
+        }
 
         internal WorldCommitResult CommitForCommand(WorldChangeSet changeSet) => CommitAndCollect(changeSet);
 
@@ -388,10 +464,11 @@ namespace PastFuture.Application.Simulation
             _pendingById.Remove(command.Id);
             var sequence = ++ExecutionSequence;
             var context = new CommandContext(this, command);
-            if (!IsAcceptableActor(command.Source, command.Actor))
+            var refusal = CheckActorAndLoop(command.Source, command.Actor);
+            if (refusal != CommandRejection.None)
             {
                 // Re-checked at processing: what was true at submission may no longer be (16-4).
-                _receipts.Add(command.Id, CreateReceipt(command, CommandResultStatus.Rejected, CommandRejection.UnknownActor, WorldRuleViolation.None, context, phase, sequence));
+                _receipts.Add(command.Id, CreateReceipt(command, CommandResultStatus.Rejected, refusal, WorldRuleViolation.None, context, phase, sequence));
                 return;
             }
 
@@ -433,15 +510,34 @@ namespace PastFuture.Application.Simulation
 
         private bool HasLifecycleWork() => _lifecycleWork.Exists(w => w.HasWork(_world));
 
-        /// <summary>Player and NPC Commands need an Actor of this world; other sources may name none, or an Actor.</summary>
-        private bool IsAcceptableActor(CommandSource source, EntityId actor)
+        /// <summary>
+        /// Player and NPC Commands need a living Actor of this world and a loop that has not ended; other sources may name
+        /// none, or an Actor.
+        /// </summary>
+        private CommandRejection CheckActorAndLoop(CommandSource source, EntityId actor)
         {
+            var acting = source == CommandSource.Player || source == CommandSource.Npc;
             if (!actor.IsValid)
             {
-                return source != CommandSource.Player && source != CommandSource.Npc;
+                return acting ? CommandRejection.UnknownActor : CommandRejection.None;
             }
 
-            return _world.Entities.TryGetKind(actor, out var kind) && kind == EntityKind.Actor;
+            if (!_world.Entities.TryGetKind(actor, out var kind) || kind != EntityKind.Actor)
+            {
+                return CommandRejection.UnknownActor;
+            }
+
+            if (!acting)
+            {
+                return CommandRejection.None;
+            }
+
+            if (IsFinal)
+            {
+                return CommandRejection.LoopTerminated;
+            }
+
+            return _world.Health.IsDead(actor) ? CommandRejection.ActorDead : CommandRejection.None;
         }
 
         /// <summary>Phase 0: every registered lifecycle work that has work now, in registration order.</summary>

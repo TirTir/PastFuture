@@ -50,7 +50,60 @@ namespace PastFuture.Bootstrap
         private void Update()
         {
             // Game time follows unscaled real time × the clock scale; Time.timeScale is never used for it (16-3, ADR-578).
-            _root?.Simulation.Tick(UnityEngine.Time.unscaledDeltaTime);
+            if (_root == null)
+            {
+                return;
+            }
+
+            try
+            {
+                _root.Simulation.Tick(UnityEngine.Time.unscaledDeltaTime);
+            }
+            finally
+            {
+                // A death or restart ended the loop: start the next one and reload the scene for it (ADR-585).
+                AdvanceLoopIfEnded();
+            }
+        }
+
+        private void AdvanceLoopIfEnded()
+        {
+            if (!_root.Session.IsLoopEnding)
+            {
+                return;
+            }
+
+            var ended = _root.Loop;
+            if (!_root.TryAdvanceLoop())
+            {
+                Debug.LogError($"{LogPrefix} Could not start the next loop after {ended.Id}: {_root.LastTransition}", this);
+                return;
+            }
+
+            Debug.Log($"{LogPrefix} {ended.Id} ended ({ended.World.LoopState.Termination}); {_root.Loop.Id} started.", this);
+            ReloadActiveScene();
+        }
+
+        /// <summary>
+        /// Reloads the active gameplay scene so that its views bind to the new loop (ADR-585). The logical world is
+        /// already new; the scene only follows it (16-15 "Scene 로딩 실패는 논리 세계 기준 재시도").
+        /// </summary>
+        private static void ReloadActiveScene()
+        {
+            var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            if (scene.buildIndex >= 0)
+            {
+                UnityEngine.SceneManagement.SceneManager.LoadSceneAsync(scene.buildIndex, UnityEngine.SceneManagement.LoadSceneMode.Single);
+                return;
+            }
+#if UNITY_EDITOR
+            // Test scenes such as M1_TestRoom are not in the build list; in the Editor they load by path.
+            UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
+                scene.path,
+                new UnityEngine.SceneManagement.LoadSceneParameters(UnityEngine.SceneManagement.LoadSceneMode.Single));
+#else
+            Debug.LogError($"{LogPrefix} The active scene {scene.name} is not in the build list and cannot be reloaded.");
+#endif
         }
 
         private void FixedUpdate()

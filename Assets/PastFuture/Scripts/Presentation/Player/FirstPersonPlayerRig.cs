@@ -16,6 +16,10 @@ namespace PastFuture.Presentation.Player
         public const string GameplayMap = "Gameplay";
         public const string InteractionMap = "Interaction";
         public const string UiMap = "UI";
+        public const string LoopMap = "Loop";
+
+        /// <summary>Enabled only in the Editor and Development builds (<see cref="UnityEngine.Debug.isDebugBuild"/>).</summary>
+        public const string DebugMap = "Debug";
 
         [UnityEngine.SerializeField] private UnityEngine.InputSystem.InputActionAsset controls;
         [UnityEngine.SerializeField] private PlayerMotor motor;
@@ -26,6 +30,8 @@ namespace PastFuture.Presentation.Player
         private UnityEngine.InputSystem.InputActionMap _gameplay;
         private UnityEngine.InputSystem.InputActionMap _interaction;
         private UnityEngine.InputSystem.InputActionMap _ui;
+        private UnityEngine.InputSystem.InputActionMap _loop;
+        private UnityEngine.InputSystem.InputActionMap _debug;
         private UnityEngine.InputSystem.InputAction _move;
         private UnityEngine.InputSystem.InputAction _look;
         private UnityEngine.InputSystem.InputAction _sprint;
@@ -33,6 +39,10 @@ namespace PastFuture.Presentation.Player
         private UnityEngine.InputSystem.InputAction _telekinesis;
         private UnityEngine.InputSystem.InputAction _releaseCursor;
         private UnityEngine.InputSystem.InputAction _captureCursor;
+        private UnityEngine.InputSystem.InputAction _restart;
+        private UnityEngine.InputSystem.InputAction _confirmRestart;
+        private UnityEngine.InputSystem.InputAction _cancelRestart;
+        private UnityEngine.InputSystem.InputAction _debugDeath;
         private FirstPersonLookState _lookState;
         private bool _ready;
         private bool _inputCaptured;
@@ -58,6 +68,18 @@ namespace PastFuture.Presentation.Player
         /// </summary>
         public bool TelekinesisPressedThisFrame => _ready && _inputCaptured && _telekinesis.WasPressedThisFrame();
 
+        /// <summary>The Restart key (F10) went down this frame: asks for a voluntary restart, still to be confirmed (ADR-585).</summary>
+        public bool RestartPressedThisFrame => _ready && _inputCaptured && _restart.WasPressedThisFrame();
+
+        /// <summary>The confirm key (Y) of a pending restart question went down this frame.</summary>
+        public bool ConfirmRestartPressedThisFrame => _ready && _inputCaptured && _confirmRestart.WasPressedThisFrame();
+
+        /// <summary>The cancel key (N) of a pending restart question went down this frame.</summary>
+        public bool CancelRestartPressedThisFrame => _ready && _inputCaptured && _cancelRestart.WasPressedThisFrame();
+
+        /// <summary>The debug death key (F9) went down this frame. Never true outside the Editor and Development builds.</summary>
+        public bool DebugDeathPressedThisFrame => _ready && _inputCaptured && _debug.enabled && _debugDeath.WasPressedThisFrame();
+
         private void Awake()
         {
             if (controls == null || motor == null || cameraPivot == null)
@@ -80,6 +102,12 @@ namespace PastFuture.Presentation.Player
             _telekinesis = _interaction.FindAction("Telekinesis", throwIfNotFound: true);
             _releaseCursor = _ui.FindAction("ReleaseCursor", throwIfNotFound: true);
             _captureCursor = _ui.FindAction("CaptureCursor", throwIfNotFound: true);
+            _loop = _controlsInstance.FindActionMap(LoopMap, throwIfNotFound: true);
+            _debug = _controlsInstance.FindActionMap(DebugMap, throwIfNotFound: true);
+            _restart = _loop.FindAction("Restart", throwIfNotFound: true);
+            _confirmRestart = _loop.FindAction("ConfirmRestart", throwIfNotFound: true);
+            _cancelRestart = _loop.FindAction("CancelRestart", throwIfNotFound: true);
+            _debugDeath = _debug.FindAction("DebugDeath", throwIfNotFound: true);
             _lookState = new FirstPersonLookState(motor.transform.eulerAngles.y, cameraPivot.localEulerAngles.x, look);
             _ready = true;
         }
@@ -94,6 +122,12 @@ namespace PastFuture.Presentation.Player
             _gameplay.Enable();
             _interaction.Enable();
             _ui.Enable();
+            _loop.Enable();
+            if (UnityEngine.Debug.isDebugBuild)
+            {
+                _debug.Enable();
+            }
+
             SetCursorCaptured(true);
         }
 
@@ -107,6 +141,8 @@ namespace PastFuture.Presentation.Player
             _gameplay.Disable();
             _interaction.Disable();
             _ui.Disable();
+            _loop.Disable();
+            _debug.Disable();
             motor.SetMoveIntent(UnityEngine.Vector3.zero, false);
             SetCursorCaptured(false);
         }

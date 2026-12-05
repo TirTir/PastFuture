@@ -105,5 +105,20 @@ namespace PastFuture.Domain.World
 
         /// <summary>The physical effect request was already completed.</summary>
         PhysicalEffectNotPending = 34,
+
+        /// <summary>The actor's death was already confirmed (ADR-585).</summary>
+        ActorAlreadyDead = 35,
+
+        /// <summary>The actor is dead and can no longer act or learn (16-2 "실제 사망 이후 정상 행동 불가").</summary>
+        ActorDead = 36,
+
+        /// <summary>The loop's termination was already requested; a loop ends once (ADR-585).</summary>
+        LoopAlreadyTerminating = 37,
+
+        /// <summary>Only the loop's protagonist may do this (e.g. restart).</summary>
+        NotProtagonist = 38,
+
+        /// <summary>The loop state (protagonist) was already set by the initial world.</summary>
+        LoopStateAlreadyInitialized = 39,
     }
 }

@@ -4,8 +4,8 @@ using PastFuture.Domain.World;
 namespace PastFuture.Domain.Loops
 {
     /// <summary>
-    /// Lifecycle of one loop (Handover 16-15, ADR-581 subset up to Running). Values are stable (saved later).
-    /// TerminationRequested, Finalizing, Archived and TransitionFaulted come with death and restart (M2 step 6).
+    /// Lifecycle of one loop (Handover 16-15; ADR-581, ADR-585). Values are stable (saved later). The world gives the states
+    /// up to TerminationRequested; Finalizing, Archived and TransitionFaulted belong to the session's loop transition.
     /// </summary>
     public enum LoopLifecycleState
     {
@@ -23,6 +23,18 @@ namespace PastFuture.Domain.Loops
 
         /// <summary>Free play; time flows.</summary>
         Running = 5,
+
+        /// <summary>The protagonist died or a restart was confirmed. The world is final: nothing more is processed (ADR-585).</summary>
+        TerminationRequested = 6,
+
+        /// <summary>The session is ending the loop: quiesced, its record and inherited knowledge being prepared.</summary>
+        Finalizing = 7,
+
+        /// <summary>The loop is finished and recorded; the next loop is active.</summary>
+        Archived = 8,
+
+        /// <summary>The transition to the next loop failed; the loop and its records are kept and the transition can be retried.</summary>
+        TransitionFaulted = 9,
     }
 
     /// <summary>
@@ -34,6 +46,11 @@ namespace PastFuture.Domain.Loops
     {
         public static LoopLifecycleState Of(RuntimeWorldState world)
         {
+            if (world.LoopState.IsTerminationRequested)
+            {
+                return LoopLifecycleState.TerminationRequested;
+            }
+
             switch (world.Abilities.Status)
             {
                 case AbilitySelectionStatus.AwaitingSelection:

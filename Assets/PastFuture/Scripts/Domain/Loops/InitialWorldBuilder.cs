@@ -11,7 +11,7 @@ namespace PastFuture.Domain.Loops
     /// <summary>
     /// Builds a new candidate world for a loop from its definitions (Handover 16-15 InitialWorldFactory, ADR-581 subset).
     /// The world is always made fresh from the definition, never by cloning or resetting a previous world. Contents so far:
-    /// the protagonist (Actor), the start-room selection objects (Items lying in the world), the ability choice and the
+    /// the protagonist (Actor) set as the loop's protagonist, the other initial actors, the start-room selection objects (Items lying in the world), the ability choice and the
     /// initial events. Everything is one system change set at Day 1 07:00, committed on the new world before any
     /// SimulationCoordinator exists: the initial state is not something that happened, so its world events are not
     /// delivered to anyone. Then <see cref="Validate"/> checks the result; a candidate that fails is never returned.
@@ -28,7 +28,12 @@ namespace PastFuture.Domain.Loops
             var loopDefinition = definition.Loop;
             var world = new RuntimeWorldState(session, loop, definition.Content);
             var change = world.BeginChange(LoopDefinition.StartTime)
-                .Add(EntityOperations.Register(loopDefinition.Protagonist, EntityKind.Actor));
+                .Add(EntityOperations.Register(loopDefinition.Protagonist, EntityKind.Actor))
+                .Add(LoopOperations.Initialize(loopDefinition.Protagonist));
+            foreach (var actor in loopDefinition.InitialActors)
+            {
+                change.Add(EntityOperations.Register(actor, EntityKind.Actor));
+            }
 
             switch (loopDefinition.SelectionPolicy)
             {
@@ -104,6 +109,25 @@ namespace PastFuture.Domain.Loops
                 problems.Add($"protagonist {loop.Protagonist} is not an actor");
             }
 
+            if (world.LoopState.Protagonist != loop.Protagonist || world.LoopState.IsTerminationRequested)
+            {
+                problems.Add($"loop state is {world.LoopState.Protagonist} (terminating: {world.LoopState.IsTerminationRequested}), expected {loop.Protagonist} running");
+            }
+
+            foreach (var actor in loop.InitialActors)
+            {
+                if (!world.Entities.TryGetKind(actor, out var actorKind) || actorKind != EntityKind.Actor)
+                {
+                    problems.Add($"initial actor {actor} is not an actor");
+                }
+            }
+
+            if (world.Health.DeathCount != 0 || world.Knowledge.Count != 0)
+            {
+                // Everyone starts alive and nothing has been learned in a new loop (1절 회차 초기화, 16-15).
+                problems.Add("deaths or knowledge exist in the initial world");
+            }
+
             var offers = loop.SelectionPolicy == AbilitySelectionPolicy.ChooseOne;
             foreach (var ability in offers ? loop.Abilities : Array.Empty<AbilityDefinition>())
             {
@@ -119,7 +143,7 @@ namespace PastFuture.Domain.Loops
                 }
             }
 
-            var expectedEntities = 1 + (offers ? loop.Abilities.Count : 0);
+            var expectedEntities = 1 + loop.InitialActors.Count + (offers ? loop.Abilities.Count : 0);
             if (world.Entities.Count != expectedEntities)
             {
                 problems.Add($"expected {expectedEntities} entities, found {world.Entities.Count}");

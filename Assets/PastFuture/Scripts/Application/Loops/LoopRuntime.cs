@@ -2,6 +2,7 @@ using System;
 using PastFuture.Application.Abilities;
 using PastFuture.Application.Simulation;
 using PastFuture.Domain.Entities;
+using PastFuture.Domain.Knowledge;
 using PastFuture.Domain.Loops;
 using PastFuture.Domain.Time;
 using PastFuture.Domain.World;
@@ -9,25 +10,43 @@ using PastFuture.Domain.World;
 namespace PastFuture.Application.Loops
 {
     /// <summary>
-    /// One running loop (Handover 16-15 LoopRuntimeState, ADR-581 subset): its id, definition, actual world, the clock and
-    /// coordinator that are the world's single writer, and the ability choice. Created only by
-    /// <see cref="SessionRuntime"/>. Construction is the lifecycle up to activation: Preparing (build and validate a fresh
-    /// candidate world) → Awakening (create the simulation and loop services; no other work yet) → AwaitingAbilitySelection
-    /// with time held, or Running for test-fixture definitions without a choice. After that the lifecycle is read from the
-    /// world (<see cref="LoopLifecycle"/>). ExecutionGeneration, RNG and termination come in step 6.
+    /// One loop (Handover 16-15 LoopRuntimeState; ADR-581, ADR-585 subset): its id and execution generation, definition,
+    /// actual world, the clock and coordinator that are the world's single writer, the ability choice, how it ends, and
+    /// the knowledge inherited when it started. Created only by <see cref="SessionRuntime"/> from a validated candidate
+    /// world. Construction is activation and awakening: the loop's services are created and nothing else runs yet. Then
+    /// the lifecycle is read from the world (<see cref="LoopLifecycle"/>) up to TerminationRequested; the session's
+    /// transition marks Finalizing, Archived or TransitionFaulted. A loop that is no longer active refuses everything
+    /// (<see cref="Quiesce"/>).
     /// </summary>
     public sealed class LoopRuntime : IDisposable
     {
-        internal LoopRuntime(SessionId session, LoopId id, SessionDefinition definition)
+        /// <summary>The first generation of a loop. Loading the same loop starts a new generation (M2 step 7, 16-15).</summary>
+        public const long FirstExecutionGeneration = 1;
+
+        private LoopLifecycleState? _sessionState;
+
+        internal LoopRuntime(SessionId session, LoopId id, SessionDefinition definition, RuntimeWorldState world, PersistentKnowledgeStore inherited)
         {
             if (definition == null)
             {
                 throw new ArgumentNullException(nameof(definition));
             }
 
+            if (world == null)
+            {
+                throw new ArgumentNullException(nameof(world));
+            }
+
+            if (world.Session != session || world.Loop != id)
+            {
+                throw new ArgumentException($"{world} is not the world of {session}/{id}.", nameof(world));
+            }
+
+            Session = session;
             Id = id;
             Definition = definition.Loop;
-            World = InitialWorldBuilder.Build(session, id, definition);
+            World = world;
+            InheritedKnowledge = inherited ?? throw new ArgumentNullException(nameof(inherited));
             Simulation = new SimulationCoordinator(World, new GameClock());
             Abilities = new AbilitySelectionService(Simulation, Definition.Abilities);
             if (Abilities.TryGetDefinition(TelekinesisAbility.Id, out _))
@@ -35,9 +54,16 @@ namespace PastFuture.Application.Loops
                 // AB_009's initial effect (ADR-584). The other eight have none yet (NoEffectDefined, ADR-582).
                 Abilities.RegisterInitialEffect(TelekinesisAbility.Id, new TelekinesisInitialEffect());
             }
+
+            Termination = new LoopTerminationService(Simulation);
         }
 
+        public SessionId Session { get; }
+
         public LoopId Id { get; }
+
+        /// <summary>16-15 ExecutionGeneration: callbacks and Commands of another generation are not this loop's.</summary>
+        public long ExecutionGeneration => FirstExecutionGeneration;
 
         public LoopDefinition Definition { get; }
 
@@ -48,12 +74,39 @@ namespace PastFuture.Application.Loops
 
         public AbilitySelectionService Abilities { get; }
 
+        /// <summary>Restart, debug death and the test accident (ADR-585).</summary>
+        public LoopTerminationService Termination { get; }
+
+        /// <summary>
+        /// The session's inherited knowledge as it was when this loop started (ADR-586). What was learned in earlier
+        /// loops; not confirmed in this one.
+        /// </summary>
+        public PersistentKnowledgeStore InheritedKnowledge { get; }
+
         public EntityId Protagonist => Definition.Protagonist;
 
-        public LoopLifecycleState Lifecycle => LoopLifecycle.Of(World);
+        public bool IsTerminationRequested => World.LoopState.IsTerminationRequested;
 
-        public void Dispose() => Abilities.Dispose();
+        /// <summary>False once the session has quiesced the loop (its coordinator is closed).</summary>
+        public bool IsActive => !Simulation.IsClosed;
+
+        public LoopLifecycleState Lifecycle => _sessionState ?? LoopLifecycle.Of(World);
+
+        public void Dispose() => Quiesce();
 
         public override string ToString() => $"{Id} {Lifecycle} ({World})";
+
+        /// <summary>Stops the loop for good: no Commands, ticks, commits, holds or subscriptions (16-15 Quiesce).</summary>
+        internal void Quiesce()
+        {
+            if (!Simulation.IsClosed)
+            {
+                Simulation.Close();
+            }
+
+            Abilities.Dispose();
+        }
+
+        internal void MarkTransition(LoopLifecycleState state) => _sessionState = state;
     }
 }

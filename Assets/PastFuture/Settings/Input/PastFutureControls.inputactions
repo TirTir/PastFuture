@@ -163,6 +163,102 @@
             ]
         },
         {
+            "name": "Loop",
+            "id": "e3e6ba74-7f84-4b3b-9add-bfc2baae0efb",
+            "actions": [
+                {
+                    "name": "Restart",
+                    "type": "Button",
+                    "id": "843f202a-8fc7-4432-9378-84f2dbe8d9ce",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
+                    "name": "ConfirmRestart",
+                    "type": "Button",
+                    "id": "30a76612-dbd4-4594-b3e2-753b2cdb19f2",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
+                    "name": "CancelRestart",
+                    "type": "Button",
+                    "id": "32507a23-2009-466b-8fd4-b2bed592973d",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                }
+            ],
+            "bindings": [
+                {
+                    "name": "",
+                    "id": "b391d8c2-664a-49da-ba6b-14c95c7457a2",
+                    "path": "<Keyboard>/f10",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Keyboard&Mouse",
+                    "action": "Restart",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "c4549e1a-7d5d-4b61-a57f-d6eada80d3ec",
+                    "path": "<Keyboard>/y",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Keyboard&Mouse",
+                    "action": "ConfirmRestart",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "62116c6a-23b6-404e-9794-0be0556b7258",
+                    "path": "<Keyboard>/n",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Keyboard&Mouse",
+                    "action": "CancelRestart",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                }
+            ]
+        },
+        {
+            "name": "Debug",
+            "id": "7710ebfb-bb38-419a-9346-d86d8432e0a0",
+            "actions": [
+                {
+                    "name": "DebugDeath",
+                    "type": "Button",
+                    "id": "648f164a-6835-4e6c-9d9f-7aa734bd1e5e",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                }
+            ],
+            "bindings": [
+                {
+                    "name": "",
+                    "id": "22754a9a-a4d7-4532-baac-e794af840c30",
+                    "path": "<Keyboard>/f9",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Keyboard&Mouse",
+                    "action": "DebugDeath",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                }
+            ]
+        },
+        {
             "name": "UI",
             "id": "da23aca4-f5be-456d-91c8-ebcc11468db9",
             "actions": [

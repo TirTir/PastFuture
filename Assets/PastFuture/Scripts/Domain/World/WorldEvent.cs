@@ -29,6 +29,15 @@ namespace PastFuture.Domain.World
 
         /// <summary>Subject: the target item. The physics adapter reported the effect's outcome (ADR-584).</summary>
         PhysicalEffectCompleted = 11,
+
+        /// <summary>Subject: the actor. Its death was confirmed (ADR-585).</summary>
+        ActorDied = 12,
+
+        /// <summary>Subject: the protagonist. The loop's termination was requested; the world stops here (ADR-585).</summary>
+        LoopTerminationRequested = 13,
+
+        /// <summary>Subject: the owner. The owner learned something new in this loop (ADR-586).</summary>
+        KnowledgeAcquired = 14,
     }
 
     /// <summary>
