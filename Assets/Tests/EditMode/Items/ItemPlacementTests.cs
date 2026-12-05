@@ -11,7 +11,8 @@ using PastFuture.Domain.World;
 
 namespace PastFuture.Tests.EditMode.Items
 {
-    // Item placement rules and handler (ADR-574), committed through the world change set (ADR-577). Handover ID 없음.
+    // Item placement rules and handler (ADR-574), committed through the world change set (ADR-577); requests are
+    // Commands processed at the next simulation boundary (ADR-579). Handover ID 없음.
     [Category("Items")]
     public sealed class ItemPlacementTests
     {
@@ -29,12 +30,14 @@ namespace PastFuture.Tests.EditMode.Items
             public string DebugName => EntityId.ToString();
         }
 
+        private SimulationCoordinator _simulation;
+
         [Test]
         public void ItemPlacementStore_RegisterTwice_KeepsCurrentPlacement()
         {
             var (service, registry) = CreateService(out var world);
             registry.TryBind(Cup, new FakePresentation(Cup), out var binding);
-            service.PickUp(new PickUpItemRequest(Actor, binding, 1f));
+            Process(service, service.PickUp(new PickUpItemRequest(Actor, binding, 1f)));
             var revision = world.Revision;
 
             Assert.That(service.RegisterWorldItem(Cup), Is.False, "A scene reload must not reset the item.");
@@ -111,7 +114,10 @@ namespace PastFuture.Tests.EditMode.Items
             var (service, registry) = CreateService();
             registry.TryBind(Cup, new FakePresentation(Cup), out var binding);
 
-            var result = service.PickUp(new PickUpItemRequest(Actor, binding, 1.5f));
+            var submitted = service.PickUp(new PickUpItemRequest(Actor, binding, 1.5f));
+            Assert.That(submitted.Status, Is.EqualTo(ItemInteractionStatus.Pending));
+            Assert.That(service.GetHeldItems(Actor), Is.Empty, "Nothing changes before the boundary.");
+            var result = Process(service, submitted);
 
             Assert.That(result.IsCompleted, Is.True, result.ToString());
             Assert.That(service.GetHeldItems(Actor), Is.EqualTo(new[] { Cup }));
@@ -123,9 +129,9 @@ namespace PastFuture.Tests.EditMode.Items
             var (service, registry) = CreateService();
             registry.TryBind(Cup, new FakePresentation(Cup), out var binding);
 
-            Assert.That(service.PickUp(new PickUpItemRequest(Actor, binding, service.MaxReach + 0.01f)).Status,
+            Assert.That(Process(service, service.PickUp(new PickUpItemRequest(Actor, binding, service.MaxReach + 0.01f))).Status,
                 Is.EqualTo(ItemInteractionStatus.OutOfReach));
-            Assert.That(service.PickUp(new PickUpItemRequest(Actor, binding, float.NaN)).Status,
+            Assert.That(Process(service, service.PickUp(new PickUpItemRequest(Actor, binding, float.NaN))).Status,
                 Is.EqualTo(ItemInteractionStatus.OutOfReach));
             Assert.That(service.GetHeldItems(Actor), Is.Empty);
         }
@@ -140,7 +146,8 @@ namespace PastFuture.Tests.EditMode.Items
 
             var result = service.PickUp(new PickUpItemRequest(Actor, oldBinding, 1f));
 
-            Assert.That(result.Status, Is.EqualTo(ItemInteractionStatus.StaleBinding));
+            Assert.That(result.Status, Is.EqualTo(ItemInteractionStatus.StaleBinding), "Refused before queueing.");
+            Assert.That(_simulation.PendingCommandCount, Is.EqualTo(0));
             Assert.That(service.GetHeldItems(Actor), Is.Empty);
         }
 
@@ -149,10 +156,10 @@ namespace PastFuture.Tests.EditMode.Items
         {
             var (service, registry) = CreateService();
             registry.TryBind(Cup, new FakePresentation(Cup), out var binding);
-            service.PickUp(new PickUpItemRequest(Actor, binding, 1f));
+            Process(service, service.PickUp(new PickUpItemRequest(Actor, binding, 1f)));
 
-            var result = service.PickUp(new PickUpItemRequest(OtherActor, binding, 1f));
-            var drop = service.Drop(new DropItemRequest(OtherActor, Cup));
+            var result = Process(service, service.PickUp(new PickUpItemRequest(OtherActor, binding, 1f)));
+            var drop = Process(service, service.Drop(new DropItemRequest(OtherActor, Cup)));
 
             Assert.That(result.Status, Is.EqualTo(ItemInteractionStatus.RuleRejected));
             Assert.That(result.Violation, Is.EqualTo(WorldRuleViolation.AlreadyHeld));
@@ -161,13 +168,23 @@ namespace PastFuture.Tests.EditMode.Items
             Assert.That(service.GetHeldItems(Actor), Is.EqualTo(new[] { Cup }));
         }
 
-        private static (ItemInteractionService service, EntityPresentationRegistry registry) CreateService() => CreateService(out _);
+        private (ItemInteractionService service, EntityPresentationRegistry registry) CreateService() => CreateService(out _);
 
-        private static (ItemInteractionService service, EntityPresentationRegistry registry) CreateService(out RuntimeWorldState world)
+        private (ItemInteractionService service, EntityPresentationRegistry registry) CreateService(out RuntimeWorldState world)
         {
             world = CreateWorld();
             var registry = new EntityPresentationRegistry();
-            return (new ItemInteractionService(new SimulationCoordinator(world, new GameClock()), registry), registry);
+            _simulation = new SimulationCoordinator(world, new GameClock());
+            return (new ItemInteractionService(_simulation, registry), registry);
+        }
+
+        /// <summary>Runs the next boundary (as the next frame's Tick does) and returns the final result.</summary>
+        private ItemInteractionResult Process(ItemInteractionService service, ItemInteractionResult submitted)
+        {
+            _simulation.Tick(0);
+            var result = service.Refresh(submitted);
+            Assert.That(result.IsPending, Is.False, "Still pending after a boundary.");
+            return result;
         }
 
         /// <summary>A world with Cup and Box registered as items lying in the world.</summary>

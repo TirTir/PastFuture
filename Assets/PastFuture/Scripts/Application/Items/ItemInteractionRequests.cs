@@ -1,4 +1,5 @@
 using PastFuture.Application.Entities;
+using PastFuture.Domain.Commands;
 using PastFuture.Domain.Entities;
 using PastFuture.Domain.World;
 
@@ -51,17 +52,29 @@ namespace PastFuture.Application.Items
         /// <summary>Rejected by the Domain placement rules; see <see cref="ItemInteractionResult.Violation"/>.</summary>
         RuleRejected = 3,
 
-        /// <summary>The world changed between planning and commit (ADR-577). Nothing changed; the request may be retried.</summary>
+        /// <summary>The world refused the change set as a whole (ADR-577), or the Command ID conflicted. Nothing changed.</summary>
         Conflict = 4,
+
+        /// <summary>Accepted into the Command queue and not processed yet (ADR-579). Ask again with Refresh.</summary>
+        Pending = 5,
+
+        /// <summary>The handler threw; nothing changed.</summary>
+        Faulted = 6,
     }
 
     public readonly struct ItemInteractionResult
     {
         public ItemInteractionResult(ItemInteractionStatus status, EntityId item, WorldRuleViolation violation)
+            : this(status, item, violation, CommandId.None)
+        {
+        }
+
+        public ItemInteractionResult(ItemInteractionStatus status, EntityId item, WorldRuleViolation violation, CommandId command)
         {
             Status = status;
             Item = item;
             Violation = violation;
+            Command = command;
         }
 
         public ItemInteractionStatus Status { get; }
@@ -71,9 +84,14 @@ namespace PastFuture.Application.Items
         /// <summary>The Domain rule that refused the request when <see cref="Status"/> is RuleRejected, else None.</summary>
         public WorldRuleViolation Violation { get; }
 
+        /// <summary>The Command that carries the request, None if it was refused before queueing.</summary>
+        public CommandId Command { get; }
+
         public bool IsCompleted => Status == ItemInteractionStatus.Completed;
 
+        public bool IsPending => Status == ItemInteractionStatus.Pending;
+
         public override string ToString() =>
-            Status == ItemInteractionStatus.RuleRejected ? $"{Status}({Violation}) {Item}" : $"{Status} {Item}";
+            Status == ItemInteractionStatus.RuleRejected ? $"{Status}({Violation}) {Item} {Command}" : $"{Status} {Item} {Command}";
     }
 }

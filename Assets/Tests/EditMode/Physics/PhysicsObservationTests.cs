@@ -13,7 +13,7 @@ using PastFuture.Tests.EditMode.Items;
 
 namespace PastFuture.Tests.EditMode.Physics
 {
-    // Physics observation processing and item resting position (ADR-575). Handover ID 없음
+    // Physics observation processing and item resting position (ADR-575; rest applied as a phase-1 Command, ADR-579). Handover ID 없음
     // (ADR-503 "no duplicate contact episodes" is a title only; UNITY_T014 is about damage, which does not exist yet).
     [Category("Physics")]
     public sealed class PhysicsObservationTests
@@ -36,6 +36,7 @@ namespace PastFuture.Tests.EditMode.Physics
 
         private RuntimeWorldState _world;
         private EntityPresentationRegistry _registry;
+        private SimulationCoordinator _simulation;
         private PhysicsObservationProcessor _processor;
 
         [SetUp]
@@ -43,7 +44,8 @@ namespace PastFuture.Tests.EditMode.Physics
         {
             _world = ItemPlacementTests.CreateWorld();
             _registry = new EntityPresentationRegistry();
-            _processor = new PhysicsObservationProcessor(new SimulationCoordinator(_world, new GameClock()), _registry, logCapacity: 3);
+            _simulation = new SimulationCoordinator(_world, new GameClock());
+            _processor = new PhysicsObservationProcessor(_simulation, _registry, logCapacity: 3);
         }
 
         [Test]
@@ -73,6 +75,8 @@ namespace PastFuture.Tests.EditMode.Physics
             var box = Bind(Box);
 
             Assert.That(_processor.Submit(Rest(box, Here)), Is.EqualTo(PhysicsObservationStatus.Accepted));
+            Assert.That(_world.Items.TryGetRestingPosition(Box, out _), Is.False, "Applied at the next boundary (ADR-579).");
+            _simulation.Tick(0);
 
             Assert.That(_world.Items.TryGetRestingPosition(Box, out var position), Is.True);
             Assert.That(position, Is.EqualTo(Here));
@@ -85,6 +89,8 @@ namespace PastFuture.Tests.EditMode.Physics
             ItemPlacementTests.Apply(_world, ItemOperations.PickUp(Box, Actor));
 
             Assert.That(_processor.Submit(Rest(box, Here)), Is.EqualTo(PhysicsObservationStatus.RuleRejected));
+            Assert.That(_simulation.PendingCommandCount, Is.EqualTo(0));
+            _simulation.Tick(0);
             Assert.That(_world.Items.TryGetRestingPosition(Box, out _), Is.False);
             Assert.That(_processor.AcceptedCount, Is.EqualTo(0));
         }
@@ -95,6 +101,7 @@ namespace PastFuture.Tests.EditMode.Physics
             var table = Bind(Table);
 
             Assert.That(_processor.Submit(Rest(table, Here)), Is.EqualTo(PhysicsObservationStatus.Accepted));
+            Assert.That(_simulation.PendingCommandCount, Is.EqualTo(0), "No Command for a non-item.");
             Assert.That(_world.Items.TryGetPlacement(Table, out _), Is.False);
         }
 
@@ -110,6 +117,7 @@ namespace PastFuture.Tests.EditMode.Physics
             Assert.That(_processor.Submit(Rest(oldBox, Here)), Is.EqualTo(PhysicsObservationStatus.StaleBinding));
             Assert.That(_processor.Submit(Contact(PhysicsObservationType.ContactBegan, newBox, oldTable)),
                 Is.EqualTo(PhysicsObservationStatus.StaleBinding));
+            _simulation.Tick(0);
             Assert.That(_world.Items.TryGetRestingPosition(Box, out _), Is.False);
             Assert.That(_processor.OpenEpisodeCount, Is.EqualTo(0));
         }
@@ -164,6 +172,9 @@ namespace PastFuture.Tests.EditMode.Physics
             }
 
             Assert.That(_processor.AcceptedCount, Is.EqualTo(5));
+            _simulation.Tick(0);
+            Assert.That(_world.Items.TryGetRestingPosition(Box, out var last), Is.True);
+            Assert.That(last, Is.EqualTo(new WorldPosition(4, 0f, 0f)), "Rest Commands apply in acceptance order.");
             Assert.That(_processor.RecentAccepted.Select(o => o.Id), Is.EqualTo(new long[] { 3, 4, 5 }));
             Assert.That(_processor.Submit(default), Is.EqualTo(PhysicsObservationStatus.Malformed));
         }

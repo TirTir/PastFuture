@@ -33,5 +33,23 @@ namespace PastFuture.Domain.World
 
         /// <summary>A resting position was reported for an item that is not lying in the world.</summary>
         NotInWorld = 10,
+
+        /// <summary>No scheduled event with that id.</summary>
+        UnknownEvent = 11,
+
+        /// <summary>The scheduled event is already Completed, Cancelled or Faulted (terminal states are not revived).</summary>
+        EventNotScheduled = 12,
+
+        /// <summary>An event with the same type and occurrence identity already exists in this loop.</summary>
+        DuplicateOccurrence = 13,
+
+        /// <summary>A scheduled time not later than the change's time (no re-entry at the same time, 16-3).</summary>
+        ScheduleNotInFuture = 14,
+
+        /// <summary>The event was finished for a ScheduleVersion it no longer has.</summary>
+        EventVersionMismatch = 15,
+
+        /// <summary>A deferral that does not move the event later.</summary>
+        DeferNotLater = 16,
     }
 }

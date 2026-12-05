@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using PastFuture.Domain.Commands;
 using PastFuture.Domain.Entities;
 using PastFuture.Domain.Time;
 
@@ -30,9 +31,13 @@ namespace PastFuture.Domain.World
         private readonly List<(WorldEventType Type, EntityId Subject, EntityId Related)> _events =
             new List<(WorldEventType, EntityId, EntityId)>();
 
-        internal WorldOperationContext()
+        internal WorldOperationContext(GameTime time)
         {
+            Time = time;
         }
+
+        /// <summary>Game time of the change set being applied.</summary>
+        internal GameTime Time { get; }
 
         /// <summary>True once any operation actually changed state.</summary>
         internal bool Changed => _undo.Count > 0;
@@ -55,13 +60,13 @@ namespace PastFuture.Domain.World
             _events.Clear();
         }
 
-        internal WorldEvent[] SealEvents(long transactionId, long revision, GameTime time, ref long lastSequence)
+        internal WorldEvent[] SealEvents(long transactionId, long revision, GameTime time, CommandId command, ref long lastSequence)
         {
             var sealedEvents = new WorldEvent[_events.Count];
             for (var i = 0; i < _events.Count; i++)
             {
                 var pending = _events[i];
-                sealedEvents[i] = new WorldEvent(++lastSequence, transactionId, revision, time, pending.Type, pending.Subject, pending.Related);
+                sealedEvents[i] = new WorldEvent(++lastSequence, transactionId, revision, time, command, pending.Type, pending.Subject, pending.Related);
             }
 
             return sealedEvents;

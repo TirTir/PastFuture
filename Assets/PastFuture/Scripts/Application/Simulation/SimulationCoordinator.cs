@@ -1,4 +1,9 @@
 using System;
+using System.Collections.Generic;
+using PastFuture.Application.Commands;
+using PastFuture.Domain.Commands;
+using PastFuture.Domain.Entities;
+using PastFuture.Domain.Scheduling;
 using PastFuture.Domain.Time;
 using PastFuture.Domain.World;
 
@@ -6,12 +11,35 @@ namespace PastFuture.Application.Simulation
 {
     /// <summary>
     /// Central simulation driver and the single writer of the loop's world (Handover 16-1 SimulationCoordinator,
-    /// 16-3; ADR-006/025 titles, ADR-578). Each frame <see cref="Tick"/> turns elapsed real time into game-time budget on
-    /// the <see cref="GameClock"/> and processes it in 1-game-second heartbeats, at most <see cref="MaxHeartbeatsPerTick"/>
-    /// per call; the rest stays pending for the next frame (16-3 "CPU 예산 초과 시 cursor를 보존", nothing skipped).
-    /// Every world change goes through <see cref="BeginChange"/>/<see cref="Commit"/>, stamped with the current committed
-    /// game time. Phase work per heartbeat (accepted Commands, scheduled events, NPC decisions) is added in M2 step 3 and
-    /// later; today a heartbeat only moves the clock. Main thread only.
+    /// 16-3, 16-4; ADR-006/025/033/034 titles, ADR-578, ADR-579, ADR-580).
+    /// <para>
+    /// Time: each frame <see cref="Tick"/> turns elapsed real time into game-time budget on the <see cref="GameClock"/>
+    /// and processes it in 1-game-second heartbeats, at most <see cref="MaxHeartbeatsPerTick"/> per call; the rest stays
+    /// pending for the next frame (16-3 "CPU 예산 초과 시 cursor를 보존", nothing skipped). Hybrid boundaries (16-3,
+    /// ADR-580): before a heartbeat from T to T+1s, every scheduled event time strictly between them gets its own
+    /// boundary at that exact time (<see cref="ProcessingTime"/>), in time order; then the clock commits T+1s and that
+    /// boundary runs.
+    /// </para>
+    /// <para>
+    /// Commands: everyone submits to one queue (<see cref="Submit(CommandSource, EntityId, ICommandPayload, IEnumerable{CauseRef})"/>).
+    /// Queued Commands run at the next processing boundary: one at the start of every Tick (frame pass) when Commands from
+    /// outside are waiting (so a player's request does not wait for a heartbeat at any time scale), then one per exact
+    /// event time and heartbeat. Commands submitted during processing skip the frame pass (ADR-580). At a boundary the
+    /// phases run in order (<see cref="SimulationPhase"/>): physics Commands in phase 1, other Commands in phase 2, by
+    /// acceptance order; scheduled events due at the boundary time in phase 4, by (time, priority, entry sequence). Each
+    /// processed Command or event gets the next ExecutionSequence; Commands get a <see cref="CommandReceipt"/>, events
+    /// record it on their instance. Work created during a boundary waits for the next one (new events are always later
+    /// than the change that makes them). Nothing is processed while the clock is paused.
+    /// </para>
+    /// <para>
+    /// Faults: a handler or subscriber that throws is recorded (Faulted receipt or event) and processing goes on, so time
+    /// stays consistent; the errors are thrown together as an <see cref="AggregateException"/> when the Tick ends.
+    /// </para>
+    /// <para>
+    /// Events: facts committed through the coordinator are collected and handed to subscribers after the boundary
+    /// (16-1 Domain Event). Subscribers read; they may submit Commands but may not commit directly.
+    /// </para>
+    /// Main thread only. Not re-entrant.
     /// </summary>
     public sealed class SimulationCoordinator
     {
@@ -20,6 +48,21 @@ namespace PastFuture.Application.Simulation
 
         private readonly RuntimeWorldState _world;
         private readonly GameClock _clock;
+        private readonly Dictionary<string, ICommandHandler> _handlers = new Dictionary<string, ICommandHandler>(StringComparer.Ordinal);
+        private readonly Dictionary<string, IScheduledEventHandler> _eventHandlers = new Dictionary<string, IScheduledEventHandler>(StringComparer.Ordinal);
+        private readonly List<Exception> _faults = new List<Exception>();
+        private readonly List<CommandEnvelope> _pending = new List<CommandEnvelope>();
+        private readonly Dictionary<CommandId, CommandEnvelope> _pendingById = new Dictionary<CommandId, CommandEnvelope>();
+        private readonly Dictionary<CommandId, CommandReceipt> _receipts = new Dictionary<CommandId, CommandReceipt>();
+        private readonly List<WorldEvent> _outbox = new List<WorldEvent>();
+        private readonly List<Subscription> _subscribers = new List<Subscription>();
+
+        private long _lastIssuedCommandId;
+        private long _lastCommandSequence;
+        private bool _inBoundary;
+        private bool _dispatching;
+        private string _activeWork;
+        private GameTime _processingTime;
 
         public SimulationCoordinator(RuntimeWorldState world, GameClock clock, int maxHeartbeatsPerTick = DefaultMaxHeartbeatsPerTick)
         {
@@ -33,7 +76,7 @@ namespace PastFuture.Application.Simulation
             MaxHeartbeatsPerTick = maxHeartbeatsPerTick;
         }
 
-        /// <summary>The loop's world, for reading. Change it only through <see cref="Commit"/>.</summary>
+        /// <summary>The loop's world, for reading. Change it through Commands (or <see cref="Commit"/> for system setup).</summary>
         public RuntimeWorldState World => _world;
 
         /// <summary>The clock, for reading. Use <see cref="Pause"/> and <see cref="SetTimeScale"/> to change it.</summary>
@@ -42,34 +85,446 @@ namespace PastFuture.Application.Simulation
         /// <summary>Game time processed so far. Published only after processing (16-3).</summary>
         public GameTime Now => _clock.CommittedTime;
 
+        /// <summary>
+        /// The game time of the boundary being processed (16-3 ProcessingTime): an exact event time between heartbeats,
+        /// or the heartbeat time. Equal to <see cref="Now"/> outside processing.
+        /// </summary>
+        public GameTime ProcessingTime => _inBoundary ? _processingTime : _clock.CommittedTime;
+
         public int MaxHeartbeatsPerTick { get; }
+
+        /// <summary>The phase being processed, or null outside a boundary.</summary>
+        public SimulationPhase? CurrentPhase { get; private set; }
+
+        /// <summary>Units of work processed so far in this loop (16-3 ExecutionSequence).</summary>
+        public long ExecutionSequence { get; private set; }
+
+        /// <summary>Processing boundaries run so far (frame passes and heartbeats).</summary>
+        public long BoundaryCount { get; private set; }
+
+        public int PendingCommandCount => _pending.Count;
+
+        public int ReceiptCount => _receipts.Count;
+
+        /// <summary>Committed events not yet handed to subscribers.</summary>
+        public int UndeliveredEventCount => _outbox.Count;
 
         /// <summary>
         /// Advances the simulation by elapsed real seconds. Returns the number of heartbeats processed in this call.
-        /// While paused, nothing advances and no budget accrues.
+        /// While paused, nothing advances, no budget accrues and no Command runs.
         /// </summary>
         public int Tick(double realDeltaSeconds)
         {
+            ThrowIfProcessing(nameof(Tick));
             _clock.AccumulateRealTime(realDeltaSeconds);
-            var processed = 0;
-            while (processed < MaxHeartbeatsPerTick && _clock.TryAdvanceHeartbeat())
+            if (_clock.IsPaused)
             {
-                processed++;
+                return 0;
             }
 
+            if (HasExternalPending() || _outbox.Count > 0 || HasEventDueBy(Now))
+            {
+                RunBoundary(Now, framePass: true);
+            }
+
+            var processed = 0;
+            while (processed < MaxHeartbeatsPerTick && _clock.CanAdvanceHeartbeat)
+            {
+                var target = new GameTime(checked(Now.Milliseconds + GameClock.HeartbeatMilliseconds));
+                while (_world.Schedule.TryPeekNext(out var next) && next.ScheduledTime < target)
+                {
+                    RunBoundary(next.ScheduledTime, framePass: false);
+                }
+
+                _clock.TryAdvanceHeartbeat();
+                processed++;
+                RunBoundary(Now, framePass: false);
+            }
+
+            ThrowCollectedFaults();
             return processed;
+        }
+
+        /// <summary>Registers the handler for one scheduled event type. One handler per type.</summary>
+        public void RegisterEventHandler(string eventType, IScheduledEventHandler handler)
+        {
+            if (string.IsNullOrEmpty(eventType))
+            {
+                throw new ArgumentException("Event type must not be empty.", nameof(eventType));
+            }
+
+            if (handler == null)
+            {
+                throw new ArgumentNullException(nameof(handler));
+            }
+
+            if (_eventHandlers.ContainsKey(eventType))
+            {
+                throw new InvalidOperationException($"A handler for event {eventType} is already registered.");
+            }
+
+            _eventHandlers.Add(eventType, handler);
+        }
+
+        /// <summary>Registers the handler for one CommandType. One handler per type.</summary>
+        public void RegisterHandler(string commandType, ICommandHandler handler)
+        {
+            if (string.IsNullOrEmpty(commandType))
+            {
+                throw new ArgumentException("Command type must not be empty.", nameof(commandType));
+            }
+
+            if (handler == null)
+            {
+                throw new ArgumentNullException(nameof(handler));
+            }
+
+            if (_handlers.ContainsKey(commandType))
+            {
+                throw new InvalidOperationException($"A handler for {commandType} is already registered.");
+            }
+
+            _handlers.Add(commandType, handler);
+        }
+
+        /// <summary>Hands out the next CommandId of this loop. Use it to submit (and resubmit) one request.</summary>
+        public CommandId IssueCommandId() => new CommandId(++_lastIssuedCommandId);
+
+        /// <summary>Issues a new CommandId and submits the request with it.</summary>
+        public CommandSubmission Submit(CommandSource source, EntityId actor, ICommandPayload payload, IEnumerable<CauseRef> causes = null) =>
+            Submit(IssueCommandId(), source, actor, payload, causes);
+
+        /// <summary>
+        /// Puts a Command into the queue (16-4). Checks format, ID and duplicates now; the rules are checked by the
+        /// handler when it runs. The same ID with the same request returns the earlier state; with another request it is
+        /// a conflict. A refused submission keeps no receipt.
+        /// </summary>
+        public CommandSubmission Submit(CommandId id, CommandSource source, EntityId actor, ICommandPayload payload, IEnumerable<CauseRef> causes = null)
+        {
+            if (!Enum.IsDefined(typeof(CommandSource), source) || payload == null || string.IsNullOrEmpty(payload.CommandType))
+            {
+                return new CommandSubmission(CommandSubmissionStatus.Rejected, id, CommandRejection.Malformed);
+            }
+
+            if (!id.IsValid || id.Value > _lastIssuedCommandId)
+            {
+                return new CommandSubmission(CommandSubmissionStatus.Rejected, id, CommandRejection.InvalidCommandId);
+            }
+
+            if (_receipts.TryGetValue(id, out var receipt))
+            {
+                return receipt.Command.IsSameRequest(source, actor, payload)
+                    ? new CommandSubmission(CommandSubmissionStatus.AlreadyProcessed, id, CommandRejection.None)
+                    : new CommandSubmission(CommandSubmissionStatus.IdConflict, id, CommandRejection.None);
+            }
+
+            if (_pendingById.TryGetValue(id, out var queued))
+            {
+                return queued.IsSameRequest(source, actor, payload)
+                    ? new CommandSubmission(CommandSubmissionStatus.AlreadyQueued, id, CommandRejection.None)
+                    : new CommandSubmission(CommandSubmissionStatus.IdConflict, id, CommandRejection.None);
+            }
+
+            if (!_handlers.ContainsKey(payload.CommandType))
+            {
+                return new CommandSubmission(CommandSubmissionStatus.Rejected, id, CommandRejection.UnknownCommandType);
+            }
+
+            var envelope = new CommandEnvelope(id, _world.Loop, source, actor, ProcessingTime, ++_lastCommandSequence, causes, payload, _inBoundary);
+            _pending.Add(envelope);
+            _pendingById.Add(id, envelope);
+            return new CommandSubmission(CommandSubmissionStatus.Queued, id, CommandRejection.None);
+        }
+
+        public bool IsPending(CommandId id) => _pendingById.ContainsKey(id);
+
+        public bool TryGetReceipt(CommandId id, out CommandReceipt receipt) => _receipts.TryGetValue(id, out receipt);
+
+        /// <summary>
+        /// Receives committed world events after each boundary, in commit order. Dispose the returned token to stop.
+        /// The callback must not commit; it may submit Commands, which run at the next boundary.
+        /// </summary>
+        public IDisposable SubscribeWorldEvents(Action<WorldEvent> onEvent)
+        {
+            var subscription = new Subscription(this, onEvent ?? throw new ArgumentNullException(nameof(onEvent)));
+            _subscribers.Add(subscription);
+            return subscription;
         }
 
         /// <summary>Starts a world change at the current game time.</summary>
         public WorldChangeSetBuilder BeginChange() => _world.BeginChange(Now);
 
-        /// <summary>The single path into <see cref="RuntimeWorldState.Commit"/> for the running game.</summary>
-        public WorldCommitResult Commit(WorldChangeSet changeSet) => _world.Commit(changeSet);
+        /// <summary>
+        /// Direct world commit for system setup outside Command processing (M1/M2 interim: scene item registration).
+        /// Refused while a Command runs (use its <see cref="CommandContext"/>) or while events are being delivered.
+        /// </summary>
+        public WorldCommitResult Commit(WorldChangeSet changeSet)
+        {
+            if (_dispatching)
+            {
+                throw new InvalidOperationException("World event subscribers must not commit; submit a Command instead (16-1).");
+            }
+
+            if (_activeWork != null)
+            {
+                throw new InvalidOperationException($"{_activeWork} is being processed; commit through its context.");
+            }
+
+            return CommitAndCollect(changeSet);
+        }
 
         /// <summary>Stops game time until the token is disposed (16-3 Pause token; nests).</summary>
         public GameClock.PauseToken Pause(string reason) => _clock.Pause(reason);
 
         /// <summary>Changes game seconds per real second (Handover 1절: the 20× default is adjustable).</summary>
         public void SetTimeScale(double scale) => _clock.SetScale(scale);
+
+        internal WorldCommitResult CommitForCommand(WorldChangeSet changeSet) => CommitAndCollect(changeSet);
+
+        private WorldCommitResult CommitAndCollect(WorldChangeSet changeSet)
+        {
+            var result = _world.Commit(changeSet);
+            if (result.IsCommitted)
+            {
+                _outbox.AddRange(result.Events);
+            }
+
+            return result;
+        }
+
+        /// <param name="framePass">
+        /// The extra boundary at the start of a Tick: runs only Commands submitted from outside processing (player input,
+        /// adapters); work created by the simulation itself waits for its next own boundary.
+        /// </param>
+        private void RunBoundary(GameTime time, bool framePass)
+        {
+            _inBoundary = true;
+            _processingTime = time;
+            try
+            {
+                BoundaryCount++;
+                var arrived = framePass ? _pending.FindAll(c => !c.SubmittedDuringProcessing).ToArray() : _pending.ToArray();
+
+                CurrentPhase = SimulationPhase.Lifecycle;
+
+                CurrentPhase = SimulationPhase.ActionsAndObservations;
+                foreach (var command in arrived)
+                {
+                    if (command.Source == CommandSource.PhysicsAdapter)
+                    {
+                        Process(command, SimulationPhase.ActionsAndObservations);
+                    }
+                }
+
+                CurrentPhase = SimulationPhase.Commands;
+                foreach (var command in arrived)
+                {
+                    if (command.Source != CommandSource.PhysicsAdapter)
+                    {
+                        Process(command, SimulationPhase.Commands);
+                    }
+                }
+
+                // Phase 3 (state reactions) has no work yet (Causality, M3).
+                CurrentPhase = SimulationPhase.ScheduledEvents;
+                RunDueEvents(time);
+
+                // Phases 5~7 (NPC decisions, follow-up, endings) have no work yet.
+                CurrentPhase = null;
+                Dispatch();
+            }
+            finally
+            {
+                CurrentPhase = null;
+                _inBoundary = false;
+            }
+        }
+
+        private void Process(CommandEnvelope command, SimulationPhase phase)
+        {
+            _pending.Remove(command);
+            _pendingById.Remove(command.Id);
+            var sequence = ++ExecutionSequence;
+            var context = new CommandContext(this, command);
+            CommandHandlerResult result;
+            _activeWork = command.Id.ToString();
+            try
+            {
+                result = _handlers[command.CommandType].Handle(context);
+            }
+            catch (Exception e)
+            {
+                _receipts.Add(command.Id, CreateReceipt(command, CommandResultStatus.Faulted, CommandRejection.None, WorldRuleViolation.None, context, phase, sequence));
+                _faults.Add(e);
+                return;
+            }
+            finally
+            {
+                _activeWork = null;
+            }
+
+            _receipts.Add(command.Id, CreateReceipt(command, result.Status, result.Rejection, result.Violation, context, phase, sequence));
+        }
+
+        private CommandReceipt CreateReceipt(
+            CommandEnvelope command,
+            CommandResultStatus status,
+            CommandRejection rejection,
+            WorldRuleViolation violation,
+            CommandContext context,
+            SimulationPhase phase,
+            long sequence)
+        {
+            var commit = context.CommitResult;
+            var transaction = commit.HasValue && commit.Value.IsCommitted ? commit.Value.TransactionId : 0;
+            return new CommandReceipt(command, status, rejection, violation, commit?.Status, transaction, ProcessingTime, phase, sequence);
+        }
+
+        private bool HasExternalPending() => _pending.Exists(c => !c.SubmittedDuringProcessing);
+
+        private bool HasEventDueBy(GameTime time) => _world.Schedule.TryPeekNext(out var next) && next.ScheduledTime <= time;
+
+        /// <summary>Phase 4: runs every scheduled event due by <paramref name="time"/> in queue order.</summary>
+        private void RunDueEvents(GameTime time)
+        {
+            while (_world.Schedule.TryPeekNext(out var due) && due.ScheduledTime <= time)
+            {
+                RunEvent(due);
+                if (_world.Schedule.TryGet(due.Id, out var after) && !after.IsTerminal)
+                {
+                    // Never loop on the same instance: finishing must have made it terminal.
+                    throw new InvalidOperationException($"{due} was not finished by phase 4.");
+                }
+            }
+        }
+
+        private void RunEvent(ScheduledEvent due)
+        {
+            var sequence = ++ExecutionSequence;
+            var cause = CauseRef.FromScheduledEvent(due.Id);
+            if (!_eventHandlers.TryGetValue(due.EventType, out var handler))
+            {
+                FinishEvent(due, ScheduledEventOutcome.NoHandler, sequence, WorldRuleViolation.None);
+                return;
+            }
+
+            var change = _world.BeginChange(ProcessingTime).CausedBy(cause);
+            _activeWork = due.Id.ToString();
+            try
+            {
+                handler.Plan(new ScheduledEventContext(this, due, change));
+            }
+            catch (Exception e)
+            {
+                _faults.Add(e);
+                FinishEvent(due, ScheduledEventOutcome.HandlerFault, sequence, WorldRuleViolation.None);
+                return;
+            }
+            finally
+            {
+                _activeWork = null;
+            }
+
+            change.Add(ScheduleOperations.Finish(due.Id, due.ScheduleVersion, ScheduledEventOutcome.Executed, sequence));
+            var result = CommitAndCollect(change.Build());
+            if (!result.IsCommitted)
+            {
+                // A real attempt whose effects the world refused: record the attempt only (16-4).
+                FinishEvent(due, ScheduledEventOutcome.EffectRejected, sequence, result.Violation);
+            }
+        }
+
+        private void FinishEvent(ScheduledEvent due, ScheduledEventOutcome outcome, long sequence, WorldRuleViolation violation)
+        {
+            var result = CommitAndCollect(_world.BeginChange(ProcessingTime)
+                .CausedBy(CauseRef.FromScheduledEvent(due.Id))
+                .Add(ScheduleOperations.Finish(due.Id, due.ScheduleVersion, outcome, sequence, violation))
+                .Build());
+            if (!result.IsCommitted)
+            {
+                throw new InvalidOperationException($"Could not finish {due}: {result}.");
+            }
+        }
+
+        private void ThrowCollectedFaults()
+        {
+            if (_faults.Count == 0)
+            {
+                return;
+            }
+
+            var faults = _faults.ToArray();
+            _faults.Clear();
+            throw new AggregateException("Simulation handlers or subscribers failed; see the Faulted receipts and events.", faults);
+        }
+
+        private void Dispatch()
+        {
+            if (_outbox.Count == 0)
+            {
+                return;
+            }
+
+            var events = _outbox.ToArray();
+            _outbox.Clear();
+            var subscribers = _subscribers.ToArray();
+            _dispatching = true;
+            try
+            {
+                foreach (var worldEvent in events)
+                {
+                    foreach (var subscriber in subscribers)
+                    {
+                        if (!subscriber.IsActive)
+                        {
+                            continue;
+                        }
+
+                        try
+                        {
+                            subscriber.Deliver(worldEvent);
+                        }
+                        catch (Exception e)
+                        {
+                            _faults.Add(e);
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                _dispatching = false;
+            }
+        }
+
+        private void ThrowIfProcessing(string operation)
+        {
+            if (_inBoundary || _dispatching)
+            {
+                throw new InvalidOperationException($"{operation} called while the simulation is processing (not re-entrant).");
+            }
+        }
+
+        private sealed class Subscription : IDisposable
+        {
+            private SimulationCoordinator _owner;
+            private readonly Action<WorldEvent> _onEvent;
+
+            public Subscription(SimulationCoordinator owner, Action<WorldEvent> onEvent)
+            {
+                _owner = owner;
+                _onEvent = onEvent;
+            }
+
+            public bool IsActive => _owner != null;
+
+            public void Deliver(WorldEvent worldEvent) => _onEvent(worldEvent);
+
+            public void Dispose()
+            {
+                _owner?._subscribers.Remove(this);
+                _owner = null;
+            }
+        }
     }
 }

@@ -1,3 +1,4 @@
+using PastFuture.Domain.Commands;
 using PastFuture.Domain.Entities;
 using PastFuture.Domain.Time;
 
@@ -15,17 +16,32 @@ namespace PastFuture.Domain.World
     /// <summary>
     /// A completed actual fact, produced only by a committed change set (Handover 16-1 Domain Event,
     /// 16-4 DomainEvent; ADR-577 subset). Kept: Sequence, TransactionId, Revision, Time (ADR-578), Type, the
-    /// affected entities. Not yet: causes and correlation (Command, M2 step 3; Causality, M3), changed StateKeys.
-    /// The loop is the world's. Delivery to subscribers comes with the event queue in step 3.
+    /// affected entities, and the Command whose change produced it (ADR-579). The other causes are on the change set.
+    /// Not yet: Causality trace (M3), changed StateKeys. The loop is the world's. Subscribers receive events from the
+    /// SimulationCoordinator after the processing boundary that committed them (ADR-579).
     /// </summary>
     public readonly struct WorldEvent
     {
         public WorldEvent(long sequence, long transactionId, long revision, GameTime time, WorldEventType type, EntityId subject, EntityId related)
+            : this(sequence, transactionId, revision, time, CommandId.None, type, subject, related)
+        {
+        }
+
+        public WorldEvent(
+            long sequence,
+            long transactionId,
+            long revision,
+            GameTime time,
+            CommandId command,
+            WorldEventType type,
+            EntityId subject,
+            EntityId related)
         {
             Sequence = sequence;
             TransactionId = transactionId;
             Revision = revision;
             Time = time;
+            Command = command;
             Type = type;
             Subject = subject;
             Related = related;
@@ -41,6 +57,9 @@ namespace PastFuture.Domain.World
 
         /// <summary>Game time of the transaction.</summary>
         public GameTime Time { get; }
+
+        /// <summary>The Command whose change produced this fact; None for system changes.</summary>
+        public CommandId Command { get; }
 
         public WorldEventType Type { get; }
 

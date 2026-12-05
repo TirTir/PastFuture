@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using PastFuture.Application.Commands;
 using PastFuture.Application.Entities;
 using PastFuture.Application.Simulation;
+using PastFuture.Domain.Commands;
 using PastFuture.Domain.Entities;
 using PastFuture.Domain.Items;
 using PastFuture.Domain.World;
@@ -13,8 +15,12 @@ namespace PastFuture.Application.Physics
     /// ADR-502/503 titles, ADR-575). For every observation: both bindings must be current. Contacts are
     /// grouped into episodes per (source, target) so repeated callbacks within one episode are dropped;
     /// the damage rules that will consume episodes come later and stay separate. A rest observation for an
-    /// item is committed to the loop's world through the SimulationCoordinator as a resting position (ADR-577, ADR-578). Accepted observations get an increasing Id and are
-    /// kept in a bounded log for debugging. Main thread only.
+    /// item lying in the world becomes a PhysicsAdapter Command (<see cref="RecordItemRestCommand"/>, ADR-579): the
+    /// SimulationCoordinator runs it in phase 1 of the next boundary, where the binding and the placement are checked
+    /// again before the resting position is committed. A rest reported for a held item is refused at once.
+    /// Accepted observations get an increasing Id and are kept in a bounded log for debugging. Accepting an
+    /// observation is not the world change; the Command's receipt says whether the change was made. Registers its
+    /// handler with the coordinator when constructed. Main thread only.
     /// </summary>
     public sealed class PhysicsObservationProcessor : IPhysicsObservationSink
     {
@@ -37,6 +43,7 @@ namespace PastFuture.Application.Physics
             }
 
             _logCapacity = logCapacity;
+            _simulation.RegisterHandler(RecordItemRestCommand.TypeName, new RecordRestHandler(this));
         }
 
         public int OpenEpisodeCount => _openEpisodes.Count;
@@ -45,6 +52,9 @@ namespace PastFuture.Application.Physics
         public IReadOnlyCollection<AcceptedPhysicsObservation> RecentAccepted => _log;
 
         public long AcceptedCount => _lastId;
+
+        /// <summary>Command of the last rest observation that was queued, for debugging and tests.</summary>
+        public CommandId LastRestCommand { get; private set; }
 
         public PhysicsObservationStatus Submit(PhysicsObservation observation)
         {
@@ -99,19 +109,29 @@ namespace PastFuture.Application.Physics
                         : PhysicsObservationStatus.NoOpenEpisode;
 
                 case PhysicsObservationType.CameToRest:
-                    if (!_simulation.World.Items.TryGetPlacement(observation.SourceEntity, out _))
+                    if (!_simulation.World.Items.TryGetPlacement(observation.SourceEntity, out var placement))
                     {
                         // Only items have a Domain resting position so far; other sources are just logged.
                         return PhysicsObservationStatus.Accepted;
                     }
 
-                    // NoChange (same position as recorded) is still an accepted observation.
-                    var change = _simulation.BeginChange()
-                        .Add(ItemOperations.RecordResting(observation.SourceEntity, observation.Position))
-                        .Build();
-                    return _simulation.Commit(change).Succeeded
-                        ? PhysicsObservationStatus.Accepted
-                        : PhysicsObservationStatus.RuleRejected;
+                    if (placement.Kind != ItemPlacementKind.InWorld)
+                    {
+                        // A held item cannot lie anywhere; the observation describes a state that no longer exists.
+                        return PhysicsObservationStatus.RuleRejected;
+                    }
+
+                    var submission = _simulation.Submit(
+                        CommandSource.PhysicsAdapter,
+                        EntityId.None,
+                        new RecordItemRestCommand(observation.Source, observation.Position, observation.StepIndex));
+                    if (!submission.IsAccepted)
+                    {
+                        return PhysicsObservationStatus.Malformed;
+                    }
+
+                    LastRestCommand = submission.Id;
+                    return PhysicsObservationStatus.Accepted;
 
                 default:
                     return PhysicsObservationStatus.Malformed;
@@ -124,6 +144,30 @@ namespace PastFuture.Application.Physics
             while (_log.Count > _logCapacity)
             {
                 _log.Dequeue();
+            }
+        }
+
+        /// <summary>Re-checks the binding at processing time, then records the resting position (NoChange if the same).</summary>
+        private sealed class RecordRestHandler : ICommandHandler
+        {
+            private readonly PhysicsObservationProcessor _processor;
+
+            public RecordRestHandler(PhysicsObservationProcessor processor) => _processor = processor;
+
+            public CommandHandlerResult Handle(CommandContext context)
+            {
+                if (!(context.Command.Payload is RecordItemRestCommand command))
+                {
+                    return CommandHandlerResult.Rejected(CommandRejection.InvalidPayload);
+                }
+
+                if (!_processor._presentations.IsCurrent(command.Source))
+                {
+                    return CommandHandlerResult.Rejected(CommandRejection.StaleBinding);
+                }
+
+                var change = context.BeginChange().Add(ItemOperations.RecordResting(command.Source.EntityId, command.Position)).Build();
+                return CommandHandlerResult.FromCommit(context.Commit(change));
             }
         }
 

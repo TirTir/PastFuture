@@ -13,8 +13,9 @@ namespace PastFuture.Tests.PlayMode.Items
 {
     /// <summary>
     /// Pick up and drop in the M1 test room through the real path (ADR-574): virtual E key and mouse →
-    /// rig → PlayerItemInteraction → InteractionProbe → ItemInteractionService → Domain store → ItemView.
-    /// The room is opened after the Bootstrap scene, so the composition root wires everything.
+    /// rig → PlayerItemInteraction → InteractionProbe → ItemInteractionService → Command queue → next Tick of the
+    /// SimulationCoordinator (ADR-579) → Domain store → ItemView. The room is opened after the Bootstrap scene, so the
+    /// composition root wires everything.
     /// Handover ID 없음.
     /// </summary>
     [Category("Items")]
@@ -60,8 +61,7 @@ namespace PastFuture.Tests.PlayMode.Items
             yield return StandAndLookAt(new UnityEngine.Vector3(-1.5f, 0.05f, 0.05f), BoxTop());
 
             PressAndRelease(_keyboard.eKey);
-            yield return null;
-            yield return null;
+            yield return WaitFrames(HasFinalResult);
 
             Assert.That(_interaction.LastResult.HasValue && _interaction.LastResult.Value.IsCompleted, Is.True,
                 $"Pick-up did not complete: {_interaction.LastResult}");
@@ -73,8 +73,7 @@ namespace PastFuture.Tests.PlayMode.Items
             Assert.That(box.GetComponent<UnityEngine.Collider>().enabled, Is.False);
 
             PressAndRelease(_keyboard.eKey);
-            yield return null;
-            yield return null;
+            yield return WaitFrames(() => !box.IsShownHeld);
 
             Assert.That(Placement(Box), Is.EqualTo(ItemPlacement.InWorld));
             Assert.That(box.IsShownHeld, Is.False);
@@ -94,8 +93,7 @@ namespace PastFuture.Tests.PlayMode.Items
             yield return StandAndLookAt(new UnityEngine.Vector3(-1.5f, 0.05f, -2.4f), BoxTop());
 
             PressAndRelease(_keyboard.eKey);
-            yield return null;
-            yield return null;
+            yield return WaitFrames(HasFinalResult);
 
             Assert.That(_interaction.LastResult.HasValue, Is.True, "The probe did not see the box.");
             Assert.That(_interaction.LastResult.Value.Status, Is.EqualTo(ItemInteractionStatus.OutOfReach));
@@ -109,8 +107,7 @@ namespace PastFuture.Tests.PlayMode.Items
             yield return OpenRoomThroughBootstrap();
             yield return StandAndLookAt(new UnityEngine.Vector3(-1.5f, 0.05f, 0.05f), BoxTop());
             PressAndRelease(_keyboard.eKey);
-            yield return null;
-            yield return null;
+            yield return WaitFrames(HasFinalResult);
             Assume.That(Placement(Box), Is.EqualTo(ItemPlacement.HeldBy(Player)));
 
             yield return LoadTestRoom();
@@ -171,6 +168,24 @@ namespace PastFuture.Tests.PlayMode.Items
             yield return null;
             yield return null;
             Assert.That(_rig.LookState.Pitch, Is.EqualTo(pitch).Within(0.5f));
+        }
+
+        private bool HasFinalResult() => _interaction.LastResult.HasValue && !_interaction.LastResult.Value.IsPending;
+
+        /// <summary>
+        /// Waits until <paramref name="done"/> or at most <paramref name="maxFrames"/> frames: the request runs as a
+        /// Command at the next frame's Tick (ADR-579). The caller's assertions decide pass or fail.
+        /// </summary>
+        private static IEnumerator WaitFrames(System.Func<bool> done, int maxFrames = 10)
+        {
+            for (var frame = 0; frame < maxFrames; frame++)
+            {
+                yield return null;
+                if (done())
+                {
+                    yield break;
+                }
+            }
         }
 
         private static UnityEngine.Vector3 BoxTop() => BoxPosition + new UnityEngine.Vector3(0f, BoxHalf - 0.01f, 0f);

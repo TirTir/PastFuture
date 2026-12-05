@@ -43,6 +43,9 @@ namespace PastFuture.Domain.Time
 
         public bool IsPaused => _pauses.Count > 0;
 
+        /// <summary>True if <see cref="TryAdvanceHeartbeat"/> would advance: not paused and a whole heartbeat of budget.</summary>
+        public bool CanAdvanceHeartbeat => !IsPaused && PendingTimeBudget >= HeartbeatMilliseconds;
+
         public int PauseCount => _pauses.Count;
 
         public void SetScale(double scale)

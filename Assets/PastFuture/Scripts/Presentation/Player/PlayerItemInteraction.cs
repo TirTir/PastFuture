@@ -8,8 +8,9 @@ namespace PastFuture.Presentation.Player
     /// <summary>
     /// Turns the Interact key into one pick-up or drop request (Handover 16-8, ADR-574): drop when the
     /// actor holds an item, otherwise pick up the item in view. Placement changes only through
-    /// <see cref="ItemInteractionService"/>; this view then shows the completed result. Services arrive
-    /// through <see cref="Initialize"/> (Manual DI, ADR-569); until then it does nothing.
+    /// <see cref="ItemInteractionService"/>. The request is a Command that runs at the next simulation boundary
+    /// (ADR-579), so this view keeps the pending result, ignores Interact until it is final, and shows a completed
+    /// result then. Services arrive through <see cref="Initialize"/> (Manual DI, ADR-569); until then it does nothing.
     /// </summary>
     [UnityEngine.DisallowMultipleComponent]
     public sealed class PlayerItemInteraction : UnityEngine.MonoBehaviour
@@ -23,10 +24,12 @@ namespace PastFuture.Presentation.Player
 
         private ItemInteractionService _items;
         private IEntityPresentationRegistry _presentations;
+        private ItemInteractionResult? _pending;
+        private bool _pendingIsPickUp;
 
         public bool IsInitialized => _items != null;
 
-        /// <summary>Result of the last request, for debugging and tests.</summary>
+        /// <summary>Result of the last request (Pending until the Command is processed), for debugging and tests.</summary>
         public ItemInteractionResult? LastResult { get; private set; }
 
         public void Initialize(ItemInteractionService items, IEntityPresentationRegistry presentations)
@@ -38,7 +41,17 @@ namespace PastFuture.Presentation.Player
 
         private void Update()
         {
-            if (_items == null || rig == null || !rig.InteractPressedThisFrame)
+            if (_items == null)
+            {
+                return;
+            }
+
+            if (_pending.HasValue && !FinishPending())
+            {
+                return;
+            }
+
+            if (rig == null || !rig.InteractPressedThisFrame)
             {
                 return;
             }
@@ -61,19 +74,54 @@ namespace PastFuture.Presentation.Player
                 return;
             }
 
-            var result = _items.PickUp(new PickUpItemRequest(actor.EntityId, item.Entity.Binding, distance));
-            Report(result);
-            if (result.IsCompleted)
-            {
-                item.ShowHeld(holdAnchor);
-            }
+            Track(_items.PickUp(new PickUpItemRequest(actor.EntityId, item.Entity.Binding, distance)), isPickUp: true);
         }
 
         private void Drop(Domain.Entities.EntityId item)
         {
-            var result = _items.Drop(new DropItemRequest(actor.EntityId, item));
+            Track(_items.Drop(new DropItemRequest(actor.EntityId, item)), isPickUp: false);
+        }
+
+        private void Track(ItemInteractionResult result, bool isPickUp)
+        {
             Report(result);
-            if (result.IsCompleted && TryGetItemView(item, out var view))
+            if (result.IsPending)
+            {
+                _pending = result;
+                _pendingIsPickUp = isPickUp;
+                return;
+            }
+
+            Show(result, isPickUp);
+        }
+
+        /// <summary>Returns true once the pending request is final (and shown), false while it still waits.</summary>
+        private bool FinishPending()
+        {
+            var result = _items.Refresh(_pending.Value);
+            if (result.IsPending)
+            {
+                return false;
+            }
+
+            _pending = null;
+            Report(result);
+            Show(result, _pendingIsPickUp);
+            return true;
+        }
+
+        private void Show(ItemInteractionResult result, bool isPickUp)
+        {
+            if (!result.IsCompleted || !TryGetItemView(result.Item, out var view))
+            {
+                return;
+            }
+
+            if (isPickUp)
+            {
+                view.ShowHeld(holdAnchor);
+            }
+            else
             {
                 view.ShowInWorld(holdAnchor.position, holdAnchor.rotation);
             }

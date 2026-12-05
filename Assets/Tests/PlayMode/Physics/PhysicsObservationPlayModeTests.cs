@@ -14,7 +14,7 @@ namespace PastFuture.Tests.PlayMode.Physics
 {
     /// <summary>
     /// Physics results reach the Domain in the M1 test room (ADR-575): Unity physics → PhysicsObservationReporter →
-    /// PhysicsObservationProcessor → item resting position. Opened after the Bootstrap scene. Handover ID 없음.
+    /// PhysicsObservationProcessor → phase-1 Command at the next Tick (ADR-579) → item resting position. Opened after the Bootstrap scene. Handover ID 없음.
     /// </summary>
     [Category("Physics")]
     public sealed class PhysicsObservationPlayModeTests
@@ -73,8 +73,10 @@ namespace PastFuture.Tests.PlayMode.Physics
             var reporter = box.GetComponent<PhysicsObservationReporter>();
             Assume.That(_root.Items.TryGetRestingPosition(Box, out var before), Is.True);
 
-            // Pick up through the service and show it held, as PlayerItemInteraction does.
-            Assert.That(_root.Items.PickUp(new PickUpItemRequest(Player, box.Entity.Binding, 1f)).IsCompleted, Is.True);
+            // Pick up through the service and show it held, as PlayerItemInteraction does (the Command runs at the next Tick).
+            var pickUp = _root.Items.PickUp(new PickUpItemRequest(Player, box.Entity.Binding, 1f));
+            yield return WaitForResult(pickUp);
+            Assert.That(_root.Items.Refresh(pickUp).IsCompleted, Is.True, _root.Items.Refresh(pickUp).ToString());
             box.ShowHeld(HoldAnchor());
             yield return new UnityEngine.WaitForSeconds(0.5f);
             Assert.That(_root.Items.TryGetRestingPosition(Box, out _), Is.False, "A held item has no resting position.");
@@ -84,7 +86,9 @@ namespace PastFuture.Tests.PlayMode.Physics
             Assert.That(reporter.SubmittedCount, Is.EqualTo(submittedWhileHeld), "A held item must not report physics.");
 
             var acceptedBeforeDrop = _root.PhysicsObservations.AcceptedCount;
-            Assert.That(_root.Items.Drop(new DropItemRequest(Player, Box)).IsCompleted, Is.True);
+            var drop = _root.Items.Drop(new DropItemRequest(Player, Box));
+            yield return WaitForResult(drop);
+            Assert.That(_root.Items.Refresh(drop).IsCompleted, Is.True, _root.Items.Refresh(drop).ToString());
             var dropAt = new UnityEngine.Vector3(0.5f, 1.2f, -0.5f);
             box.ShowInWorld(dropAt, UnityEngine.Quaternion.identity);
             yield return new UnityEngine.WaitForSeconds(2f);
@@ -141,6 +145,15 @@ namespace PastFuture.Tests.PlayMode.Physics
             Assert.Ignore("The M1 test room is not in the build scene list; Editor only.");
             yield break;
 #endif
+        }
+
+        /// <summary>Waits at most 10 frames for the request's Command to be processed by the bootstrapper's Tick (ADR-579).</summary>
+        private IEnumerator WaitForResult(ItemInteractionResult submitted)
+        {
+            for (var frame = 0; frame < 10 && _root.Items.Refresh(submitted).IsPending; frame++)
+            {
+                yield return null;
+            }
         }
 
         private static int OpenContactsOfAllReporters() =>
