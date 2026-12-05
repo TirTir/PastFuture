@@ -21,3 +21,5 @@
 | [ADR-576](ADR-576.md) | M1 시간 배율 초기 측정 | Validated (측정 기록, 배율 결정 아님) | 2026-12-04 |
 | [ADR-577](ADR-577.md) | M2 WorldState 골격, Entity ID 범위, WorldChangeSet 원자적 Commit | Validated | 2026-12-04 |
 | [ADR-578](ADR-578.md) | M2 GameTime, GameClock, SimulationCoordinator 골격 | Validated | 2026-12-04 |
+| [ADR-579](ADR-579.md) | M2 Command 처리 경로, Phase 골격, 세계 이벤트 전달 | Validated (예외·frame pass는 ADR-580에서 보완) | 2026-12-05 |
+| [ADR-580](ADR-580.md) | M2 Event Scheduler와 정확한 이벤트 경계 | Validated | 2026-12-05 |

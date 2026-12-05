@@ -123,7 +123,7 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 
 ## 7.3 물건 줍기·놓기 (ADR-574)
 
-- 물건 배치(`InWorld`/`HeldBy`)는 `ItemInteractionService`를 통해서만 바꾼다. 서비스는 세계에 change set을 commit한다(7.6절). MonoBehaviour는 결과를 표시하기만 한다.
+- 물건 배치(`InWorld`/`HeldBy`)는 `ItemInteractionService`를 통해서만 바꾼다. 줍기·놓기는 Player Command이고 다음 Tick에서 처리된다(7.9절). MonoBehaviour는 `Refresh`로 최종 결과를 확인한 뒤 표시하기만 한다.
 - 줍기 요청에는 binding token과 관측 거리를 담는다. 거리 규칙은 처리기가 판단한다.
 - 씬을 다시 불러와도 물건 상태는 유지된다. 처음 등록할 때만 `InWorld`가 된다.
 - Editor에서 Bootstrap이 아닌 씬을 Play하면 `GameBootstrapper`가 자동으로 생성된다. Player 빌드와 PlayMode 테스트 실행 중에는 생성하지 않는다.
@@ -131,7 +131,7 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 ## 7.4 물리 결과 제출 (ADR-575)
 
 - 물리 결과는 `PhysicsObservationReporter`가 `IPhysicsObservationSink`로 제출한다. 받은 쪽(`PhysicsObservationProcessor`)이 binding, episode, Domain 규칙을 검증한 뒤에 반영한다.
-- 관측은 사실 보고일 뿐 결정이 아니다. adapter가 Domain 상태를 직접 바꾸지 않는다.
+- 관측은 사실 보고일 뿐 결정이 아니다. adapter가 Domain 상태를 직접 바꾸지 않는다. 세계를 바꾸는 관측(물건 정지 위치)은 처리기가 PhysicsAdapter Command로 제출하고 phase 1에서 반영된다(ADR-579).
 - 피해 같은 소비 규칙은 접촉 episode와 분리한다. 같은 episode 안에서 반복되는 콜백은 하나로 본다.
 - 관측 기록은 크기를 제한한다(현재 256).
 
@@ -143,7 +143,7 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 
 ## 7.6 WorldState와 변경 (ADR-577)
 
-- 회차의 실제 세계는 `RuntimeWorldState` 하나다. store(`Entities`, `Items`, `Ids`)는 읽기만 하고, 바꿀 때는 `SimulationCoordinator.BeginChange()`로 `WorldChangeSet`을 만들어 `SimulationCoordinator.Commit(...)`한다(ADR-578). Application 서비스가 `RuntimeWorldState.Commit`을 직접 부르지 않는다. store의 변경 메서드는 `internal`이며 이를 넓히지 않는다.
+- 회차의 실제 세계는 `RuntimeWorldState` 하나다. store(`Entities`, `Items`, `Ids`)는 읽기만 한다. 바꿀 때는 Command를 제출하고, 그 handler가 `CommandContext.BeginChange()`/`Commit(...)`으로 한 번 commit한다(7.9절, ADR-579). `SimulationCoordinator.Commit(...)` 직접 경로는 Command 처리 밖의 시스템 준비(현재 `RegisterWorldItem`)에만 쓴다. Application 서비스가 `RuntimeWorldState.Commit`을 직접 부르지 않는다. store의 변경 메서드는 `internal`이며 이를 넓히지 않는다.
 - 새 상태를 추가할 때:
   - store는 `RuntimeWorldState` 안에 두고, 변경 메서드는 `internal`로 한다.
   - 규칙은 그 store의 operation 팩토리(예: `ItemOperations`)에 둔다.
@@ -171,7 +171,33 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 시간을 올리는 것은 `SimulationCoordinator.Tick`뿐이다. `GameBootstrapper`가 `UnityEngine.Time.unscaledDeltaTime`을 넘긴다. `Time.timeScale`, `Time.fixedDeltaTime`, `Time.deltaTime`으로 게임 시간을 만들거나 바꾸지 않는다(UNITY_T010).
 - 시간 배율은 `SimulationCoordinator.SetTimeScale`로만 바꾼다. 기본 20.0은 `GameClock.DefaultScale` 한 곳에 둔다.
 - 시간을 멈춰야 하는 기능은 `Pause(reason)` token을 받아 들고, 끝나면 `Dispose`한다. 같은 이유 문자열을 여러 기능이 공유하지 않는다. Esc 커서 해제는 멈추지 않는다.
-- 세계 변경은 현재 `Now`로 찍힌다. 마지막 commit보다 이른 시각의 변경은 `TimeBehindWorld`로 거부된다. 과거 시각으로 change set을 만들지 않는다.
+- 세계 변경은 처리 중인 경계의 시각(`ProcessingTime`, 경계 밖에서는 `Now`)으로 찍힌다. heartbeat 사이 이벤트 시각의 경계에서는 `Now`보다 뒤일 수 있다(ADR-580). 마지막 commit보다 이른 시각의 변경은 `TimeBehindWorld`로 거부된다. 과거 시각으로 change set을 만들지 않는다.
+
+## 7.9 Command (ADR-579)
+
+- 세계를 바꾸는 요청은 `SimulationCoordinator.Submit(...)`으로 큐에 넣는다. 돌려받는 것은 접수 결과(`CommandSubmission`)이지 완료가 아니다. 결과는 `TryGetReceipt`로 확인한다.
+- 새 요청 종류를 추가할 때:
+  - payload는 `ICommandPayload`를 구현한 불변 클래스로 하고, 값으로 비교한다(`Equals`가 fingerprint). `CommandType` 문자열은 `"영역.동작"` 형식이며 바꾸지 않는다(저장 대상).
+  - handler(`ICommandHandler`)는 소유 서비스가 생성될 때 `RegisterHandler`로 등록한다. type 하나에 handler 하나만 둔다.
+  - handler는 제출 뒤 바뀌었을 수 있는 것(binding, 배치 등)을 처리할 때 다시 검사한다. commit은 `CommandContext`로 한 번만 한다.
+  - 거부 사유가 새로 필요하면 `CommandRejection`에 추가한다. 기존 값의 번호는 바꾸지 않는다.
+- 물리 관측에서 나온 Command는 `CommandSource.PhysicsAdapter`(phase 1), 나머지는 phase 2에서 접수 순서대로 처리된다. 플레이어에게 우선권을 주지 않는다.
+- 경계 처리 중(handler, 이벤트 구독자, 예정 이벤트)에 제출한 Command는 simulation 자체의 다음 경계(정확한 이벤트 시각 또는 heartbeat)에서 처리된다. Tick 시작의 frame pass는 경계 밖에서 제출된 Command만 처리한다(ADR-580). 같은 경계에서 바로 결과를 기대하지 않는다.
+- handler·구독자 예외는 Faulted로 기록되고 처리는 계속된다. 예외는 Tick 끝에 `AggregateException`으로 한 번에 나온다(ADR-580).
+- 세계 이벤트가 필요하면 `SubscribeWorldEvents`로 구독하고, 받은 token은 소유 scope에서 해제한다. 구독자는 읽기와 Command 제출만 한다. 직접 commit하면 예외가 난다.
+- 테스트에서는 `Tick(0)`이 대기 중인 Command를 처리한다(시간은 흐르지 않는다). PlayMode에서는 다음 프레임의 `GameBootstrapper.Update`가 처리하므로, 결과를 프레임 단위로 기다린다.
+
+## 7.10 예정 이벤트 (ADR-580)
+
+- 예정 이벤트는 세계 store(`RuntimeWorldState.Schedule`)에 있다. 등록·연기·취소는 `ScheduleOperations`를 change set에 넣어 다른 변경과 함께 commit한다. store를 직접 바꾸지 않는다.
+- 일정 시각은 그 change의 시각보다 뒤여야 한다. "지금" 일어날 일은 같은 change set에 넣거나 Command로 낸다.
+- 이벤트는 `(type, occurrence identity)`로 회차 안에서 하나다. 끝나거나 취소된 occurrence를 같은 key로 다시 걸지 않는다. 반복이 필요하면 occurrence identity를 바꾼다.
+- 새 이벤트 type을 추가할 때:
+  - handler(`IScheduledEventHandler`)는 소유 서비스가 생성될 때 `RegisterEventHandler`로 등록한다.
+  - handler는 `context.Change`에 효과 operation을 더하기만 한다. 완료 표시와 commit은 coordinator가 한다.
+  - payload는 `IScheduledEventPayload`를 구현한 불변 클래스로 한다(저장 대상).
+- 같은 시각의 순서는 priority(작은 값 먼저) → 등록 순서이다. 플레이어나 특정 시스템에 우선권을 주는 값을 임의로 쓰지 않는다.
+- GDD EVT_001~010의 정의를 이 store로 옮기는 것은 4단계 이후에 정한다. 테스트 이벤트 type은 `Test.` 접두사를 쓴다.
 
 ## 8. Windows 빌드 (ADR-571)
 
