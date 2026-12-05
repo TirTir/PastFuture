@@ -143,7 +143,7 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 
 ## 7.6 WorldState와 변경 (ADR-577)
 
-- 회차의 실제 세계는 `RuntimeWorldState` 하나다. store(`Entities`, `Items`, `Ids`)는 읽기만 한다. 바꿀 때는 Command를 제출하고, 그 handler가 `CommandContext.BeginChange()`/`Commit(...)`으로 한 번 commit한다(7.9절, ADR-579). `SimulationCoordinator.Commit(...)` 직접 경로는 Command 처리 밖의 시스템 준비(현재 `RegisterWorldItem`)에만 쓴다. Application 서비스가 `RuntimeWorldState.Commit`을 직접 부르지 않는다. store의 변경 메서드는 `internal`이며 이를 넓히지 않는다.
+- 회차의 실제 세계는 `RuntimeWorldState` 하나다. store(`Entities`, `Items`, `Ids`)는 읽기만 한다. 바꿀 때는 Command를 제출하고, 그 handler가 `CommandContext.BeginChange()`/`Commit(...)`으로 한 번 commit한다(7.9절, ADR-579). `SimulationCoordinator.Commit(...)` 직접 경로는 Command 처리 밖의 시스템 준비(현재 `RegisterWorldItem`)에만 쓴다. 예외: `InitialWorldBuilder`는 아직 활성화되지 않은 후보 세계에 직접 commit하고 `Validate`를 통과해야 회차를 시작한다(ADR-581). 회차 lifecycle 작업은 phase 0 `LifecycleContext.Commit`으로 바꾼다(7.9절). Application 서비스가 `RuntimeWorldState.Commit`을 직접 부르지 않는다. store의 변경 메서드는 `internal`이며 이를 넓히지 않는다.
 - 새 상태를 추가할 때:
   - store는 `RuntimeWorldState` 안에 두고, 변경 메서드는 `internal`로 한다.
   - 규칙은 그 store의 operation 팩토리(예: `ItemOperations`)에 둔다.
@@ -152,6 +152,8 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - operation 안에서 `Commit`을 부르지 않는다(예외로 막는다).
 - 동적 개체 ID는 `AllocateDynamicId()`로 같은 change set 안에서 받는다. 직접 숫자를 만들지 않는다.
 - Domain은 `SessionId`를 스스로 만들지 않는다. 값은 호출하는 쪽이 넘긴다.
+- 회차의 초기 세계는 정의(`SessionDefinition`)에서 매번 새로 만든다. 이전 세계를 고쳐 다음 회차로 쓰지 않는다. 초기 세계를 만드는 변경의 세계 이벤트는 전달되지 않는다.
+- 능력 선택 상태는 `RuntimeWorldState.Abilities` 한 곳에 있고, 회차 lifecycle(`LoopLifecycle.Of(world)`)은 이 상태에서 계산한다. lifecycle 값을 따로 저장하지 않는다.
 
 ## 7.7 Entity ID 범위 (ADR-577)
 
@@ -164,6 +166,8 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 경계 값은 `EntityIdRanges` 한 곳에만 둔다. 다른 코드에 숫자를 다시 쓰지 않는다.
 - 동적 ID는 회차 안에서만 유일하다. 회차를 넘는 기록은 `LoopEntityRef`를 쓴다.
 - EditMode 단위 테스트의 작은 ID(10, 20 등)는 ContentFixed 범위로 해석된다. 실제 콘텐츠 ID와 섞이지 않도록 테스트 안에서만 쓴다.
+- 정해진 콘텐츠 고정 ID (2026-12-05, ADR-581·582): 주인공 1, 시작 방 선택 물건 AB_001~009 = 101~109 (`MainScenarioContent`). 그 밖의 ContentFixed 값은 아직 예약하지 않았다. 콘텐츠 ID 문자열(AB_xxx 등)과 고정 EntityId의 대응은 콘텐츠 정의 한 곳에만 둔다.
+- 테스트 방 플레이어는 TestFixture 900001이다(`M1TestSceneBuilder.PlayerEntityId`, `DevelopmentContent.TestRoomPlayer`). 둘을 바꿀 때 같이 바꾼다.
 
 ## 7.8 게임 시간 (ADR-578)
 
@@ -171,6 +175,7 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 시간을 올리는 것은 `SimulationCoordinator.Tick`뿐이다. `GameBootstrapper`가 `UnityEngine.Time.unscaledDeltaTime`을 넘긴다. `Time.timeScale`, `Time.fixedDeltaTime`, `Time.deltaTime`으로 게임 시간을 만들거나 바꾸지 않는다(UNITY_T010).
 - 시간 배율은 `SimulationCoordinator.SetTimeScale`로만 바꾼다. 기본 20.0은 `GameClock.DefaultScale` 한 곳에 둔다.
 - 시간을 멈춰야 하는 기능은 `Pause(reason)` token을 받아 들고, 끝나면 `Dispose`한다. 같은 이유 문자열을 여러 기능이 공유하지 않는다. Esc 커서 해제는 멈추지 않는다.
+- pause와 hold를 구분한다(ADR-581). pause는 Command·경계 처리까지 멈춘다(메뉴 등). hold(`HoldTime(reason)`)는 시간만 멈추고 현재 시각의 Command·lifecycle 작업은 처리한다(회차 시작 07:00의 능력 선택). hold 중에는 실제 시간이 예산으로 쌓이지 않는다. 세계 상태를 따르는 hold는 상태가 바뀔 때마다 걸거나 푼다.
 - 세계 변경은 처리 중인 경계의 시각(`ProcessingTime`, 경계 밖에서는 `Now`)으로 찍힌다. heartbeat 사이 이벤트 시각의 경계에서는 `Now`보다 뒤일 수 있다(ADR-580). 마지막 commit보다 이른 시각의 변경은 `TimeBehindWorld`로 거부된다. 과거 시각으로 change set을 만들지 않는다.
 
 ## 7.9 Command (ADR-579)
@@ -184,6 +189,8 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 물리 관측에서 나온 Command는 `CommandSource.PhysicsAdapter`(phase 1), 나머지는 phase 2에서 접수 순서대로 처리된다. 플레이어에게 우선권을 주지 않는다.
 - 경계 처리 중(handler, 이벤트 구독자, 예정 이벤트)에 제출한 Command는 simulation 자체의 다음 경계(정확한 이벤트 시각 또는 heartbeat)에서 처리된다. Tick 시작의 frame pass는 경계 밖에서 제출된 Command만 처리한다(ADR-580). 같은 경계에서 바로 결과를 기대하지 않는다.
 - handler·구독자 예외는 Faulted로 기록되고 처리는 계속된다. 예외는 Tick 끝에 `AggregateException`으로 한 번에 나온다(ADR-580).
+- `CommandSource.Player`·`Npc` Command의 actor는 그 세계에 등록된 `EntityKind.Actor`여야 한다. 제출 때와 처리 때 확인하고, 아니면 `UnknownActor`로 거부한다. 다른 출처는 `EntityId.None`을 쓸 수 있다(ADR-581). 테스트 fixture는 Actor를 먼저 등록한다.
+- 회차 lifecycle 작업(예: 능력 초기 효과)은 `ILifecycleWork`로 `RegisterLifecycleWork`에 등록하고 phase 0에서 실행된다. `HasWork`가 세계 상태로 할 일을 판단하므로 같은 작업이 두 번 실행되지 않게 상태로 막는다.
 - 세계 이벤트가 필요하면 `SubscribeWorldEvents`로 구독하고, 받은 token은 소유 scope에서 해제한다. 구독자는 읽기와 Command 제출만 한다. 직접 commit하면 예외가 난다.
 - 테스트에서는 `Tick(0)`이 대기 중인 Command를 처리한다(시간은 흐르지 않는다). PlayMode에서는 다음 프레임의 `GameBootstrapper.Update`가 처리하므로, 결과를 프레임 단위로 기다린다.
 
@@ -197,7 +204,14 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
   - handler는 `context.Change`에 효과 operation을 더하기만 한다. 완료 표시와 commit은 coordinator가 한다.
   - payload는 `IScheduledEventPayload`를 구현한 불변 클래스로 한다(저장 대상).
 - 같은 시각의 순서는 priority(작은 값 먼저) → 등록 순서이다. 플레이어나 특정 시스템에 우선권을 주는 값을 임의로 쓰지 않는다.
-- GDD EVT_001~010의 정의를 이 store로 옮기는 것은 4단계 이후에 정한다. 테스트 이벤트 type은 `Test.` 접두사를 쓴다.
+- 회차의 초기 예정 이벤트는 `LoopDefinition`의 `ScheduledEventDefinition` 목록으로 정의하고, `InitialWorldBuilder`가 07:00 초기 세계에 등록한다. 시각은 07:00보다 뒤여야 한다(EVT_001 "회차 시작"은 이벤트가 아니라 회차 lifecycle이 맡는다, ADR-581). GDD EVT_002~010은 아직 올리지 않았다(M3). 테스트 이벤트 type은 `Test.` 접두사를 쓴다.
+
+## 7.11 Session·Loop와 능력 선택 (ADR-581, ADR-582)
+
+- 세션은 `SessionRuntime`, 회차는 `LoopRuntime`(세계·simulation·능력 선택 서비스)이다. 회차는 `StartFirstLoop()`처럼 세션이 만든다. `LoopRuntime`을 직접 조립하지 않는다.
+- 정식 정의는 `MainScenarioContent`, 테스트 방 정의는 Bootstrap의 `DevelopmentContent`(TestFixture, `AbilitySelectionPolicy.NotOfferedTestOnly`)이다. 테스트 전용 정책을 정식 콘텐츠에 쓰지 않는다.
+- 능력 선택은 `Ability.Select` Command(payload: 선택 물건 EntityId)로만 한다. 회차마다 한 번이며, 고른 뒤에는 `AbilityAlreadySelected`로 거부된다.
+- 능력 초기 효과는 `AbilitySelectionService.RegisterInitialEffect`로 능력마다 하나 등록한다. handler(`IInitialAbilityEffectHandler`)는 `context.Change`에 실제 물건·공간·정보 operation을 더하기만 한다. 완료 표시와 commit은 서비스가 하며 효과와 완료가 한 transaction이다. 효과가 없는 능력은 NoEffectDefined로 완료된다. 9개 능력 정의가 있다고 능력이 구현된 것으로 표시하지 않는다(Handover 3.1).
 
 ## 8. Windows 빌드 (ADR-571)
 

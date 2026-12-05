@@ -23,3 +23,5 @@
 | [ADR-578](ADR-578.md) | M2 GameTime, GameClock, SimulationCoordinator 골격 | Validated | 2026-12-04 |
 | [ADR-579](ADR-579.md) | M2 Command 처리 경로, Phase 골격, 세계 이벤트 전달 | Validated (예외·frame pass는 ADR-580에서 보완) | 2026-12-05 |
 | [ADR-580](ADR-580.md) | M2 Event Scheduler와 정확한 이벤트 경계 | Validated | 2026-12-05 |
+| [ADR-581](ADR-581.md) | M2 Session/Loop 골격, 초기 세계, 선택 중 시간 정지(hold), Actor 검사 | Validated (시작 방 씬·정식 정의 Bootstrap은 이후) | 2026-12-05 |
+| [ADR-582](ADR-582.md) | M2 능력 정의와 시작 방 선택, 초기 효과 틀 | Validated (실제 초기 효과는 5단계부터) | 2026-12-05 |
