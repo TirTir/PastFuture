@@ -225,6 +225,18 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 잠정 수치(8 m, 5 kg, 1개, adapter 값)는 상수 한 곳(`TelekinesisAbility`, `PlayerTelekinesis`, `ItemView`)에 둔다. 확정 수치로 표시하지 않는다.
 - PlayMode 테스트는 namespace 알파벳순으로 실행된다. `PastFuture.Tests.PlayMode.Bootstrap`보다 앞에 오는 namespace에 씬을 바꾸는 fixture를 두지 않는다(`AutoBootstrapTests`가 러너 씬을 가정).
 
+## 7.13 회차 종료·전환과 지식 계승 (ADR-585~587)
+
+- 회차 종료는 세계의 `LoopState.Termination`으로만 정해진다. 주인공 사망은 `HealthOperations.ConfirmDeath`, 자발적 재시작은 `Loop.Restart` Command(`LoopTerminationService.Restart`)이다. 같은 경계에서는 사망이 이긴다. 종료된 세계는 더 진행하지 않는다.
+- 재시작 확인·취소는 Presentation에만 둔다. 확정된 요청만 Command로 보낸다. 세계에 "질문 중" 상태를 만들지 않는다.
+- Debug 사망은 `Debug.Death`(`CommandSource.Debug`만)이다. 정식 사망 원인으로 쓰지 않는다. 테스트 사고 이벤트 type은 `Test.FatalAccident`이다.
+- 다음 회차는 `SessionRuntime.AdvanceToNextLoop()`으로만 만든다. Tick 밖에서 부른다. 새 세계는 항상 정의에서 새로 만든다(`ILoopWorldFactory`). 이전 세계를 reset·clone하지 않는다. 실패하면 같은 호출을 다시 한다(같은 TransitionId).
+- 이전 회차의 서비스·Coordinator·binding을 새 회차에 쓰지 않는다. 회차 서비스는 `CompositionRoot`가 회차마다 만들고, view는 씬 재로드로 다시 binding한다. 회차마다 바뀌는 서비스를 MonoBehaviour 필드에 오래 들고 있지 않는다(`ScenePresentationInitializer`가 씬마다 넣는다).
+- Player/Npc Command는 살아 있는 Actor만 낼 수 있다(`ActorDead`). 회차 범위의 handler·구독은 `SimulationCoordinator.Close()`로 해제된다. 새 회차 서비스에서 다시 등록한다.
+- 지식은 `KnowledgeOperations.Learn`으로만 기록한다. 계승 지식(`PersistentKnowledgeStore`)은 읽기 전용이다. 현재 회차에서 확인한 것처럼 새 세계 `Knowledge`에 복사하지 않는다. 지금은 `Test.` key만 쓴다(실제 key는 M3).
+- 회차 키(임시): F10 재시작 질문 → Y 확인 / N 취소, F9 Debug 사망(Editor/Development만). 메뉴·UI가 생기면 바꾼다.
+- 회차 전환 PlayMode 테스트는 `PastFuture.Tests.PlayMode.Loops`에 둔다(7.12절 namespace 순서).
+
 ## 8. Windows 빌드 (ADR-571)
 
 - Mac에서는 Windows **Mono** Development Build만 만든다. Windows IL2CPP는 Windows 호스트가 필요하다.
