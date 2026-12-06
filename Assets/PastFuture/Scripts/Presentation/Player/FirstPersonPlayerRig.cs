@@ -43,6 +43,8 @@ namespace PastFuture.Presentation.Player
         private UnityEngine.InputSystem.InputAction _confirmRestart;
         private UnityEngine.InputSystem.InputAction _cancelRestart;
         private UnityEngine.InputSystem.InputAction _debugDeath;
+        private UnityEngine.InputSystem.InputAction _debugSave;
+        private UnityEngine.InputSystem.InputAction _debugLoad;
         private FirstPersonLookState _lookState;
         private bool _ready;
         private bool _inputCaptured;
@@ -80,6 +82,12 @@ namespace PastFuture.Presentation.Player
         /// <summary>The debug death key (F9) went down this frame. Never true outside the Editor and Development builds.</summary>
         public bool DebugDeathPressedThisFrame => _ready && _inputCaptured && _debug.enabled && _debugDeath.WasPressedThisFrame();
 
+        /// <summary>The debug save key (F5) went down this frame (ADR-590). Never true outside the Editor and Development builds.</summary>
+        public bool DebugSavePressedThisFrame => _ready && _inputCaptured && _debug.enabled && _debugSave.WasPressedThisFrame();
+
+        /// <summary>The debug load key (F8) went down this frame (ADR-590). Never true outside the Editor and Development builds.</summary>
+        public bool DebugLoadPressedThisFrame => _ready && _inputCaptured && _debug.enabled && _debugLoad.WasPressedThisFrame();
+
         private void Awake()
         {
             if (controls == null || motor == null || cameraPivot == null)
@@ -108,6 +116,8 @@ namespace PastFuture.Presentation.Player
             _confirmRestart = _loop.FindAction("ConfirmRestart", throwIfNotFound: true);
             _cancelRestart = _loop.FindAction("CancelRestart", throwIfNotFound: true);
             _debugDeath = _debug.FindAction("DebugDeath", throwIfNotFound: true);
+            _debugSave = _debug.FindAction("DebugSave", throwIfNotFound: true);
+            _debugLoad = _debug.FindAction("DebugLoad", throwIfNotFound: true);
             _lookState = new FirstPersonLookState(motor.transform.eulerAngles.y, cameraPivot.localEulerAngles.x, look);
             _ready = true;
         }

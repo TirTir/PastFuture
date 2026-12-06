@@ -4,9 +4,11 @@ using PastFuture.Application.Entities;
 using PastFuture.Application.Items;
 using PastFuture.Application.Lifecycle;
 using PastFuture.Application.Loops;
+using PastFuture.Application.Persistence;
 using PastFuture.Application.Physics;
 using PastFuture.Application.Simulation;
 using PastFuture.Domain.World;
+using PastFuture.Infrastructure.Persistence;
 using PastFuture.UnityAdapters.Entities;
 using PastFuture.UnityAdapters.Physics;
 
@@ -27,21 +29,34 @@ namespace PastFuture.Bootstrap
     /// stay with its closed coordinator and refuse everything (LoopNotActive). The caller reloads the scene, whose views
     /// then bind and initialize against the new loop.
     /// </para>
+    /// <para>
+    /// Saves (ADR-590): with a save folder (<see cref="UseSaveDirectory"/>) a loop transition is saved twice through
+    /// <see cref="SessionSaveService"/> (A after the end, C after the new loop started), and manual save and load requests
+    /// (<see cref="ISaveLoadRequests"/>) are carried out by the GameBootstrapper at a stable boundary. A load replaces
+    /// the session with the one restored from the current generation of the session's folder; the old one is quiesced,
+    /// every binding is dropped and the caller reloads the scene, as after a transition. Nothing is loaded by itself.
+    /// </para>
     /// Until a start-room scene exists the session uses the test-fixture definition of the M1 test room
     /// (<see cref="DevelopmentContent"/>: AB_009 preselected). Scene work starts only when <see cref="StartSceneBindings"/>
     /// is called from the running game.
     /// </summary>
-    public sealed class CompositionRoot : IDisposable
+    public sealed class CompositionRoot : IDisposable, ISaveLoadRequests
     {
         private readonly EntityPresentationRegistry _presentations;
+        private readonly ScheduledEventPayloadCodecs _payloads = ScheduledEventPayloadCodecs.CreateDefault();
         private SceneEntityBinder _sceneEntityBinder;
         private LoopServices _current;
+        private string _savesRoot;
+        private SessionSaveService _saves;
+        private bool _saveRequested;
+        private bool _loadRequested;
 
         public CompositionRoot()
         {
             ApplicationScope = new LifetimeScope(ScopeKind.Application);
             _presentations = new EntityPresentationRegistry();
-            Session = ApplicationScope.Register(SessionRuntime.CreateNew(DevelopmentContent.CreateTestRoomSession()));
+            // Not registered in the scope: a load replaces it, and the root disposes the current one itself.
+            Session = SessionRuntime.CreateNew(DevelopmentContent.CreateTestRoomSession());
             _current = new LoopServices(Session.StartFirstLoop(), _presentations);
         }
 
@@ -51,7 +66,7 @@ namespace PastFuture.Bootstrap
         public IEntityPresentationRegistry EntityPresentations => _presentations;
 
         /// <summary>The play-through: session id, active loop, archive and inherited knowledge (ADR-581, ADR-585).</summary>
-        public SessionRuntime Session { get; }
+        public SessionRuntime Session { get; private set; }
 
         /// <summary>The active loop.</summary>
         public LoopRuntime Loop => _current.Loop;
@@ -83,6 +98,114 @@ namespace PastFuture.Bootstrap
         /// <summary>The result of the last loop transition attempt, or null.</summary>
         public LoopTransitionResult LastTransition { get; private set; }
 
+        /// <summary>The profile's save folder, or null if the game does not save.</summary>
+        public string SavesRoot => _savesRoot;
+
+        public bool IsSavingAvailable => _saves != null;
+
+        /// <summary>The last save attempt of any kind (manual, A or C), or null.</summary>
+        public SaveAttempt LastSave => _saves?.LastAttempt;
+
+        /// <summary>The A save (loop ended) of the last transition, or null.</summary>
+        public SaveAttempt LastEndedSave => _saves?.LastEndedSave;
+
+        /// <summary>The C save (loop started) of the last transition, or null.</summary>
+        public SaveAttempt LastStartedSave => _saves?.LastStartedSave;
+
+        /// <summary>The result of the last load, or null.</summary>
+        public SessionLoad LastLoad { get; private set; }
+
+        /// <summary>
+        /// Saves the session into Sessions/&lt;id&gt; below <paramref name="savesRoot"/> from now on (ADR-590). Called once by
+        /// the GameBootstrapper; not called, the game does not save.
+        /// </summary>
+        public void UseSaveDirectory(string savesRoot)
+        {
+            if (string.IsNullOrEmpty(savesRoot))
+            {
+                throw new ArgumentException("A save folder is required.", nameof(savesRoot));
+            }
+
+            if (_saves != null)
+            {
+                throw new InvalidOperationException($"The save folder is already {_savesRoot}.");
+            }
+
+            _savesRoot = savesRoot;
+            _saves = new SessionSaveService(Store(), _payloads);
+        }
+
+        public bool RequestSave()
+        {
+            if (_saves == null)
+            {
+                return false;
+            }
+
+            _saveRequested = true;
+            return true;
+        }
+
+        public bool RequestLoad()
+        {
+            if (_saves == null)
+            {
+                return false;
+            }
+
+            _loadRequested = true;
+            return true;
+        }
+
+        /// <summary>
+        /// Carries out a requested save; call it right after the Tick. Not at a stable boundary yet, the request is kept
+        /// for the next call. Returns the attempt, or null if nothing was requested or it waits.
+        /// </summary>
+        public SaveAttempt ProcessSaveRequest()
+        {
+            if (!_saveRequested || _saves == null)
+            {
+                return null;
+            }
+
+            if (!Session.IsAtSafePoint)
+            {
+                return null;
+            }
+
+            _saveRequested = false;
+            return _saves.Save(Session, SaveReasons.Manual);
+        }
+
+        /// <summary>
+        /// Carries out a requested load; call it before the Tick. Returns true when the session was replaced: the caller
+        /// must then reload the scene. A failed load changes nothing (<see cref="LastLoad"/> has the error).
+        /// </summary>
+        public bool ProcessLoadRequest()
+        {
+            if (!_loadRequested || _saves == null)
+            {
+                return false;
+            }
+
+            _loadRequested = false;
+            _saveRequested = false;
+            var store = Store();
+            LastLoad = SessionSaveService.Load(store, Session.Definition, _payloads);
+            if (!LastLoad.Succeeded)
+            {
+                return false;
+            }
+
+            // The old session's runtime is closed: its services and callbacks are refused (SAVE_T018).
+            Session.Dispose();
+            _presentations.UnbindAll();
+            Session = LastLoad.Session;
+            _saves = SessionSaveService.Continue(store, _payloads, LastLoad);
+            _current = new LoopServices(Session.ActiveLoop, _presentations);
+            return true;
+        }
+
         /// <summary>
         /// Binds the views of every loaded scene and of each scene loaded later, then initializes
         /// scene views with services. Separate from the constructor so that creating a root in
@@ -112,7 +235,7 @@ namespace PastFuture.Bootstrap
                 return false;
             }
 
-            LastTransition = Session.AdvanceToNextLoop();
+            LastTransition = _saves != null ? _saves.AdvanceToNextLoop(Session) : Session.AdvanceToNextLoop();
             if (!LastTransition.Succeeded)
             {
                 return false;
@@ -126,8 +249,17 @@ namespace PastFuture.Bootstrap
 
         public void Dispose()
         {
-            ApplicationScope.Dispose();
+            try
+            {
+                ApplicationScope.Dispose();
+            }
+            finally
+            {
+                Session.Dispose();
+            }
         }
+
+        private FileSessionSaveStore Store() => new FileSessionSaveStore(_savesRoot, Session.Id);
 
         /// <summary>The services of one loop, built against its coordinator.</summary>
         private sealed class LoopServices

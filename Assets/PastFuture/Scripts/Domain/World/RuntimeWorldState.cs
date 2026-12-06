@@ -183,6 +183,15 @@ namespace PastFuture.Domain.World
             }
         }
 
+        /// <summary>Sets the commit counters of a world rebuilt from a snapshot, before anything else uses it (ADR-588).</summary>
+        internal void RestoreCounters(long revision, long lastTransactionId, GameTime lastCommitTime, long lastEventSequence)
+        {
+            Revision = revision;
+            LastTransactionId = lastTransactionId;
+            LastCommitTime = lastCommitTime;
+            _lastEventSequence = lastEventSequence;
+        }
+
         public override string ToString() => $"World {Session}/{Loop} r{Revision}";
     }
 }

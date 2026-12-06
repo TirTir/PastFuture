@@ -61,6 +61,8 @@ namespace PastFuture.Tests.EditMode.Architecture
             public string[] includePlatforms = Array.Empty<string>();
             public bool autoReferenced = true;
             public bool noEngineReferences;
+            public bool overrideReferences;
+            public string[] precompiledReferences = Array.Empty<string>();
         }
 
         [TestCase(Domain)]
@@ -94,6 +96,32 @@ namespace PastFuture.Tests.EditMode.Architecture
                     $"{name} may only reference [{string.Join(", ", AllowedProjectReferences[name])}] " +
                     $"but references [{string.Join(", ", asmdefs[name].references)}].");
             }
+        }
+
+        /// <summary>
+        /// Json.NET (com.unity.nuget.newtonsoft-json) is the save serializer of Infrastructure only (ADR-588). The
+        /// engine-free assemblies choose their precompiled references themselves and do not take it; no other runtime
+        /// assembly uses it.
+        /// </summary>
+        [Test]
+        public void ThirdPartyJson_IsUsedOnlyByInfrastructure()
+        {
+            const string json = "Newtonsoft.Json";
+            var asmdefs = LoadProjectAsmdefs();
+            foreach (var name in EngineFreeAssemblies)
+            {
+                Assert.That(asmdefs[name].overrideReferences, Is.True, $"{name} must set overrideReferences: true so no precompiled library is added to it.");
+                Assert.That(asmdefs[name].precompiledReferences, Is.Empty, $"{name} references precompiled libraries.");
+            }
+
+            Assert.That(asmdefs[Infrastructure].precompiledReferences, Is.EqualTo(new[] { json + ".dll" }));
+
+            var users = AppDomain.CurrentDomain.GetAssemblies()
+                .Where(a => RuntimeAssemblies.Contains(a.GetName().Name))
+                .Where(a => a.GetReferencedAssemblies().Any(r => r.Name == json))
+                .Select(a => a.GetName().Name)
+                .ToArray();
+            Assert.That(users, Is.EqualTo(new[] { Infrastructure }), $"{json} is used by [{string.Join(", ", users)}].");
         }
 
         [Test]

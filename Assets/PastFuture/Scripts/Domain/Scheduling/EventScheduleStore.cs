@@ -113,6 +113,34 @@ namespace PastFuture.Domain.Scheduling
         }
 
         /// <summary>Removes one entry (undo of a push). Linear search; undo is rare.</summary>
+        /// <summary>
+        /// The queue entries that are still current (their event is Scheduled and has the entry's version), by sequence.
+        /// Stale entries are left out: a restored queue rebuilds the heap from these (16-16 "heap rebuild", ADR-588).
+        /// </summary>
+        internal List<Entry> GetLiveEntries()
+        {
+            var live = new List<Entry>();
+            foreach (var entry in _heap)
+            {
+                if (_events.TryGetValue(entry.Id, out var scheduledEvent)
+                    && scheduledEvent.Status == ScheduledEventStatus.Scheduled
+                    && scheduledEvent.ScheduleVersion == entry.Version)
+                {
+                    live.Add(entry);
+                }
+            }
+
+            live.Sort((a, b) => a.Sequence.CompareTo(b.Sequence));
+            return live;
+        }
+
+        /// <summary>Puts a saved entry back with its own sequence (restore only, ADR-588).</summary>
+        internal void RestoreEntry(Entry entry)
+        {
+            _heap.Add(entry);
+            SiftUp(_heap.Count - 1);
+        }
+
         internal void RemoveEntry(Entry entry)
         {
             var index = _heap.IndexOf(entry);

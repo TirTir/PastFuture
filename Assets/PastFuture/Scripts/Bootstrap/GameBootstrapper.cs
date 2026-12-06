@@ -19,7 +19,11 @@ namespace PastFuture.Bootstrap
         // sessions never see a stale instance even if domain reload is disabled (UNITY_T008).
         private static GameBootstrapper s_active;
 
+        /// <summary>The save folder for tests; null uses the profile folder below persistentDataPath. Test access only.</summary>
+        internal static string SavesRootOverride;
+
         private CompositionRoot _root;
+        private PastFuture.Application.Persistence.SessionLoad _reportedLoad;
 
         /// <summary>The composition root this bootstrapper owns; null on a destroyed duplicate. Test access only.</summary>
         internal CompositionRoot Root => _root;
@@ -28,7 +32,15 @@ namespace PastFuture.Bootstrap
         private static void ResetStatics()
         {
             s_active = null;
+            SavesRootOverride = null;
         }
+
+        /// <summary>
+        /// The profile's save folder (ADR-590, provisional: one "default" profile until profiles exist). Below it each
+        /// session has its own folder, Sessions/&lt;SessionId&gt;.
+        /// </summary>
+        internal static string SavesRoot() =>
+            SavesRootOverride ?? System.IO.Path.Combine(UnityEngine.Application.persistentDataPath, "Profiles", "default");
 
         private void Awake()
         {
@@ -43,6 +55,7 @@ namespace PastFuture.Bootstrap
             s_active = this;
             DontDestroyOnLoad(gameObject);
             _root = new CompositionRoot();
+            _root.UseSaveDirectory(SavesRoot());
             _root.StartSceneBindings();
             Debug.Log($"{LogPrefix} Composition root created ({_root.ApplicationScope.Kind} scope).", this);
         }
@@ -55,14 +68,60 @@ namespace PastFuture.Bootstrap
                 return;
             }
 
+            // A requested load replaces the session before anything runs in it; the scene follows (ADR-590).
+            if (LoadIfRequested())
+            {
+                return;
+            }
+
             try
             {
                 _root.Simulation.Tick(UnityEngine.Time.unscaledDeltaTime);
             }
             finally
             {
+                // Right after the Tick everything submitted so far is processed: a stable boundary for a save.
+                SaveIfRequested();
+
                 // A death or restart ended the loop: start the next one and reload the scene for it (ADR-585).
                 AdvanceLoopIfEnded();
+            }
+        }
+
+        private bool LoadIfRequested()
+        {
+            if (!_root.ProcessLoadRequest())
+            {
+                if (_root.LastLoad != null && _root.LastLoad != _reportedLoad)
+                {
+                    _reportedLoad = _root.LastLoad;
+                    Debug.LogWarning($"{LogPrefix} Load failed: {_root.LastLoad}", this);
+                }
+
+                return false;
+            }
+
+            _reportedLoad = _root.LastLoad;
+            Debug.Log($"{LogPrefix} {_root.LastLoad}; reloading the scene.", this);
+            ReloadActiveScene();
+            return true;
+        }
+
+        private void SaveIfRequested()
+        {
+            var attempt = _root.ProcessSaveRequest();
+            if (attempt == null)
+            {
+                return;
+            }
+
+            if (attempt.IsSaved)
+            {
+                Debug.Log($"{LogPrefix} {attempt} in {_root.SavesRoot}", this);
+            }
+            else
+            {
+                Debug.LogWarning($"{LogPrefix} {attempt}", this);
             }
         }
 
@@ -81,6 +140,10 @@ namespace PastFuture.Bootstrap
             }
 
             Debug.Log($"{LogPrefix} {ended.Id} ended ({ended.World.LoopState.Termination}); {_root.Loop.Id} started.", this);
+            if (_root.IsSavingAvailable)
+            {
+                Debug.Log($"{LogPrefix} Transition saves: {_root.LastEndedSave?.ToString() ?? "A not repeated"}; {_root.LastStartedSave}", this);
+            }
             ReloadActiveScene();
         }
 

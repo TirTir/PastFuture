@@ -131,6 +131,10 @@ namespace PastFuture.Domain.Abilities
         {
             internal static readonly State Empty = new State(1, Array.Empty<AbilityActivation>(), Array.Empty<AbilityActivation>(), Array.Empty<Usage>());
 
+            /// <summary>A saved state as it was (restore only, ADR-588).</summary>
+            internal static State Restored(long nextId, AbilityActivation[] active, AbilityActivation[] ended, Usage[] usage) =>
+                new State(nextId, active, ended, usage);
+
             private State(long nextId, AbilityActivation[] active, AbilityActivation[] ended, Usage[] usage)
             {
                 NextId = nextId;

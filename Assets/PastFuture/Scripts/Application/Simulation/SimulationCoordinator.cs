@@ -139,6 +139,37 @@ namespace PastFuture.Application.Simulation
         /// <summary>Committed events not yet handed to subscribers.</summary>
         public int UndeliveredEventCount => _outbox.Count;
 
+        /// <summary>True inside a boundary or while events are handed out (Tick, Commit and Close are refused then).</summary>
+        public bool IsProcessing => _inBoundary || _dispatching;
+
+        /// <summary>The last CommandId handed out by <see cref="IssueCommandId"/> (saved, ADR-588).</summary>
+        public long LastIssuedCommandId => _lastIssuedCommandId;
+
+        /// <summary>Queue order of the last submitted Command (saved, ADR-588).</summary>
+        public long LastCommandSequence => _lastCommandSequence;
+
+        /// <summary>
+        /// Continues the counters of a saved loop so that new Command ids and execution sequences never repeat saved
+        /// ones (ADR-588). Only before the coordinator has done anything.
+        /// </summary>
+        internal void RestoreCounters(long executionSequence, long boundaryCount, long lastIssuedCommandId, long lastCommandSequence)
+        {
+            if (ExecutionSequence != 0 || BoundaryCount != 0 || _lastIssuedCommandId != 0 || _lastCommandSequence != 0 || _receipts.Count != 0)
+            {
+                throw new InvalidOperationException("Counters can only be restored on a coordinator that has not run.");
+            }
+
+            if (executionSequence < 0 || boundaryCount < 0 || lastIssuedCommandId < 0 || lastCommandSequence < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(executionSequence), "Counters must not be negative.");
+            }
+
+            ExecutionSequence = executionSequence;
+            BoundaryCount = boundaryCount;
+            _lastIssuedCommandId = lastIssuedCommandId;
+            _lastCommandSequence = lastCommandSequence;
+        }
+
         /// <summary>
         /// Advances the simulation by elapsed real seconds. Returns the number of heartbeats processed in this call.
         /// While paused, nothing advances, no budget accrues and no Command runs.

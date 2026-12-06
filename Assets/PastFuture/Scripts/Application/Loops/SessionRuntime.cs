@@ -61,6 +61,31 @@ namespace PastFuture.Application.Loops
         /// <summary>True when the active loop has ended and the next one should be started.</summary>
         public bool IsLoopEnding => ActiveLoop != null && ActiveLoop.IsTerminationRequested;
 
+        /// <summary>The id the next new transition will get (saved, ADR-588).</summary>
+        public long NextTransitionId => _nextTransitionId;
+
+        /// <summary>
+        /// True at a stable boundary where the session may be captured (16-16 "안정적인 경계", ADR-588): the active loop is not
+        /// processing, every committed event was delivered, and no Command waits — except in an ended loop, whose
+        /// waiting Commands will never run.
+        /// </summary>
+        public bool IsAtSafePoint
+        {
+            get
+            {
+                var loop = ActiveLoop;
+                if (loop == null)
+                {
+                    return false;
+                }
+
+                var simulation = loop.Simulation;
+                return !simulation.IsProcessing
+                       && simulation.UndeliveredEventCount == 0
+                       && (simulation.PendingCommandCount == 0 || loop.IsTerminationRequested || !loop.IsActive);
+            }
+        }
+
         /// <summary>A new session with a new random id (LOOP_T001). The Domain never makes session ids itself.</summary>
         public static SessionRuntime CreateNew(SessionDefinition definition) => new SessionRuntime(new SessionId(Guid.NewGuid()), definition);
 
@@ -82,6 +107,33 @@ namespace PastFuture.Application.Loops
         }
 
         /// <summary>
+        /// Fixes the transition of the ended active loop — its TransitionId and TargetLoopId — without starting it (16-16
+        /// 전환 복구 A, ADR-588), so that it can be saved first. Returns the pending transition if there is one already.
+        /// Throws if there is no active loop or it has not ended.
+        /// </summary>
+        public LoopTransitionRecord PrepareTransition()
+        {
+            var source = ActiveLoop ?? throw new InvalidOperationException("No loop has started.");
+            if (!source.IsTerminationRequested)
+            {
+                throw new InvalidOperationException($"{source.Id} has not ended.");
+            }
+
+            if (PendingTransition == null)
+            {
+                PendingTransition = new LoopTransitionRecord(
+                    _nextTransitionId++,
+                    Id,
+                    source.Id,
+                    new LoopId(NextLoopSequence),
+                    source.World.LoopState.Termination.Reason,
+                    source.World.Revision);
+            }
+
+            return PendingTransition;
+        }
+
+        /// <summary>
         /// Replaces the ended active loop with the next one (ADR-585). Call it outside the simulation's Tick. Throws if
         /// there is no active loop or it has not ended; returns a failed result, and changes nothing of the session, if
         /// the new world cannot be prepared or validated.
@@ -94,13 +146,7 @@ namespace PastFuture.Application.Loops
                 throw new InvalidOperationException($"{source.Id} has not ended.");
             }
 
-            var transition = (PendingTransition ?? new LoopTransitionRecord(
-                _nextTransitionId++,
-                Id,
-                source.Id,
-                new LoopId(NextLoopSequence),
-                source.World.LoopState.Termination.Reason,
-                source.World.Revision)).NextAttempt();
+            var transition = PrepareTransition().NextAttempt();
             PendingTransition = transition;
 
             // Quiesce: nothing of the old loop runs any more; its world is final.
@@ -153,6 +199,64 @@ namespace PastFuture.Application.Loops
         }
 
         public override string ToString() => $"{Id} next {NextLoopSequence}";
+
+        /// <summary>
+        /// A session as it was saved (ADR-588), with its active loop in a new execution generation. Every part is given
+        /// already read and checked; this only puts them together and checks that they belong together.
+        /// </summary>
+        internal static SessionRuntime Restore(
+            SessionId id,
+            SessionDefinition definition,
+            ILoopWorldFactory worlds,
+            int nextLoopSequence,
+            long nextTransitionId,
+            IReadOnlyList<LoopArchiveRecord> archive,
+            PersistentKnowledgeStore persistentKnowledge,
+            LoopTransitionRecord pendingTransition,
+            LoopTransitionRecord lastTransition,
+            Func<SessionRuntime, LoopRuntime> activeLoop)
+        {
+            var session = new SessionRuntime(id, definition, worlds);
+            if (nextLoopSequence <= LoopId.First.Sequence || nextTransitionId < 1)
+            {
+                throw new InvalidOperationException("A saved session has started a loop and its counters are positive.");
+            }
+
+            for (var i = 0; i < archive.Count; i++)
+            {
+                var record = archive[i];
+                if (record.Session != id || record.Loop.Sequence != i + 1 || record.TransitionId >= nextTransitionId)
+                {
+                    throw new InvalidOperationException($"Archive record {i} ({record}) does not follow the session's loops.");
+                }
+            }
+
+            session.NextLoopSequence = nextLoopSequence;
+            session._nextTransitionId = nextTransitionId;
+            session._archive.AddRange(archive);
+            session.PersistentKnowledge = persistentKnowledge;
+            session.LastTransition = lastTransition;
+            var loop = activeLoop(session);
+            if (loop.Id.Sequence != nextLoopSequence - 1 || loop.Id.Sequence != archive.Count + 1)
+            {
+                throw new InvalidOperationException($"{loop.Id} is not the session's latest loop.");
+            }
+
+            if (pendingTransition != null
+                && (pendingTransition.Session != id
+                    || pendingTransition.SourceLoop != loop.Id
+                    || pendingTransition.TargetLoop.Sequence != nextLoopSequence
+                    || pendingTransition.TransitionId >= nextTransitionId
+                    || !loop.IsTerminationRequested
+                    || pendingTransition.Reason != loop.World.LoopState.Termination.Reason))
+            {
+                throw new InvalidOperationException($"The pending transition {pendingTransition} does not belong to {loop.Id}.");
+            }
+
+            session.PendingTransition = pendingTransition;
+            session.ActiveLoop = loop;
+            return session;
+        }
 
         private LoopRuntime CreateLoop(LoopId id)
         {

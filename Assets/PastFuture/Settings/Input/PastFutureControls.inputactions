@@ -242,6 +242,24 @@
                     "processors": "",
                     "interactions": "",
                     "initialStateCheck": false
+                },
+                {
+                    "name": "DebugSave",
+                    "type": "Button",
+                    "id": "2c0b6a92-005e-4865-b327-db8f6b61a862",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
+                    "name": "DebugLoad",
+                    "type": "Button",
+                    "id": "e1348bfc-8d60-427b-9f9e-1a8624931cc0",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
                 }
             ],
             "bindings": [
@@ -253,6 +271,28 @@
                     "processors": "",
                     "groups": ";Keyboard&Mouse",
                     "action": "DebugDeath",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "d735e6bf-1c3b-4926-8cb2-f8628ad514da",
+                    "path": "<Keyboard>/f5",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Keyboard&Mouse",
+                    "action": "DebugSave",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "e8ee0d8b-a8ce-4c52-a5dd-834c92b716e4",
+                    "path": "<Keyboard>/f8",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Keyboard&Mouse",
+                    "action": "DebugLoad",
                     "isComposite": false,
                     "isPartOfComposite": false
                 }

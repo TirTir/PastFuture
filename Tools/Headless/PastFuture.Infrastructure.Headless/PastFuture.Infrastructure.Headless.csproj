@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Compiles the engine-free persistence part of PastFuture.Infrastructure (Infrastructure/Persistence) unchanged.
+    Newtonsoft.Json 13.0.2 is the Json.NET of com.unity.nuget.newtonsoft-json 3.2.1 (ADR-589).
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <AssemblyName>PastFuture.Infrastructure</AssemblyName>
+    <RootNamespace>PastFuture.Infrastructure</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(UnityScriptsRoot)Infrastructure/AssemblyInfo.cs" />
+    <Compile Include="$(UnityScriptsRoot)Infrastructure/Persistence/**/*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../PastFuture.Domain.Headless/PastFuture.Domain.Headless.csproj" />
+    <ProjectReference Include="../PastFuture.Application.Headless/PastFuture.Application.Headless.csproj" />
+  </ItemGroup>
+</Project>

@@ -14,7 +14,10 @@ namespace PastFuture.Bootstrap
     /// services to the views that need them through <c>Initialize</c> (Manual DI, ADR-569): physics reporters get the
     /// observation sink (ADR-575), players get the item service, telekinesis (ADR-583) and the loop controls (ADR-585).
     /// The services are always those of the root's active loop at the time the scene is initialized: after a loop
-    /// transition the reloaded scene gets the new loop's (ADR-585). Subscribe it after the entity binder so it runs second.
+    /// transition the reloaded scene gets the new loop's (ADR-585). After a load the world is the saved one: an item the
+    /// world has at rest elsewhere is moved there before physics reports anything (ADR-590; its rotation is not saved and
+    /// stays as authored), held items are shown by the player. Debug save controls get the root's save requests.
+    /// Subscribe it after the entity binder so it runs second.
     /// </summary>
     internal sealed class ScenePresentationInitializer : IDisposable
     {
@@ -24,6 +27,7 @@ namespace PastFuture.Bootstrap
         private readonly List<PlayerItemInteraction> _playerBuffer = new List<PlayerItemInteraction>();
         private readonly List<PlayerTelekinesis> _telekinesisBuffer = new List<PlayerTelekinesis>();
         private readonly List<PlayerLoopControls> _loopControlsBuffer = new List<PlayerLoopControls>();
+        private readonly List<DebugSaveControls> _saveControlsBuffer = new List<DebugSaveControls>();
         private bool _disposed;
 
         public ScenePresentationInitializer(CompositionRoot root)
@@ -57,6 +61,7 @@ namespace PastFuture.Bootstrap
                     if (item.Entity.IsBound)
                     {
                         _root.Items.RegisterWorldItem(item.Entity.EntityId, ItemMass.FromKilograms(item.Mass));
+                        ShowAtRestingPosition(item);
                     }
                 }
             }
@@ -95,6 +100,13 @@ namespace PastFuture.Bootstrap
                 {
                     controls.Initialize(_root.LoopTermination);
                 }
+
+                _saveControlsBuffer.Clear();
+                root.GetComponentsInChildren(true, _saveControlsBuffer);
+                foreach (var controls in _saveControlsBuffer)
+                {
+                    controls.Initialize(_root);
+                }
             }
 
             _itemBuffer.Clear();
@@ -102,6 +114,7 @@ namespace PastFuture.Bootstrap
             _playerBuffer.Clear();
             _telekinesisBuffer.Clear();
             _loopControlsBuffer.Clear();
+            _saveControlsBuffer.Clear();
         }
 
         public void Dispose()
@@ -113,6 +126,16 @@ namespace PastFuture.Bootstrap
 
             _disposed = true;
             UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnSceneLoaded;
+        }
+
+        private void ShowAtRestingPosition(ItemView item)
+        {
+            var entity = item.Entity.EntityId;
+            if (_root.Items.TryGetPlacement(entity, out var placement) && placement.Equals(ItemPlacement.InWorld)
+                && _root.Items.TryGetRestingPosition(entity, out var rest))
+            {
+                item.ShowInWorld(new UnityEngine.Vector3(rest.X, rest.Y, rest.Z), item.transform.rotation);
+            }
         }
 
         private void OnSceneLoaded(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode)

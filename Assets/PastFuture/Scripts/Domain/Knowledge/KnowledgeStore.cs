@@ -47,6 +47,16 @@ namespace PastFuture.Domain.Knowledge
             NextId = record.Id + 1;
         }
 
+        /// <summary>Every record of every owner, by id (snapshots, ADR-588).</summary>
+        internal List<KnowledgeRecord> GetAll()
+        {
+            var all = new List<KnowledgeRecord>(_byKey.Values);
+            all.Sort((a, b) => a.Id.CompareTo(b.Id));
+            return all;
+        }
+
+        internal void RestoreNextId(long next) => NextId = next;
+
         internal void Remove(KnowledgeRecord record)
         {
             _byKey.Remove((record.Owner, record.Key));

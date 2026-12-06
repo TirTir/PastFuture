@@ -68,6 +68,30 @@ namespace PastFuture.Domain.Loops
         public int KnowledgeAcquired { get; }
 
         /// <summary>Records <paramref name="world"/>, whose termination must have been requested.</summary>
+        /// <summary>A record read back from a save (ADR-588). Final records do not change; this only rebuilds one.</summary>
+        internal static LoopArchiveRecord Restore(
+            long transitionId,
+            SessionId session,
+            LoopId loop,
+            ContentVersion content,
+            AbilityId selectedAbility,
+            GameTime startTime,
+            GameTime finalTime,
+            long finalRevision,
+            LoopTerminationReason reason,
+            DeathRecord death,
+            int knowledgeAcquired)
+        {
+            if (transitionId <= 0 || !session.IsValid || !loop.IsValid || finalRevision < 0 || knowledgeAcquired < 0
+                || !Enum.IsDefined(typeof(LoopTerminationReason), reason)
+                || (reason == LoopTerminationReason.PlayerDeath) != (death != null))
+            {
+                throw new ArgumentException("Archive record values are not consistent.");
+            }
+
+            return new LoopArchiveRecord(transitionId, session, loop, content, selectedAbility, startTime, finalTime, finalRevision, reason, death, knowledgeAcquired);
+        }
+
         public static LoopArchiveRecord Finalize(long transitionId, RuntimeWorldState world)
         {
             if (world == null)

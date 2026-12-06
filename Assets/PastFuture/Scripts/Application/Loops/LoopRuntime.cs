@@ -20,12 +20,25 @@ namespace PastFuture.Application.Loops
     /// </summary>
     public sealed class LoopRuntime : IDisposable
     {
-        /// <summary>The first generation of a loop. Loading the same loop starts a new generation (M2 step 7, 16-15).</summary>
+        /// <summary>The first generation of a loop. Loading the same loop starts a new generation (16-15, ADR-588).</summary>
         public const long FirstExecutionGeneration = 1;
 
         private LoopLifecycleState? _sessionState;
 
         internal LoopRuntime(SessionId session, LoopId id, SessionDefinition definition, RuntimeWorldState world, PersistentKnowledgeStore inherited)
+            : this(session, id, definition, world, inherited, new GameClock(), FirstExecutionGeneration)
+        {
+        }
+
+        /// <summary>A loop on an existing world and clock: a new loop or a loaded one (a new execution generation, ADR-588).</summary>
+        internal LoopRuntime(
+            SessionId session,
+            LoopId id,
+            SessionDefinition definition,
+            RuntimeWorldState world,
+            PersistentKnowledgeStore inherited,
+            GameClock clock,
+            long executionGeneration)
         {
             if (definition == null)
             {
@@ -47,7 +60,13 @@ namespace PastFuture.Application.Loops
             Definition = definition.Loop;
             World = world;
             InheritedKnowledge = inherited ?? throw new ArgumentNullException(nameof(inherited));
-            Simulation = new SimulationCoordinator(World, new GameClock());
+            if (executionGeneration < FirstExecutionGeneration)
+            {
+                throw new ArgumentOutOfRangeException(nameof(executionGeneration), executionGeneration, "Generations start at 1.");
+            }
+
+            ExecutionGeneration = executionGeneration;
+            Simulation = new SimulationCoordinator(World, clock ?? throw new ArgumentNullException(nameof(clock)));
             Abilities = new AbilitySelectionService(Simulation, Definition.Abilities);
             if (Abilities.TryGetDefinition(TelekinesisAbility.Id, out _))
             {
@@ -62,8 +81,11 @@ namespace PastFuture.Application.Loops
 
         public LoopId Id { get; }
 
-        /// <summary>16-15 ExecutionGeneration: callbacks and Commands of another generation are not this loop's.</summary>
-        public long ExecutionGeneration => FirstExecutionGeneration;
+        /// <summary>
+        /// 16-15 ExecutionGeneration: 1 for a new loop, one more each time the loop is loaded (ADR-588). Services and
+        /// callbacks of another generation belong to a closed runtime and are refused (LoopNotActive).
+        /// </summary>
+        public long ExecutionGeneration { get; }
 
         public LoopDefinition Definition { get; }
 

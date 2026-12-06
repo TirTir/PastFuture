@@ -30,6 +30,14 @@ namespace PastFuture.Domain.Entities
 
         internal void Add(EntityId entity, EntityKind kind) => _kinds.Add(entity, kind);
 
+        /// <summary>Every entity by id (snapshots, ADR-588).</summary>
+        internal List<KeyValuePair<EntityId, EntityKind>> GetAllSorted()
+        {
+            var all = new List<KeyValuePair<EntityId, EntityKind>>(_kinds);
+            all.Sort((a, b) => a.Key.CompareTo(b.Key));
+            return all;
+        }
+
         internal void Remove(EntityId entity) => _kinds.Remove(entity);
     }
 }

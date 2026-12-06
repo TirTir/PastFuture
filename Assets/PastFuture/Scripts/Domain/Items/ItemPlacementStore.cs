@@ -107,6 +107,38 @@ namespace PastFuture.Domain.Items
             }
         }
 
+        /// <summary>Items with a placement, by id (snapshots, ADR-588).</summary>
+        internal List<EntityId> GetItemsSorted()
+        {
+            var items = new List<EntityId>(_placements.Keys);
+            items.Sort();
+            return items;
+        }
+
+        /// <summary>Items with a resting position or a mass but no placement; a consistent store has none (ADR-588).</summary>
+        internal List<EntityId> GetDetachedStateItems()
+        {
+            var items = new List<EntityId>();
+            foreach (var item in _restingPositions.Keys)
+            {
+                if (!_placements.ContainsKey(item))
+                {
+                    items.Add(item);
+                }
+            }
+
+            foreach (var item in _masses.Keys)
+            {
+                if (!_placements.ContainsKey(item) && !items.Contains(item))
+                {
+                    items.Add(item);
+                }
+            }
+
+            items.Sort();
+            return items;
+        }
+
         internal ItemPlacement? GetPlacementOrNull(EntityId item) =>
             _placements.TryGetValue(item, out var placement) ? placement : (ItemPlacement?)null;
 

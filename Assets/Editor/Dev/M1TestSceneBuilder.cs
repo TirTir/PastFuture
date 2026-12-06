@@ -196,6 +196,12 @@ namespace PastFuture.Editor.Dev
             loopControlsSerialized.FindProperty("rig").objectReferenceValue = rig;
             loopControlsSerialized.FindProperty("actor").objectReferenceValue = player.GetComponent<EntityView>();
             loopControlsSerialized.ApplyModifiedPropertiesWithoutUndo();
+
+            // F5 save and F8 load, Editor and Development builds only (ADR-590).
+            var saveControls = player.AddComponent<DebugSaveControls>();
+            var saveControlsSerialized = new UnityEditor.SerializedObject(saveControls);
+            saveControlsSerialized.FindProperty("rig").objectReferenceValue = rig;
+            saveControlsSerialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
         private static void Item(UnityEngine.Transform parent, string name, UnityEngine.Vector3 position, float size, float mass, long entityId)

@@ -58,6 +58,30 @@ namespace PastFuture.Domain.Time
 
         public int HoldCount => _holds.Count;
 
+        /// <summary>
+        /// A clock with saved time and budget (ADR-588). Pauses and holds are not part of it: their owners take them again.
+        /// </summary>
+        public static GameClock Restore(GameTime committedTime, long pendingTimeBudget, double fractionalRemainder, double scale, long tickIndex)
+        {
+            if (pendingTimeBudget < 0 || tickIndex < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(pendingTimeBudget), "Budget and tick index must not be negative.");
+            }
+
+            if (double.IsNaN(fractionalRemainder) || fractionalRemainder < 0 || fractionalRemainder >= 1)
+            {
+                throw new ArgumentOutOfRangeException(nameof(fractionalRemainder), fractionalRemainder, "The remainder is a fraction of a millisecond.");
+            }
+
+            return new GameClock(scale)
+            {
+                CommittedTime = committedTime,
+                PendingTimeBudget = pendingTimeBudget,
+                FractionalRemainder = fractionalRemainder,
+                TickIndex = tickIndex,
+            };
+        }
+
         public void SetScale(double scale)
         {
             if (double.IsNaN(scale) || double.IsInfinity(scale) || scale <= 0)

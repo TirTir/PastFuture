@@ -63,5 +63,10 @@ namespace PastFuture.Domain.Physics
         }
 
         internal void Replace(PhysicalEffectRequest request) => _requests[request.Id] = request;
+
+        /// <summary>Every request by id (snapshots, ADR-588).</summary>
+        internal List<PhysicalEffectRequest> GetAll() => new List<PhysicalEffectRequest>(_requests.Values);
+
+        internal void RestoreNextRequestId(long next) => NextRequestId = next;
     }
 }
