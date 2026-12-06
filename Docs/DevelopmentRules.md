@@ -37,6 +37,7 @@
 - 금지: 아래 계층→위 계층 참조, Infrastructure↔UnityAdapters 상호 참조, UnityAdapters→Presentation 참조. 연결은 Bootstrap에서 한다.
 - 모든 런타임 asmdef는 `autoReferenced: false`, 이름 참조(`useGUIDs` 미사용). Inspector에서 참조를 추가하면 GUID 형식으로 저장될 수 있으니 이름 형식으로 고친다.
 - Unity 패키지 참조(Input System, AI Navigation, TextMeshPro, URP 등)는 실제로 쓰는 코드가 생길 때 추가한다.
+- Json.NET(`com.unity.nuget.newtonsoft-json`)은 Infrastructure만 쓴다(`precompiledReferences: ["Newtonsoft.Json.dll"]`, ADR-588). Domain·Application은 `overrideReferences: true`로 precompiled 라이브러리를 받지 않는다. `ThirdPartyJson_IsUsedOnlyByInfrastructure`가 확인한다.
 - 새 `PastFuture.*` asmdef를 추가하거나 참조를 바꾸면 `Assets/Tests/EditMode/Architecture/AssemblyBoundaryTests.cs`의 `AllowedProjectReferences`도 같은 변경에서 갱신한다. 이 표를 넓히는 것은 아키텍처 변경이므로 사용자 승인이 필요하다.
 - 모든 게임 코드는 asmdef 안에 둔다. `Assets/` 바로 아래의 asmdef 없는 스크립트(Assembly-CSharp)를 만들지 않는다.
 
@@ -78,6 +79,8 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 ```
 
 - headless 프로젝트는 Domain/Application의 Unity 소스를 그대로 컴파일한다. 소스를 복사하지 않는다. 엔진 무관 asmdef를 새로 만들면 대응하는 `Tools/Headless/*.Headless.csproj`도 같은 변경에서 추가한다.
+- `PastFuture.Infrastructure.Headless`는 Infrastructure의 `Persistence/**`만 컴파일한다(NuGet Newtonsoft.Json 13.0.2 = 패키지 3.2.1의 Json.NET, ADR-588). 그 폴더의 코드는 엔진을 참조하지 않는다.
+- NUnit의 `Assume` 실패(Inconclusive)는 `dotnet test` 합계에 들어가지 않고 `건너뜀`/`Skipped` 줄로만 나온다. .NET으로 돌릴 때는 그 줄도 확인한다.
 
 ## 6. Git
 
@@ -236,6 +239,17 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 지식은 `KnowledgeOperations.Learn`으로만 기록한다. 계승 지식(`PersistentKnowledgeStore`)은 읽기 전용이다. 현재 회차에서 확인한 것처럼 새 세계 `Knowledge`에 복사하지 않는다. 지금은 `Test.` key만 쓴다(실제 key는 M3).
 - 회차 키(임시): F10 재시작 질문 → Y 확인 / N 취소, F9 Debug 사망(Editor/Development만). 메뉴·UI가 생기면 바꾼다.
 - 회차 전환 PlayMode 테스트는 `PastFuture.Tests.PlayMode.Loops`에 둔다(7.12절 namespace 순서).
+
+## 7.14 저장과 불러오기 (ADR-588~590)
+
+- 저장은 `SessionSaveService`로만 한다. 안정 경계(`SessionRuntime.IsAtSafePoint`)에서만 capture한다. Tick 안이나 view 콜백 안에서 저장·불러오기를 하지 않는다. Unity에서는 요청(`ISaveLoadRequests`)만 하고 GameBootstrapper가 처리한다(불러오기는 Tick 전, 저장은 Tick 직후).
+- 세계 store를 새로 만들거나 필드를 더하면 `WorldSnapshotData`·`WorldSnapshot`(Capture·Restore·Validate)에 같은 변경에서 더한다. 파생 상태(hold, 인덱스)는 저장하지 않고 다시 계산한다. 대기 Command·receipt·구독·pause는 저장하지 않는다.
+- 저장 DTO 필드는 모두 필수이다(strict JSON). 기본값으로 채우지 않는다. 필드를 바꾸면 해당 `SchemaVersion`을 올려야 하고, 그 전 저장은 Unsupported가 된다(마이그레이션 틀은 아직 없음).
+- payload가 있는 예정 이벤트 type을 만들면 `ScheduledEventPayloadCodecs.CreateDefault()`에 codec을 등록한다. 없으면 저장이 CaptureFailed가 된다.
+- 불러오면 새 세션·새 `LoopRuntime`(ExecutionGeneration +1)이다. 이전 세션은 Dispose하고 binding을 비운 뒤 씬을 다시 불러온다. 실행 중인 세계에 스냅샷을 덮어쓰지 않는다.
+- 저장 파일은 `FileSessionSaveStore`만 쓴다. 확정된 세대 파일을 고치거나 지우지 않는다(정리는 store가 한다). HEAD가 가리키는 세대가 손상되면 오래된 세대로 자동으로 내려가지 않는다.
+- 저장 폴더(잠정): `persistentDataPath/Profiles/default/Sessions/<SessionId>/`. 테스트는 임시 폴더를 쓴다(EditMode는 store에 경로를 주고, PlayMode는 `GameBootstrapper.SavesRootOverride`, `PlayModeSaveFolder`).
+- 저장 키(임시): F5 저장, F8 현재 세션의 HEAD 불러오기(Editor/Development만). 메뉴·UI가 생기면 바꾼다. PlayMode 저장 테스트는 `PastFuture.Tests.PlayMode.Persistence`에 둔다(7.12절 namespace 순서).
 
 ## 8. Windows 빌드 (ADR-571)
 

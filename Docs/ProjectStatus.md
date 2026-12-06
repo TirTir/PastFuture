@@ -1,7 +1,7 @@
 # Past, Future — 진행 현황
 
 - 갱신: 2026-12-06
-- 현재 단계: 로드맵 17 핵심 게임플레이 프로토타입 / **M0 개발 환경 종료** (실제 Windows 실행은 이월, 2026-11-26 사용자 결정) → **M1 1인칭 기본** (자동 검증 완료, 직접 플레이 확인 대기) → **M2 TimeLoop Core (진행 중, 2026-12-04 사용자 지시로 M1 종료 전에 시작. 6단계까지 완료, 염력 조작감·회차 키 직접 확인 대기)**
+- 현재 단계: 로드맵 17 핵심 게임플레이 프로토타입 / **M0 개발 환경 종료** (실제 Windows 실행은 이월, 2026-11-26 사용자 결정) → **M1 1인칭 기본** (자동 검증 완료, 직접 플레이 확인 대기) → **M2 TimeLoop Core (진행 중, 2026-12-04 사용자 지시로 M1 종료 전에 시작. 7단계까지 자동 테스트 완료, 염력 조작감·회차 키·F5/F8 직접 확인 대기)**
 - 규칙: 실제 실행 근거(명령, 결과, 커밋)가 있는 항목만 완료로 적는다. 근거가 없으면 NotRun 또는 미확인이다.
 
 ## 1. 확인된 개발 환경 (2026-11-24~25 실측)
@@ -113,6 +113,39 @@
 | Handover ID 없음 | `KnowledgeInheritanceTests` 나머지 3개 (병합 불변성·(loop, key) 중복, 살아 있는 Actor만 학습·첫 획득 유지, 실패한 전환은 병합 안 함) (ADR-586) | Passed | 2026-12-06 | 0d1129a |
 | Handover ID 없음 (PlayMode) | `LoopControlsPlayModeTests` 나머지 2개 (F9 → Loop 002·씬 재로드·다시 F9 → Loop 003, F10+Y → Loop 002·상자 InWorld) (ADR-587) | Passed | 2026-12-06 | 0d1129a |
 | Handover ID 없음 (headless) | `DeathThenRestart_StartLoop003_WithAFreshWorldAndTheKnowledge_Headless` (ADR-585, ADR-586) | Passed | 2026-12-06 | 0d1129a |
+| LOOP_T008, SAVE_T008 | `LOOP_T008_SAVE_T008_SavedRightAfterTheChoice_KeepsTheChoice_AndAllowsNoOther` (ADR-588) | Passed | 2026-12-06 | 9389824 |
+| LOOP_T009 | `LOOP_T009_LoadedAfterTheInitialEffect_DoesNotApplyItAgain` (ADR-588) | Passed | 2026-12-06 | 9389824 |
+| SAVE_T001 | `SAVE_T001_NewSession_SavesAValidGeneration` (ADR-588) | Passed | 2026-12-06 | 9389824 |
+| SAVE_T002 | `SAVE_T002_Continue_LoadsTheSameLoop_InTheNextExecutionGeneration` (같은 실행 안에서 새 store로 불러오기. 게임 재실행 뒤 Continue UI는 없음) (ADR-588) | Passed | 2026-12-06 | 9389824 |
+| SAVE_T003 | `SAVE_T003_SaveAndLoad_KeepTheLogicalState` (ADR-588) | Passed | 2026-12-06 | 9389824 |
+| SAVE_T005 | `SAVE_T005_ADeadNpc_StaysDead` (ADR-588) | Passed | 2026-12-06 | 9389824 |
+| SAVE_T013 | `SAVE_T013_ACompletedEvent_DoesNotRunAgain` (ADR-588) | Passed | 2026-12-06 | 9389824 |
+| SAVE_T014 | `SAVE_T014_EventsAtTheSameTime_KeepTheirOrder` (ADR-588) | Passed | 2026-12-06 | 9389824 |
+| SAVE_T015 | `SAVE_T015_ACancelledEvent_IsNotActivatedAgain` (ADR-588) | Passed | 2026-12-06 | 9389824 |
+| SAVE_T018 | `SAVE_T018_TheOldRuntime_CannotReachTheLoadedWorld` (동기 Command 기준. async 작업은 아직 없음) (ADR-588) | Passed | 2026-12-06 | 9389824 |
+| SAVE_T021 | `SAVE_T021_ACaptureFailure_KeepsTheLastSave` (ADR-588) | Passed | 2026-12-06 | 9389824 |
+| SAVE_T022 | `SAVE_T022_ASnapshotThatCannotBeWritten_KeepsTheLastSave` (ADR-589) | Passed | 2026-12-06 | 9389824 |
+| SAVE_T023 | `SAVE_T023_AWriteError_IsReported_AndTheLastSaveIsKept` 3 case (IOException 주입. 실제 디스크 부족 재현은 NotRun) (ADR-589) | Passed | 2026-12-06 | 9389824 |
+| SAVE_T024, SAVE_T025, SAVE_T026 | `SAVE_T024_SAVE_T025_SAVE_T026_StoppedBeforeHeadIsReplaced_ThePreviousGenerationIsCurrent` 5 case (fault injection. 전원 차단은 NotRun) (ADR-589) | Passed | 2026-12-06 | 9389824 |
+| SAVE_T027 | `SAVE_T027_StoppedRightAfterHeadIsReplaced_TheNewGenerationIsCurrent` (ADR-589) | Passed | 2026-12-06 | 9389824 |
+| SAVE_T028 | `SAVE_T028_ADamagedFile_FailsItsHash_AndIsNotLoaded` 5 case (ADR-589) | Passed | 2026-12-06 | 9389824 |
+| SAVE_T029 | `SAVE_T029_AMissingRequiredFile_BlocksTheLoad` 3 case (ADR-589) | Passed | 2026-12-06 | 9389824 |
+| SAVE_T030 | `SAVE_T030_ADamagedHead_IsRecovered_FromTheHighestCommittedGeneration_NotTheNewestFile` 2 case (ADR-589) | Passed | 2026-12-06 | 9389824 |
+| SAVE_T032 | `SAVE_T032_AnOlderSaveRequest_DoesNotOverwriteANewerGeneration` (ADR-589) | Passed | 2026-12-06 | 9389824 |
+| SAVE_T033, SAVE_T037 | `SAVE_T033_SAVE_T037_SavedAfterTheDeath_TheLoadResumesTheSameTransition` (ADR-590) | Passed | 2026-12-06 | 9389824 |
+| SAVE_T034, SAVE_T035 | `SAVE_T034_SAVE_T035_ResumingATransition_ArchivesAndInheritsOnce` (C 저장 중 중단 주입) (ADR-590) | Passed | 2026-12-06 | 9389824 |
+| SAVE_T036 | `SAVE_T036_WhenTheNextWorldCannotBePrepared_TheEndedLoopIsSavedAndKept` (ADR-590) | Passed | 2026-12-06 | 9389824 |
+| SAVE_T038 | `SAVE_T038_SavedAfterTheNewLoopStarted_TheLoadIsInTheNewLoop` (ADR-590) | Passed | 2026-12-06 | 9389824 |
+| SAVE_T039 | `SAVE_T039_AnOlderSaveFromBeforeTheDeath_IsNotActivatedInsteadOfTheEndedLoop` (ADR-589) | Passed | 2026-12-06 | 9389824 |
+| SAVE_T047 | `SAVE_T047_ANewerSaveFormat_IsNeitherLoadedNorOverwritten` 3 case, `SAVE_T047_AModuleOfAnotherSchema_IsNotLoaded` (ADR-589) | Passed | 2026-12-06 | 9389824 |
+| SAVE_T048 | `SAVE_T048_ASaveOfOtherContent_IsNotLoaded` (거부만. 버전 정책·이전은 없음) (ADR-588) | Passed | 2026-12-06 | 9389824 |
+| SAVE_T059 (축소판) | `SAVE_T059_Reduced_TwentyTransitionsWithSaves_LeaveNoExtraFilesOrIds` (20회 전환, 파일·ID만. 100회·메모리 측정 없음 → 원래 SAVE_T059는 NotRun) (ADR-589) | Passed | 2026-12-06 | 9389824 |
+| Handover ID 없음 | `SaveStoreTests` 나머지 5개 (HEAD·최고 세대 손상 시 후퇴 없음, strict JSON, 이전 3세대 보존, 저장 없음, 다른 세션 거부) (ADR-589) | Passed | 2026-12-06 | 9389824 |
+| Handover ID 없음 | `SessionSaveTests` 나머지 2개 (선택 대기 중 저장 → hold 유지, 안정 경계가 아니면 capture 없음) (ADR-588) | Passed | 2026-12-06 | 9389824 |
+| Handover ID 없음 | `CompositionRootSaveTests` 2개 (저장 폴더 없음 → 거부, 요청 지연·불러오기 교체·전환 A/C) (ADR-590) | Passed | 2026-12-06 | 9389824 |
+| Handover ID 없음 | `ThirdPartyJson_IsUsedOnlyByInfrastructure` (ADR-588) | Passed | 2026-12-06 | 9389824 |
+| Handover ID 없음 (PlayMode) | `SaveLoadPlayModeTests` 3개 (F5→F8 든 상자 복원, 정지 위치 재수화, 저장 없는 F8) (ADR-590) | Passed | 2026-12-06 | 9389824 |
+| Handover ID 없음 (headless) | `SaveLoadAndResumeATransition_Headless` (ADR-588, ADR-590) | Passed | 2026-12-06 | 9389824 |
 | UNITY_T010 | `UNITY_T010_GameClockAt20x_LeavesPhysicsSpeedUnchanged` (PlayMode. 1배·20배에서 상자 낙하 27 fixed step, 실제 0.529·0.540 s, 게임 529·10,796 ms) | Passed | 2026-12-04 | 05e3d70 |
 | UNITY_T049 | Windows Development Build → 실제 실행/Profiler | NotRun (빌드만 성공, Windows 장비 없음, 이월) | - | - |
 | UNITY_T008 | `UNITY_T008_BootstrapRestartedInSameDomain_CreatesFreshRootAndDisposesPrevious` (PlayMode, 같은 도메인 재시작 범위) | Passed | 2026-11-26 | c19ebf3 |
@@ -122,7 +155,8 @@
 - `HaveNoCycles`의 실패 사례는 실행하지 못했다 (Unity가 순환 asmdef를 컴파일 단계에서 거부).
 - headless: 2026-11-25 `dotnet test` ([DevelopmentRules.md](DevelopmentRules.md) 5절) 2/2 Passed, exit 0, 빌드 경고 0건.
 - UNITY_T003/T008: 2026-11-26 PlayMode 자동 테스트 2/2 Passed (ADR-565). UNITY_T008은 Domain Reload를 끈 Play 반복과 같은 조건(같은 도메인에서 재시작)만 다룬다. Editor Play/Stop 버튼 반복은 자동화하지 않았다. 음성 확인(중복 검사·해제 제거)에서 둘 다 Failed, 되돌린 뒤 Passed.
-- 최근 실행: 2026-12-06 M2 6단계 변경 후. scratchpad 사본에서 batchmode 실행. EditMode 155/155 Passed(새 테스트 19개). PlayMode 47/47 Passed(PastFuture 45, Input System 패키지 2). exit 0, 프로젝트 컴파일 경고·오류 0건. headless 8/8 Passed(원래 프로젝트). 새 `.meta` 24개(파일 21, 폴더 3)와 다시 생성한 `M1_TestRoom.unity`(MonoBehaviour 1개 추가)는 사본에서 Unity가 만든 것을 복사했다. 음성 확인은 ADR-585~587.
+- 최근 실행: 2026-12-06 M2 7단계 변경 후. scratchpad 사본에서 batchmode 실행. EditMode 208/208 Passed(새 테스트 53개). PlayMode 50/50 Passed(PastFuture 48, Input System 패키지 2). exit 0, 프로젝트 컴파일 경고·오류 0건. headless 9/9 Passed(원래 프로젝트). 새 `.meta` 24개(파일 19, 폴더 5)와 다시 생성한 `M1_TestRoom.unity`(MonoBehaviour 1개 추가), `packages-lock.json`(Newtonsoft 항목)은 사본에서 Unity가 만든 것을 복사했다. 테스트 뒤 실제 `persistentDataPath`에 저장 폴더가 생기지 않았다. 음성 확인은 ADR-588~590.
+- 2026-12-06 M2 6단계 변경 후. scratchpad 사본에서 batchmode 실행. EditMode 155/155 Passed(새 테스트 19개). PlayMode 47/47 Passed(PastFuture 45, Input System 패키지 2). exit 0, 프로젝트 컴파일 경고·오류 0건. headless 8/8 Passed(원래 프로젝트). 새 `.meta` 24개(파일 21, 폴더 3)와 다시 생성한 `M1_TestRoom.unity`(MonoBehaviour 1개 추가)는 사본에서 Unity가 만든 것을 복사했다. 음성 확인은 ADR-585~587.
 - 2026-12-05 M2 5단계 변경 후. 사용자가 원래 프로젝트를 Editor로 열고 있어 scratchpad 사본에서 batchmode 실행. EditMode 136/136 Passed(새 테스트 15개). PlayMode 44/44 Passed(PastFuture 42, Input System 패키지 2). exit 0, 컴파일 경고·오류 0건. headless 7/7 Passed(원래 프로젝트). 새 `.meta` 18개(파일 17, 폴더 1)와 다시 생성한 `M1_TestRoom.unity`는 사본에서 Unity가 만든 것을 복사했다. 음성 확인은 ADR-583·584.
 - 같은 날 4단계 변경 후. 사용자가 원래 프로젝트를 Editor로 열고 있어 scratchpad 사본에서 batchmode 실행. EditMode 121/121 Passed(새 테스트 20개). PlayMode 39/39 Passed(PastFuture 37, Input System 패키지 2). exit 0, 컴파일 경고·오류 0건. headless 6/6 Passed(원래 프로젝트). 새 `.meta` 25개(파일 19, 폴더 6)는 사본에서 Unity가 만든 것을 복사했다. 음성 확인은 ADR-581·582.
 - 같은 날 3b 변경 후. 사용자가 원래 프로젝트를 Editor로 열고 있어 scratchpad 사본에서 batchmode 실행. EditMode 101/101 Passed. PlayMode 38/38 Passed(PastFuture 36, Input System 패키지 2). exit 0, 컴파일 경고·오류 0건. headless 5/5 Passed(원래 프로젝트). 새 `.meta` 7개는 사본에서 Unity가 만든 것을 복사했다. 음성 확인은 ADR-580.
@@ -159,6 +193,9 @@
 | 6a. Health(사망 기록), 회차 종료(`TerminationContext`, 사망 우선), `Loop.Restart`·`Debug.Death`·`Test.FatalAccident`, 종료 뒤 정지, `Close()` 격리, `AdvanceToNextLoop` 전환(실패 시 같은 TransitionId 재시도), `LoopArchiveRecord` | 자동 테스트 완료 (0d1129a) | ADR-585. EditMode 155/155, PlayMode 47/47, headless 8/8 (2026-12-06, scratchpad 사본 batchmode). 음성 확인 포함. 저장·복구는 7단계 |
 | 6b. 주인공 지식 store, `PersistentKnowledgeStore` 투영·병합(회차별 출처 보존), 새 회차 읽기 전용 계승 | 자동 테스트 완료 (0d1129a) | ADR-586. 같은 실행. 음성 확인 포함. 실제 지식 획득은 M3 |
 | 6c. `CompositionRoot` 회차별 서비스, 전환 뒤 binding 초기화·씬 재로드, F9·F10/Y/N `PlayerLoopControls` | 자동 테스트 완료 (0d1129a), 직접 플레이 NotRun | ADR-587. 같은 실행. 음성 확인 포함 |
+| 7a. 세션 전체 스냅샷 DTO, Domain 복원·검증, 안정 경계, 불러오면 ExecutionGeneration +1, payload codec, Newtonsoft strict JSON(Infrastructure만) | 자동 테스트 완료 (9389824) | ADR-588. EditMode 208/208, PlayMode 50/50, headless 9/9 (2026-12-06, scratchpad 사본 batchmode). 음성 확인 포함 |
+| 7b. 세대 파일 저장소(Staging → manifest·SHA-256 → COMMIT → Generations → HEAD 교체, 이전 3세대), HEAD 손상 복구(후퇴 없음), 형식·스키마 버전 거부, fault injection | 자동 테스트 완료 (9389824), 전원 차단 NotRun | ADR-589. 같은 실행. 음성 확인 포함 |
+| 7c·7d. 전환 저장 A·C와 같은 TransitionId 재개, F5·F8 `DebugSaveControls`, 불러오기 뒤 세션 교체·씬 재로드·물건 정지 위치 재수화 | 자동 테스트 완료 (9389824), 직접 플레이 NotRun | ADR-590. 같은 실행. 음성 확인 포함 |
 
 ## 5. 커밋 이력
 
@@ -202,6 +239,8 @@
 | 8257de9 | M2 5단계: 염력(AB_009) 발동과 물건 질량, 점유와 분리된 조작, AB_009 초기 효과와 1회성 물리 효과 요청 (ADR-583, ADR-584) |
 | 84f143b | ADR-583·584, M2 5단계 기록 |
 | 0d1129a | M2 6단계: 사망·자발적 재시작, 회차 전환과 이전 회차 격리, 지식 계승, 회차별 서비스와 F9·F10 키 (ADR-585, ADR-586, ADR-587) |
+| fecf3f8 | ADR-585·586·587, M2 6단계 기록 |
+| 9389824 | M2 7단계: 세션 전체 스냅샷 저장·불러오기, 세대 파일 저장소와 HEAD 복구, 형식 버전 거부, 전환 저장 A·C, F5·F8 키 (ADR-588, ADR-589, ADR-590) |
 
 ## 6. 이번 단계에서 정한 사항
 
@@ -227,6 +266,7 @@ ADR-563~571 ([ADR/README.md](ADR/README.md)).
   - 2026-12-06 6단계에서 처리: 회차별 서비스 구성(ADR-587), 회차/세대 범위의 이전 회차 거부(`LoopNotActive`, ADR-585)
   - `RegisterWorldItem`(씬이 물건을 등록하는 직접 commit 경로)은 그대로 둔다. 초기 세계가 씬 물건까지 만들 때 줄인다
   - 선택 store 저장과 불러온 뒤 초기 효과를 다시 실행하지 않음(LOOP_T008·T009)은 7단계
+  - 2026-12-06 7단계에서 처리: LOOP_T008·T009 (ADR-588)
   - `DevelopmentContent.TestRoomPlayer`(900001)는 `M1TestSceneBuilder.PlayerEntityId`와 같은 값을 따로 적는다. 테스트(`Bootstrapper_StartsLoop001…`)가 둘이 맞는지 확인한다
   - 2026-12-05 5단계에서 처리: AB_009 초기 효과(ADR-584). 테스트 방은 `NotOfferedTestOnly` 대신 `PreselectedTestOnly`(AB_009)로 시작한다
 - M2 5단계 범위 (2026-12-05 사용자 승인 "권장안대로 진행"): 5a 발동(ADR-583)·5b 초기 효과(ADR-584). 잠정 수치 8 m·5 kg·1개, 비용·쿨다운·지속 없음(사용 횟수만), 질량은 Domain에 1회 선언, 조작 ≠ 점유, 줍기가 조작 종료, 속도로 끌기·중력 끔·충돌 켬, F 키, 테스트 방 `PreselectedTestOnly`, 20 kg 상자, 씬 재로드 뒤 유지, 연필꽂이 자체 1회 들어 올리기(새 콘텐츠 ID 없음). 비용·쿨다운, NPC 목격, 피해, 9개 능력 계약 테스트, 시작 방 씬·UI는 범위 밖
@@ -240,15 +280,25 @@ ADR-563~571 ([ADR/README.md](ADR/README.md)).
 - 6단계 이후 남은 것 (ADR-585~587):
   - 직접 확인(사용자): `M1_TestRoom`에서 F9로 Loop 002가 되고 방이 다시 열리는지, F10 → Y/N, Console 로그. 사용자 Editor에서의 컴파일 확인
   - 저장·복구(7단계): 전환 중 종료 시 같은 TransitionId 복구, 같은 회차 불러오기의 새 ExecutionGeneration, session 계승 지식·archive 저장
+  - 2026-12-06 7단계에서 처리: 위 저장·복구(ADR-588~590)
   - 전환이 계속 실패하면 Bootstrap이 매 프레임 재시도하고 LogError를 남긴다. 재시도 제한과 안내는 7단계
   - LOOP_T055 원래 범위(메모리·참조 누수 측정)는 NotRun. 이번에는 handler·구독·hold·대기 Command만 셌다
   - 실제 사고(EVT, M3), 피해·부상·의식 불명, 영구 이탈, 엔딩·Milestone·LifeArchive, 노트·지도·관계도 계승, 사망 연출은 없음
   - `KnowledgeChannel` 4개 값은 잠정(원문에 목록 없음). claim/provenance/temporal scope/verification 필드는 M3
   - 실제 빌드에서 Build 목록 밖 씬은 회차 전환 뒤 다시 불러올 수 없다(LogError). 시작 방 씬은 Build 목록에 넣는다
+- M2 7단계 범위 (2026-12-06 사용자 승인 "권장안대로 진행"): 전체 스냅샷(Delta 없음), 안정 경계에서만 저장, 대기 Command·receipt·hold 저장 안 함, 불러오면 ExecutionGeneration +1, Newtonsoft는 Infrastructure만, 세대 폴더·HEAD·이전 3세대, HEAD 손상 시 commit 근거 복구(후퇴 없음, ADR-589에서 새로 정함), 형식 버전 거부(마이그레이션 없음), 전환 A·C 저장, F5·F8(Editor/Development, Console 로그), 자동 이어 하기 없음, 저장 경로 `persistentDataPath/Profiles/default/`(잠정). 7a(ADR-588)·7b(ADR-589)·7c·7d(ADR-590) 자동 테스트 완료(9389824)
+- 7단계 이후 남은 것 (ADR-588~590):
+  - 직접 확인(사용자): `M1_TestRoom`에서 F5 → 상자 옮기기 → F8로 되돌아오는지, Console 로그, F9 뒤 전환 저장 로그. 사용자 Editor에서의 컴파일과 Newtonsoft 패키지 해석(원래 프로젝트의 `packages-lock.json`은 사본에서 Unity가 만든 것을 복사함)
+  - 플레이어 위치·시점, 물건 회전은 세계에 없어 저장되지 않는다. 불러오면 씬 시작 위치이다
+  - F8은 실행 중인 세션의 저장만 불러온다. 게임을 다시 켠 뒤 이전 세션을 고르는 메뉴·자동 이어 하기는 없다. 오래된 세션 폴더 정리도 없다
+  - NotRun: 전원 차단, 실제 디스크 부족, 백업 정리 중 종료(SAVE_T031), 씬 로딩 실패 재시도(SAVE_T040), Windows 파일 시스템·macOS→Windows 복원(SAVE_T056), 장기 저장 용량·성능(SAVE_T057·T058), 100회·메모리(원래 SAVE_T059), capture·load 시간 측정
+  - 마이그레이션 틀, Delta, 압축, 클라우드, profile outbox, 자동 저장 주기, 비동기 worker, 저장 UI는 범위 밖
+  - 손상된 현재 세대를 사용자에게 알리고 이전 세대를 고르게 하는 UI가 없다(지금은 Console 로그와 Corrupt 결과만)
+  - 전환이 계속 실패할 때의 재시도 제한·안내(6단계에서 7단계로 넘긴 것)는 이번에도 다루지 않았다. 저장과 별개로 이후 단계에서 정한다
 - 3b 구현에서 범위안과 다르게 정한 것 (ADR-580): 이벤트 상태는 Scheduled/Completed/Cancelled/Faulted만 쓴다(Executing·Deferred 상태 없음, 연기는 version·Deferrals로 표시). 예정 이벤트는 만드는 시각보다 뒤여야 한다. frame pass는 경계 밖에서 제출된 Command만 처리한다(프레임 분할과 무관한 결정성). 예외는 Tick 끝에 모아 던진다
 - 줍기가 처리되기 전(1 프레임 안)에 씬을 다시 불러오면 처리된 줍기의 view가 다음 씬 로드 전까지 held로 표시되지 않을 수 있다. 세계 상태는 맞다 (ADR-579 Consequences)
 - 시간 관련 임시값 (ADR-578): heartbeat 상한 `MaxHeartbeatsPerTick` 60(원문 수치 없음), Esc 커서 해제는 시간을 멈추지 않음, 메뉴·노트 정지 여부 미정(16-3 후보), 시계 표시 UI 없음
-- M2 권장안 중 아직 확인받지 않은 것 (2026-12-04 제시): JSON serializer(`com.unity.nuget.newtonsoft-json`을 Infrastructure에서만 참조, 패키지·asmdef 변경 승인 필요), 프롤로그·Loop 000 제외, 템플릿 `InputSystem_Actions` 처리. 해당 단계 시작 전에 확인한다. AB_009 잠정 수치와 초기 효과는 2026-12-05 승인(5단계). Debug 사망 Command와 테스트용 사고 이벤트는 2026-12-05 승인(6단계)
+- M2 권장안 중 아직 확인받지 않은 것 (2026-12-04 제시): 프롤로그·Loop 000 제외, 템플릿 `InputSystem_Actions` 처리. 해당 단계 시작 전에 확인한다. AB_009 잠정 수치와 초기 효과는 2026-12-05 승인(5단계). Debug 사망 Command와 테스트용 사고 이벤트는 2026-12-05 승인(6단계). JSON serializer(Newtonsoft, Infrastructure만)는 2026-12-06 승인(7단계)
 - 2026-11-26 전날 실행한 Unity Editor 프로세스가 "Hold on..." 상태로 멈춘 채 남아 있었다. 사용자가 새로 연 Editor와 같은 프로젝트를 동시에 열고 있었고, 사용자 승인으로 종료했다. Editor를 다시 켤 때는 이전 프로세스가 끝났는지 확인한다
 - Play 시작 직후 Game 화면 밖에 있던 마우스의 움직임이 시점 회전으로 들어갈 수 있음 (ADR-572). 조작감 확인 때 처리 결정
 - 템플릿 `Assets/InputSystem_Actions.inputactions`: 게임 입력은 `PastFutureControls`로 옮겼다. 템플릿 파일은 아직 project-wide actions로 등록되어 있다. 삭제하거나 등록을 해제할지 미정 (ADR-567, ADR-572)
@@ -262,7 +312,7 @@ ADR-563~571 ([ADR/README.md](ADR/README.md)).
 - `productName`(`pastfuture`), `companyName`(`DefaultCompany`) 최종 이름 미정
 - Mobile 품질 레벨 정리는 URP 품질 프로필 결정 때 (ADR-567)
 - UnityYAMLMerge 연결 여부 (ADR-566)
-- 저장 데이터 실제 경로 (16-16 미정, `.gitignore`의 `LocalSaves/`는 임시 이름)
+- 저장 데이터 실제 경로 (16-16 미정). 2026-12-06부터 잠정으로 `persistentDataPath/Profiles/default/Sessions/<SessionId>/`(ADR-590). `.gitignore`의 `LocalSaves/`는 쓰지 않는 임시 이름
 - GitHub 인증이 `credential.helper=store`(평문 저장) 방식이다. 키체인 전환 여부는 사용자 결정
 - Unity Cloud에 프로젝트 ID가 등록되어 있음 (`cloudEnabled: 0`, 서비스 비활성)
 - 전체 미결정 목록은 Handover 3절과 부록 A 17절
