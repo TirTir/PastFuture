@@ -30,7 +30,10 @@ namespace PastFuture.Application.Loops
         {
         }
 
-        /// <summary>A loop on an existing world and clock: a new loop or a loaded one (a new execution generation, ADR-588).</summary>
+        /// <summary>
+        /// A loop on an existing world and clock: a new loop or a loaded one (a new execution generation, ADR-588), or a
+        /// prediction sandbox's copy (ADR-591), which processes one heartbeat per Tick.
+        /// </summary>
         internal LoopRuntime(
             SessionId session,
             LoopId id,
@@ -38,7 +41,8 @@ namespace PastFuture.Application.Loops
             RuntimeWorldState world,
             PersistentKnowledgeStore inherited,
             GameClock clock,
-            long executionGeneration)
+            long executionGeneration,
+            int maxHeartbeatsPerTick = SimulationCoordinator.DefaultMaxHeartbeatsPerTick)
         {
             if (definition == null)
             {
@@ -66,7 +70,7 @@ namespace PastFuture.Application.Loops
             }
 
             ExecutionGeneration = executionGeneration;
-            Simulation = new SimulationCoordinator(World, clock ?? throw new ArgumentNullException(nameof(clock)));
+            Simulation = new SimulationCoordinator(World, clock ?? throw new ArgumentNullException(nameof(clock)), maxHeartbeatsPerTick);
             Abilities = new AbilitySelectionService(Simulation, Definition.Abilities);
             if (Abilities.TryGetDefinition(TelekinesisAbility.Id, out _))
             {
