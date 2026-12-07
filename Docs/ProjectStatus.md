@@ -1,7 +1,7 @@
 # Past, Future — 진행 현황
 
 - 갱신: 2026-12-06
-- 현재 단계: 로드맵 17 핵심 게임플레이 프로토타입 / **M0 개발 환경 종료** (실제 Windows 실행은 이월, 2026-11-26 사용자 결정) → **M1 1인칭 기본** (자동 검증 완료, 직접 플레이 확인 대기) → **M2 TimeLoop Core (진행 중, 2026-12-04 사용자 지시로 M1 종료 전에 시작. 7단계까지 자동 테스트 완료, 염력 조작감·회차 키·F5/F8 직접 확인 대기)**
+- 현재 단계: 로드맵 17 핵심 게임플레이 프로토타입 / **M0 개발 환경 종료** (실제 Windows 실행은 이월, 2026-11-26 사용자 결정) → **M1 1인칭 기본** (자동 검증 완료, 직접 플레이 확인 대기) → **M2 TimeLoop Core (진행 중, 2026-12-04 사용자 지시로 M1 종료 전에 시작. 8단계까지 자동 테스트 완료, 염력 조작감·회차 키·F5/F8 직접 확인 대기)**
 - 규칙: 실제 실행 근거(명령, 결과, 커밋)가 있는 항목만 완료로 적는다. 근거가 없으면 NotRun 또는 미확인이다.
 
 ## 1. 확인된 개발 환경 (2026-11-24~25 실측)
@@ -146,6 +146,12 @@
 | Handover ID 없음 | `ThirdPartyJson_IsUsedOnlyByInfrastructure` (ADR-588) | Passed | 2026-12-06 | 9389824 |
 | Handover ID 없음 (PlayMode) | `SaveLoadPlayModeTests` 3개 (F5→F8 든 상자 복원, 정지 위치 재수화, 저장 없는 F8) (ADR-590) | Passed | 2026-12-06 | 9389824 |
 | Handover ID 없음 (headless) | `SaveLoadAndResumeATransition_Headless` (ADR-588, ADR-590) | Passed | 2026-12-06 | 9389824 |
+| LOOP_T050 | `LOOP_T050_APredictedNpcDeath_LeavesTheActualNpcAlive_AndTheActualLoopUntouched` (AB_007 실험 sandbox) (ADR-591) | Passed | 2026-12-06 | 6edebef |
+| SAVE_T019 | `SAVE_T019_ASaveAfterAPrediction_HoldsOnlyTheActualState` (예측이 동기라 "예측 중 저장"은 생기지 않음. 예측 뒤 저장만) (ADR-591) | Passed | 2026-12-06 | 6edebef |
+| T_015 | `T_015_APredictionIsTheFutureOfItsSource_AndAChangedWorldMakesItStale` (ADR-591) | Passed | 2026-12-06 | 6edebef |
+| Handover ID 없음 | `PredictionSandboxTests` 나머지 6개 (입력 없는 실제 진행과 일치, 거부 3종·horizon 범위, 선택 대기 TimeHeld, 경계 예산, 규칙 예외 Faulted, 50회 반복) (ADR-591) | Passed | 2026-12-06 | 6edebef |
+| Handover ID 없음 (headless) | `APredictedDeath_StaysInTheSandbox_Headless` (ADR-591) | Passed | 2026-12-06 | 6edebef |
+| Handover ID 없음 (PlayMode) | `LocalTimeExperimentTests` 5개 (AB_001 실험: 정지·재개 속도, 정지 물체 장애물·충격 미축적, 정지 물체 sleep, 0.25 감속 궤적, 감속 물체 충격량) (ADR-592) | Passed | 2026-12-06 | 6edebef |
 | UNITY_T010 | `UNITY_T010_GameClockAt20x_LeavesPhysicsSpeedUnchanged` (PlayMode. 1배·20배에서 상자 낙하 27 fixed step, 실제 0.529·0.540 s, 게임 529·10,796 ms) | Passed | 2026-12-04 | 05e3d70 |
 | UNITY_T049 | Windows Development Build → 실제 실행/Profiler | NotRun (빌드만 성공, Windows 장비 없음, 이월) | - | - |
 | UNITY_T008 | `UNITY_T008_BootstrapRestartedInSameDomain_CreatesFreshRootAndDisposesPrevious` (PlayMode, 같은 도메인 재시작 범위) | Passed | 2026-11-26 | c19ebf3 |
@@ -155,7 +161,8 @@
 - `HaveNoCycles`의 실패 사례는 실행하지 못했다 (Unity가 순환 asmdef를 컴파일 단계에서 거부).
 - headless: 2026-11-25 `dotnet test` ([DevelopmentRules.md](DevelopmentRules.md) 5절) 2/2 Passed, exit 0, 빌드 경고 0건.
 - UNITY_T003/T008: 2026-11-26 PlayMode 자동 테스트 2/2 Passed (ADR-565). UNITY_T008은 Domain Reload를 끈 Play 반복과 같은 조건(같은 도메인에서 재시작)만 다룬다. Editor Play/Stop 버튼 반복은 자동화하지 않았다. 음성 확인(중복 검사·해제 제거)에서 둘 다 Failed, 되돌린 뒤 Passed.
-- 최근 실행: 2026-12-06 M2 7단계 변경 후. scratchpad 사본에서 batchmode 실행. EditMode 208/208 Passed(새 테스트 53개). PlayMode 50/50 Passed(PastFuture 48, Input System 패키지 2). exit 0, 프로젝트 컴파일 경고·오류 0건. headless 9/9 Passed(원래 프로젝트). 새 `.meta` 24개(파일 19, 폴더 5)와 다시 생성한 `M1_TestRoom.unity`(MonoBehaviour 1개 추가), `packages-lock.json`(Newtonsoft 항목)은 사본에서 Unity가 만든 것을 복사했다. 테스트 뒤 실제 `persistentDataPath`에 저장 폴더가 생기지 않았다. 음성 확인은 ADR-588~590.
+- 최근 실행: 2026-12-06 M2 8단계 변경 후. scratchpad 사본에서 batchmode 실행. EditMode 217/217 Passed(새 테스트 9개). PlayMode 55/55 Passed(PastFuture 53, Input System 패키지 2). exit 0, 프로젝트 컴파일 경고·오류 0건. headless 10/10 Passed(원래 프로젝트). .NET 하네스 188/188(건너뜀 0). 새 `.meta` 6개(파일 4, 폴더 2)는 사본에서 Unity가 만든 것을 복사했다. 음성 확인은 ADR-591(8개). ADR-592 실험 테스트는 음성 확인을 하지 않았다
+- 같은 날 M2 7단계 변경 후. scratchpad 사본에서 batchmode 실행. EditMode 208/208 Passed(새 테스트 53개). PlayMode 50/50 Passed(PastFuture 48, Input System 패키지 2). exit 0, 프로젝트 컴파일 경고·오류 0건. headless 9/9 Passed(원래 프로젝트). 새 `.meta` 24개(파일 19, 폴더 5)와 다시 생성한 `M1_TestRoom.unity`(MonoBehaviour 1개 추가), `packages-lock.json`(Newtonsoft 항목)은 사본에서 Unity가 만든 것을 복사했다. 테스트 뒤 실제 `persistentDataPath`에 저장 폴더가 생기지 않았다. 음성 확인은 ADR-588~590.
 - 2026-12-06 M2 6단계 변경 후. scratchpad 사본에서 batchmode 실행. EditMode 155/155 Passed(새 테스트 19개). PlayMode 47/47 Passed(PastFuture 45, Input System 패키지 2). exit 0, 프로젝트 컴파일 경고·오류 0건. headless 8/8 Passed(원래 프로젝트). 새 `.meta` 24개(파일 21, 폴더 3)와 다시 생성한 `M1_TestRoom.unity`(MonoBehaviour 1개 추가)는 사본에서 Unity가 만든 것을 복사했다. 음성 확인은 ADR-585~587.
 - 2026-12-05 M2 5단계 변경 후. 사용자가 원래 프로젝트를 Editor로 열고 있어 scratchpad 사본에서 batchmode 실행. EditMode 136/136 Passed(새 테스트 15개). PlayMode 44/44 Passed(PastFuture 42, Input System 패키지 2). exit 0, 컴파일 경고·오류 0건. headless 7/7 Passed(원래 프로젝트). 새 `.meta` 18개(파일 17, 폴더 1)와 다시 생성한 `M1_TestRoom.unity`는 사본에서 Unity가 만든 것을 복사했다. 음성 확인은 ADR-583·584.
 - 같은 날 4단계 변경 후. 사용자가 원래 프로젝트를 Editor로 열고 있어 scratchpad 사본에서 batchmode 실행. EditMode 121/121 Passed(새 테스트 20개). PlayMode 39/39 Passed(PastFuture 37, Input System 패키지 2). exit 0, 컴파일 경고·오류 0건. headless 6/6 Passed(원래 프로젝트). 새 `.meta` 25개(파일 19, 폴더 6)는 사본에서 Unity가 만든 것을 복사했다. 음성 확인은 ADR-581·582.
@@ -196,6 +203,8 @@
 | 7a. 세션 전체 스냅샷 DTO, Domain 복원·검증, 안정 경계, 불러오면 ExecutionGeneration +1, payload codec, Newtonsoft strict JSON(Infrastructure만) | 자동 테스트 완료 (9389824) | ADR-588. EditMode 208/208, PlayMode 50/50, headless 9/9 (2026-12-06, scratchpad 사본 batchmode). 음성 확인 포함 |
 | 7b. 세대 파일 저장소(Staging → manifest·SHA-256 → COMMIT → Generations → HEAD 교체, 이전 3세대), HEAD 손상 복구(후퇴 없음), 형식·스키마 버전 거부, fault injection | 자동 테스트 완료 (9389824), 전원 차단 NotRun | ADR-589. 같은 실행. 음성 확인 포함 |
 | 7c·7d. 전환 저장 A·C와 같은 TransitionId 재개, F5·F8 `DebugSaveControls`, 불러오기 뒤 세션 교체·씬 재로드·물건 정지 위치 재수화 | 자동 테스트 완료 (9389824), 직접 플레이 NotRun | ADR-590. 같은 실행. 음성 확인 포함 |
+| 8a. AB_007 기술 실험: `PredictionSandbox`(스냅샷 복사 세계, 같은 규칙의 별도 `LoopRuntime`, horizon 10분·경계 1,300 잠정), `PredictionResult`(출처·가정·상태·사망/회차 종료 관찰, Freshness) | 자동 테스트 완료 (6edebef) | ADR-591. EditMode 217/217, PlayMode 55/55, headless 10/10 (2026-12-06, scratchpad 사본 batchmode). 음성 확인 포함 |
+| 8b. AB_001 기술 실험: 단일 physics scene에서 물체 하나의 정지(kinematic)·0.25 감속, PlayMode 측정(테스트 어셈블리 전용) | 실험 완료 (6edebef) | ADR-592. 같은 실행. 정지는 동작, 접촉이 있는 감속은 충격량 불일치 |
 
 ## 5. 커밋 이력
 
@@ -241,6 +250,8 @@
 | 0d1129a | M2 6단계: 사망·자발적 재시작, 회차 전환과 이전 회차 격리, 지식 계승, 회차별 서비스와 F9·F10 키 (ADR-585, ADR-586, ADR-587) |
 | fecf3f8 | ADR-585·586·587, M2 6단계 기록 |
 | 9389824 | M2 7단계: 세션 전체 스냅샷 저장·불러오기, 세대 파일 저장소와 HEAD 복구, 형식 버전 거부, 전환 저장 A·C, F5·F8 키 (ADR-588, ADR-589, ADR-590) |
+| d089b00 | ADR-588·589·590, M2 7단계 기록 |
+| 6edebef | M2 8단계: AB_007 예측 sandbox, AB_001 물체별 정지·감속 PlayMode 실험 (ADR-591, ADR-592) |
 
 ## 6. 이번 단계에서 정한 사항
 
@@ -298,6 +309,17 @@ ADR-563~571 ([ADR/README.md](ADR/README.md)).
 - 3b 구현에서 범위안과 다르게 정한 것 (ADR-580): 이벤트 상태는 Scheduled/Completed/Cancelled/Faulted만 쓴다(Executing·Deferred 상태 없음, 연기는 version·Deferrals로 표시). 예정 이벤트는 만드는 시각보다 뒤여야 한다. frame pass는 경계 밖에서 제출된 Command만 처리한다(프레임 분할과 무관한 결정성). 예외는 Tick 끝에 모아 던진다
 - 줍기가 처리되기 전(1 프레임 안)에 씬을 다시 불러오면 처리된 줍기의 view가 다음 씬 로드 전까지 held로 표시되지 않을 수 있다. 세계 상태는 맞다 (ADR-579 Consequences)
 - 시간 관련 임시값 (ADR-578): heartbeat 상한 `MaxHeartbeatsPerTick` 60(원문 수치 없음), Esc 커서 해제는 시간을 멈추지 않음, 메뉴·노트 정지 여부 미정(16-3 후보), 시계 표시 UI 없음
+- M2 8단계 범위 (2026-12-06 사용자 승인 "권장안대로 진행"): 8a AB_007 예측 sandbox(엔진 없음, Command 없는 가정, 사망·회차 종료 관찰만, Stale 판정, horizon 10분·경계 예산 잠정, 지식 병합·UI·입력 키·비동기·RNG 없음), 8b AB_001 물체 하나의 정지·0.25 감속 PlayMode 실험(Domain `TimeModifier`·저장·입력 키 없음). 8a(ADR-591)·8b(ADR-592) 완료(6edebef). 8b는 권장안의 "테스트 방 Rigidbody" 대신 테스트가 만든 물체로 측정했다(ADR-592)
+- 8단계 이후 남은 것 (ADR-591·592):
+  - AB_007: 능력 발동(Command·사용 기록·비용·쿨다운), 관찰을 지식으로 가져오는 규칙(M3 claim·provenance), 예측 UI, 비동기 실행, 플레이어 행동 가정, 물리가 정하는 사건의 예측(지금은 NoPhysics), RNG 격리(LOOP_T052·DET_T006), 실제 콘텐츠 규모의 비용·정확도 측정
+  - AB_001: 정지만 국소로 할지, 감속 방식(단일 scene에서 접촉 충격량이 맞지 않음), 정지 중 충격 축적, duration clock, Animator·AI·이벤트 시간, Domain `TimeModifier`와 저장(SAVE_T007), UNITY_T027. 회전·마찰·관절·고속·여러 물체·플레이어 접촉·테스트 방 상자 실험은 NotRun
+- M2 완료 기준 점검 (Handover 4절 M2, 2026-12-06):
+  - 한 능력: AB_009 자동 테스트 완료(ADR-583·584). 조작감 직접 확인 NotRun
+  - 동일 회차 로드: 완료(ADR-588, SAVE_T002, LOOP_T008·T009)
+  - reset/old generation 차단: 완료(ADR-585·588, LOOP_T040·T043, SAVE_T018)
+  - 저장 장애 복구: fault injection 범위 완료(ADR-589). 전원 차단·실제 디스크 부족 NotRun
+  - AB_001/007 기술 실험 착수: 완료(ADR-591·592)
+  - QG_003(단일 능력/타임루프/초기화/계승)·QG_004(save/load·전환 장애 복구)의 자동 검증 범위는 위와 같다. M1과 같은 이유로 직접 플레이(염력 조작감, F9·F10, F5·F8) 확인 전까지 M2를 닫지 않는다
 - M2 권장안 중 아직 확인받지 않은 것 (2026-12-04 제시): 프롤로그·Loop 000 제외, 템플릿 `InputSystem_Actions` 처리. 해당 단계 시작 전에 확인한다. AB_009 잠정 수치와 초기 효과는 2026-12-05 승인(5단계). Debug 사망 Command와 테스트용 사고 이벤트는 2026-12-05 승인(6단계). JSON serializer(Newtonsoft, Infrastructure만)는 2026-12-06 승인(7단계)
 - 2026-11-26 전날 실행한 Unity Editor 프로세스가 "Hold on..." 상태로 멈춘 채 남아 있었다. 사용자가 새로 연 Editor와 같은 프로젝트를 동시에 열고 있었고, 사용자 승인으로 종료했다. Editor를 다시 켤 때는 이전 프로세스가 끝났는지 확인한다
 - Play 시작 직후 Game 화면 밖에 있던 마우스의 움직임이 시점 회전으로 들어갈 수 있음 (ADR-572). 조작감 확인 때 처리 결정

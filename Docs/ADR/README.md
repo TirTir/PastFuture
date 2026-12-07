@@ -33,3 +33,5 @@
 | [ADR-588](ADR-588.md) | M2 세션 전체 스냅샷, 안정 경계, 실행 세대, JSON 직렬화 | Validated (Delta·마이그레이션은 범위 밖) | 2026-12-06 |
 | [ADR-589](ADR-589.md) | M2 저장 세대 파일 저장소: commit 순서, HEAD 복구, 형식 버전 | Validated (전원 차단·Windows NotRun) | 2026-12-06 |
 | [ADR-590](ADR-590.md) | M2 회차 전환 저장(A·C)과 Unity 임시 저장 키(F5·F8) | Validated (직접 플레이 미확인) | 2026-12-06 |
+| [ADR-591](ADR-591.md) | M2 AB_007 기술 실험: 격리된 예측 sandbox | Validated (실험 범위. 능력 발동·지식 병합·UI는 이후) | 2026-12-06 |
+| [ADR-592](ADR-592.md) | M2 AB_001 기술 실험: 단일 physics scene에서 물체별 정지·감속 | Validated (실험 결과. Domain 시간 정책은 이후) | 2026-12-06 |

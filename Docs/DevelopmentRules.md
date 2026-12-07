@@ -251,6 +251,15 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 저장 폴더(잠정): `persistentDataPath/Profiles/default/Sessions/<SessionId>/`. 테스트는 임시 폴더를 쓴다(EditMode는 store에 경로를 주고, PlayMode는 `GameBootstrapper.SavesRootOverride`, `PlayModeSaveFolder`).
 - 저장 키(임시): F5 저장, F8 현재 세션의 HEAD 불러오기(Editor/Development만). 메뉴·UI가 생기면 바꾼다. PlayMode 저장 테스트는 `PastFuture.Tests.PlayMode.Persistence`에 둔다(7.12절 namespace 순서).
 
+## 7.15 예측 sandbox와 시간 실험 (ADR-591, ADR-592)
+
+- 예측은 `PredictionSandbox`로만 한다. 실제 세계를 복사해 별도 `LoopRuntime`에서 돌린다. 실제 세계·시계·Coordinator에 Tick·Commit·구독을 하지 않는다. 안정 경계에서만 부른다.
+- 예측 결과(`PredictionResult`)는 데이터이다. 세계·지식·저장·기록에 넣지 않는다. 지식으로 가져오는 규칙은 M3에서 정한다. 결과를 쓰기 전에 `CheckFreshness`로 출처를 확인한다.
+- 새 세계 규칙(Command handler 말고 lifecycle work·예정 이벤트 handler)은 `LoopRuntime` 생성자에서 등록한다. 그래야 sandbox도 같은 규칙으로 돈다. 다른 곳에서 등록하면 예측에 빠진다.
+- 예측에서 내보낼 관찰 종류를 늘릴 때는 실제 사실이 새지 않는지 테스트를 같이 더한다(`PredictionSandboxTests`).
+- AB_001 실험 코드(`LocalTimeExperimentTests`의 `LocalTimeControl`)는 테스트 전용이다. 제품 코드로 옮기지 않는다. 물체별 시간은 Domain 시간 정책을 정한 뒤 새로 만든다. `Time.timeScale`은 쓰지 않는다.
+- 물리를 수동으로 진행하는 테스트(`SimulationMode.Script`)는 끝날 때 원래 모드로 되돌린다.
+
 ## 8. Windows 빌드 (ADR-571)
 
 - Mac에서는 Windows **Mono** Development Build만 만든다. Windows IL2CPP는 Windows 호스트가 필요하다.
