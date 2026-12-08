@@ -40,6 +40,13 @@ namespace PastFuture.Domain.Scheduling
         public static WorldOperation Cancel(ScheduledEventId id) => new FinishOperation(id, null, ScheduledEventStatus.Cancelled, ScheduledEventOutcome.None, WorldRuleViolation.None, 0);
 
         /// <summary>
+        /// Records the condition evaluation of a due gated event (ADR-599) for the ScheduleVersion it was made for. Put it
+        /// in the same change as the resulting defer or finish.
+        /// </summary>
+        public static WorldOperation RecordEvaluation(ScheduledEventId id, long scheduleVersion, EventEvaluation evaluation) =>
+            new EvaluationOperation(id, scheduleVersion, evaluation ?? throw new ArgumentNullException(nameof(evaluation)));
+
+        /// <summary>
         /// Marks the event as having run at the change's time. Outcome Executed or EffectRejected → Completed;
         /// NoHandler or HandlerFault → Faulted. Used by the SimulationCoordinator in phase 4.
         /// </summary>
@@ -59,7 +66,14 @@ namespace PastFuture.Domain.Scheduling
                     break;
                 case ScheduledEventOutcome.NoHandler:
                 case ScheduledEventOutcome.HandlerFault:
+                case ScheduledEventOutcome.ConditionFault:
                     status = ScheduledEventStatus.Faulted;
+                    break;
+                case ScheduledEventOutcome.ConditionCancelled:
+                    status = ScheduledEventStatus.Cancelled;
+                    break;
+                case ScheduledEventOutcome.WindowExpired:
+                    status = ScheduledEventStatus.Expired;
                     break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(outcome), outcome, "A finished event needs an outcome.");
@@ -159,6 +173,48 @@ namespace PastFuture.Domain.Scheduling
                     store.Replace(current);
                     store.SetNextEntrySequence(previousNextSequence);
                 });
+                return WorldRuleViolation.None;
+            }
+        }
+
+        private sealed class EvaluationOperation : WorldOperation
+        {
+            private readonly ScheduledEventId _id;
+            private readonly long _scheduleVersion;
+            private readonly EventEvaluation _evaluation;
+
+            public EvaluationOperation(ScheduledEventId id, long scheduleVersion, EventEvaluation evaluation)
+            {
+                _id = id;
+                _scheduleVersion = scheduleVersion;
+                _evaluation = evaluation;
+            }
+
+            internal override WorldRuleViolation Apply(RuntimeWorldState world, WorldOperationContext context)
+            {
+                var store = world.Schedule;
+                if (!store.TryGet(_id, out var current))
+                {
+                    return WorldRuleViolation.UnknownEvent;
+                }
+
+                if (current.Status != ScheduledEventStatus.Scheduled)
+                {
+                    return WorldRuleViolation.EventNotScheduled;
+                }
+
+                if (_scheduleVersion != current.ScheduleVersion)
+                {
+                    return WorldRuleViolation.EventVersionMismatch;
+                }
+
+                if (_evaluation.Time != context.Time || context.Time < current.ScheduledTime)
+                {
+                    return WorldRuleViolation.EventEvaluationMismatch;
+                }
+
+                store.Replace(current.WithEvaluation(_evaluation));
+                context.RecordUndo(() => store.Replace(current));
                 return WorldRuleViolation.None;
             }
         }

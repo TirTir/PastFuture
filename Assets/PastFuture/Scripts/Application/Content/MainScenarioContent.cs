@@ -13,9 +13,10 @@ namespace PastFuture.Application.Content
     /// no state.
     /// <para>
     /// Fixed EntityIds (ContentFixed range, 2026-12-05 user decision): the protagonist is 1, the start-room objects of
-    /// AB_001~009 are 101~109. Ability IDs, objects and names are GDD 5.1; the bed is not a choice. No other IDs are
-    /// reserved. Initial events: none yet (EVT_001 is the lifecycle; EVT_002~010 wait for M3, see
-    /// <see cref="ScheduledEventDefinition"/>).
+    /// AB_001~009 are 101~109. Ability IDs, objects and names are GDD 5.1; the bed is not a choice. NPC_002~016 are 2~16
+    /// (2026-12-08 user decision, ADR-599, <see cref="MainScenarioCast"/>); they are reserved, not yet actors of this loop.
+    /// Initial events: none yet (EVT_001 is the lifecycle; EVT_002~010 are unauthored source rows in
+    /// <see cref="MainScenarioEvents"/>, not scheduled, see <see cref="ScheduledEventDefinition"/>).
     /// </para>
     /// </summary>
     public static class MainScenarioContent

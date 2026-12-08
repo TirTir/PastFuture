@@ -137,5 +137,8 @@ namespace PastFuture.Domain.World
         InvalidCausalTrace = 54,
         InvalidCare = 55,
         InvalidAppointment = 56,
+
+        /// <summary>A condition evaluation names another time than the change, or the event is not due yet (ADR-599).</summary>
+        EventEvaluationMismatch = 57,
     }
 }

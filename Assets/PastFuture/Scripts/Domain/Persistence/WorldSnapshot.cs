@@ -50,7 +50,7 @@ namespace PastFuture.Domain.Persistence
     public static class WorldSnapshot
     {
         /// <summary>Schema of <see cref="WorldSnapshotData"/>. Increase it when a field changes.</summary>
-        public const int SchemaVersion = 6;
+        public const int SchemaVersion = 7;
 
         public static WorldSnapshotData Capture(RuntimeWorldState world, IScheduledEventPayloadCodec payloads)
         {
@@ -542,6 +542,7 @@ namespace PastFuture.Domain.Persistence
                     EffectViolation = (int)e.EffectViolation,
                     FinishedTime = e.FinishedTime?.Milliseconds,
                     ExecutionSequence = e.ExecutionSequence,
+                    LastEvaluation = CaptureEvaluation(e.LastEvaluation),
                 });
             }
 
@@ -604,7 +605,8 @@ namespace PastFuture.Domain.Persistence
                     e.Outcome == 0 ? ScheduledEventOutcome.None : Enum<ScheduledEventOutcome>(e.Outcome),
                     e.EffectViolation == 0 ? WorldRuleViolation.None : Enum<WorldRuleViolation>(e.EffectViolation),
                     e.FinishedTime.HasValue ? new GameTime(e.FinishedTime.Value) : (GameTime?)null,
-                    e.ExecutionSequence));
+                    e.ExecutionSequence,
+                    RestoreEvaluation(e.LastEvaluation)));
             }
 
             schedule.SetNextIdValue(data.NextId);
@@ -613,6 +615,112 @@ namespace PastFuture.Domain.Persistence
             {
                 Require(entry, "queue entry");
                 schedule.RestoreEntry(new EventScheduleStore.Entry(new GameTime(entry.Time), entry.Priority, entry.Sequence, new ScheduledEventId(entry.EventId), entry.Version));
+            }
+        }
+
+        private static EventEvaluationData CaptureEvaluation(EventEvaluation evaluation)
+        {
+            if (evaluation == null)
+            {
+                return null;
+            }
+
+            var checks = new List<EventConditionCheckData>();
+            foreach (var check in evaluation.Checks)
+            {
+                checks.Add(new EventConditionCheckData
+                {
+                    ConditionId = check.ConditionId,
+                    Result = (int)check.Result,
+                    Reason = check.Reason,
+                    Actor = check.Actor.Value,
+                });
+            }
+
+            return new EventEvaluationData { Time = evaluation.Time.Milliseconds, Decision = (int)evaluation.Decision, Checks = checks.ToArray() };
+        }
+
+        private static EventEvaluation RestoreEvaluation(EventEvaluationData data)
+        {
+            if (data == null)
+            {
+                return null;
+            }
+
+            var checks = new List<EventConditionCheck>();
+            foreach (var check in Require(data.Checks, "condition checks"))
+            {
+                Require(check, "condition check");
+                try
+                {
+                    checks.Add(new EventConditionCheck(check.ConditionId, Enum<EventConditionResult>(check.Result), check.Reason, new EntityId(check.Actor)));
+                }
+                catch (ArgumentException e)
+                {
+                    throw new SnapshotException($"Invalid condition check: {e.Message}");
+                }
+            }
+
+            return new EventEvaluation(new GameTime(data.Time), Enum<EventEvaluationDecision>(data.Decision), checks);
+        }
+
+        /// <summary>The evaluation decision that matches a finished outcome (ADR-599), or null when any decision but Waiting fits.</summary>
+        private static EventEvaluationDecision? DecisionFor(ScheduledEventOutcome outcome)
+        {
+            switch (outcome)
+            {
+                case ScheduledEventOutcome.ConditionCancelled: return EventEvaluationDecision.Cancelled;
+                case ScheduledEventOutcome.WindowExpired: return EventEvaluationDecision.Expired;
+                case ScheduledEventOutcome.ConditionFault: return EventEvaluationDecision.Faulted;
+                case ScheduledEventOutcome.Executed:
+                case ScheduledEventOutcome.EffectRejected:
+                case ScheduledEventOutcome.NoHandler:
+                case ScheduledEventOutcome.HandlerFault:
+                    return EventEvaluationDecision.Proceed;
+                default: return null;
+            }
+        }
+
+        private static void ValidateEvaluation(ScheduledEvent e, List<string> errors)
+        {
+            var evaluation = e.LastEvaluation;
+            var gateOutcome = e.Outcome == ScheduledEventOutcome.ConditionCancelled || e.Outcome == ScheduledEventOutcome.WindowExpired
+                || e.Outcome == ScheduledEventOutcome.ConditionFault;
+            if (evaluation == null)
+            {
+                if (gateOutcome || e.Status == ScheduledEventStatus.Expired)
+                {
+                    errors.Add($"{e.Id} ended by its conditions without an evaluation.");
+                }
+
+                return;
+            }
+
+            if (e.Status == ScheduledEventStatus.Scheduled)
+            {
+                if (evaluation.Decision != EventEvaluationDecision.Waiting || evaluation.Time >= e.ScheduledTime || e.Deferrals == 0)
+                {
+                    errors.Add($"{e.Id} is scheduled with an evaluation that is not an earlier wait.");
+                }
+
+                return;
+            }
+
+            if (e.Status == ScheduledEventStatus.Cancelled && e.Outcome == ScheduledEventOutcome.None)
+            {
+                // Cancelled by an operation after a wait: the last evaluation stays the wait.
+                if (evaluation.Decision != EventEvaluationDecision.Waiting)
+                {
+                    errors.Add($"{e.Id} was cancelled directly but its evaluation is {evaluation.Decision}.");
+                }
+
+                return;
+            }
+
+            var expected = DecisionFor(e.Outcome);
+            if (!expected.HasValue || evaluation.Decision != expected.Value || !e.FinishedTime.HasValue || evaluation.Time != e.FinishedTime.Value)
+            {
+                errors.Add($"{e.Id} has an evaluation ({evaluation.Decision}) that does not match its outcome {e.Outcome}.");
             }
         }
 
@@ -658,6 +766,15 @@ namespace PastFuture.Domain.Persistence
                 {
                     errors.Add($"{e.Id} finished without a time.");
                 }
+
+                if ((e.Status == ScheduledEventStatus.Expired) != (e.Outcome == ScheduledEventOutcome.WindowExpired)
+                    || (e.Outcome == ScheduledEventOutcome.ConditionCancelled && e.Status != ScheduledEventStatus.Cancelled)
+                    || (e.Outcome == ScheduledEventOutcome.ConditionFault && e.Status != ScheduledEventStatus.Faulted))
+                {
+                    errors.Add($"{e.Id} has status {e.Status} with outcome {e.Outcome}.");
+                }
+
+                ValidateEvaluation(e, errors);
             }
 
             if (schedule.QueueLength != CountLive(schedule))

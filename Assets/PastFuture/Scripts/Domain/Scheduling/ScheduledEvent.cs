@@ -16,8 +16,11 @@ namespace PastFuture.Domain.Scheduling
         /// <summary>Terminal: cancelled before it ran.</summary>
         Cancelled = 3,
 
-        /// <summary>Terminal: it could not run (no handler, handler error).</summary>
+        /// <summary>Terminal: it could not run (no handler, handler error, condition error).</summary>
         Faulted = 4,
+
+        /// <summary>Terminal: its preconditions were not met within its window (ADR-599).</summary>
+        Expired = 5,
     }
 
     public enum ScheduledEventOutcome
@@ -35,6 +38,15 @@ namespace PastFuture.Domain.Scheduling
 
         /// <summary>The handler threw.</summary>
         HandlerFault = 4,
+
+        /// <summary>A cancel condition was satisfied when it came due (status Cancelled, ADR-599).</summary>
+        ConditionCancelled = 5,
+
+        /// <summary>Its preconditions were still not met at the end of its window (status Expired, ADR-599).</summary>
+        WindowExpired = 6,
+
+        /// <summary>A condition could not be evaluated (Error result or the gate threw; status Faulted, ADR-599).</summary>
+        ConditionFault = 7,
     }
 
     /// <summary>
@@ -49,8 +61,8 @@ namespace PastFuture.Domain.Scheduling
     /// One scheduled event instance of the loop's world (Handover 16-4 EventInstance, ADR-580 subset). Kept: Id, the
     /// event type (stands for DefinitionId until content definitions exist), the occurrence identity, payload,
     /// Created/Original/Current scheduled time, priority, ScheduleVersion, number of deferrals, status, outcome, finish
-    /// time and the ExecutionSequence it ran at. Not yet: DefinitionVersion, bindings, active actions, effect keys,
-    /// causes, replacement. Immutable: a change replaces the instance in the <see cref="EventScheduleStore"/>.
+    /// time, the ExecutionSequence it ran at and, for condition-gated events, the last evaluation (ADR-599). Not yet:
+    /// DefinitionVersion, active actions, effect keys, causes, replacement. Immutable: a change replaces the instance in the <see cref="EventScheduleStore"/>.
     /// </summary>
     public sealed class ScheduledEvent
     {
@@ -69,7 +81,8 @@ namespace PastFuture.Domain.Scheduling
             ScheduledEventOutcome outcome,
             WorldRuleViolation effectViolation,
             GameTime? finishedTime,
-            long executionSequence)
+            long executionSequence,
+            EventEvaluation lastEvaluation = null)
         {
             Id = id;
             EventType = eventType;
@@ -86,6 +99,7 @@ namespace PastFuture.Domain.Scheduling
             EffectViolation = effectViolation;
             FinishedTime = finishedTime;
             ExecutionSequence = executionSequence;
+            LastEvaluation = lastEvaluation;
         }
 
         public ScheduledEventId Id { get; }
@@ -128,11 +142,18 @@ namespace PastFuture.Domain.Scheduling
         /// <summary>The processing order it ran at (16-3 ExecutionSequence), 0 if it has not run.</summary>
         public long ExecutionSequence { get; }
 
+        /// <summary>The last condition evaluation of a gated event, or null (ADR-599).</summary>
+        public EventEvaluation LastEvaluation { get; }
+
         public bool IsTerminal => Status != ScheduledEventStatus.Scheduled;
 
         internal ScheduledEvent Deferred(GameTime newTime) =>
             new ScheduledEvent(Id, EventType, OccurrenceIdentity, Payload, CreatedTime, OriginalTime, newTime, Priority,
-                checked(ScheduleVersion + 1), Deferrals + 1, Status, Outcome, EffectViolation, FinishedTime, ExecutionSequence);
+                checked(ScheduleVersion + 1), Deferrals + 1, Status, Outcome, EffectViolation, FinishedTime, ExecutionSequence, LastEvaluation);
+
+        internal ScheduledEvent WithEvaluation(EventEvaluation evaluation) =>
+            new ScheduledEvent(Id, EventType, OccurrenceIdentity, Payload, CreatedTime, OriginalTime, ScheduledTime, Priority,
+                ScheduleVersion, Deferrals, Status, Outcome, EffectViolation, FinishedTime, ExecutionSequence, evaluation);
 
         internal ScheduledEvent Finished(
             ScheduledEventStatus status,
@@ -147,7 +168,7 @@ namespace PastFuture.Domain.Scheduling
             }
 
             return new ScheduledEvent(Id, EventType, OccurrenceIdentity, Payload, CreatedTime, OriginalTime, ScheduledTime, Priority,
-                ScheduleVersion, Deferrals, status, outcome, effectViolation, finishedTime, executionSequence);
+                ScheduleVersion, Deferrals, status, outcome, effectViolation, finishedTime, executionSequence, LastEvaluation);
         }
 
         public override string ToString() =>

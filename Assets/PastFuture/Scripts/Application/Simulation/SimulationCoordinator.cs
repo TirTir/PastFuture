@@ -67,6 +67,7 @@ namespace PastFuture.Application.Simulation
         private readonly GameClock _clock;
         private readonly Dictionary<string, ICommandHandler> _handlers = new Dictionary<string, ICommandHandler>(StringComparer.Ordinal);
         private readonly Dictionary<string, IScheduledEventHandler> _eventHandlers = new Dictionary<string, IScheduledEventHandler>(StringComparer.Ordinal);
+        private readonly Dictionary<string, IScheduledEventGate> _eventGates = new Dictionary<string, IScheduledEventGate>(StringComparer.Ordinal);
         private readonly List<Exception> _faults = new List<Exception>();
         private readonly List<CommandEnvelope> _pending = new List<CommandEnvelope>();
         private readonly Dictionary<CommandId, CommandEnvelope> _pendingById = new Dictionary<CommandId, CommandEnvelope>();
@@ -132,7 +133,7 @@ namespace PastFuture.Application.Simulation
         public bool IsClosed => _closed;
 
         /// <summary>Command, event, lifecycle and NPC registrations, for leak checks (LOOP_T055).</summary>
-        public int RegistrationCount => _handlers.Count + _eventHandlers.Count + _lifecycleWork.Count + _npcWork.Count + _reactions.Count;
+        public int RegistrationCount => _handlers.Count + _eventHandlers.Count + _eventGates.Count + _lifecycleWork.Count + _npcWork.Count + _reactions.Count;
 
         public int SubscriberCount => _subscribers.Count;
 
@@ -297,6 +298,31 @@ namespace PastFuture.Application.Simulation
             _eventHandlers.Add(eventType, handler);
         }
 
+        /// <summary>
+        /// Registers the condition gate of one scheduled event type (ADR-599). One gate per type. When an instance comes
+        /// due, the gate is evaluated before the handler; it may let it run, defer it within its window, or finish it as
+        /// Cancelled, Expired or Faulted.
+        /// </summary>
+        public void RegisterEventGate(string eventType, IScheduledEventGate gate)
+        {
+            if (string.IsNullOrEmpty(eventType))
+            {
+                throw new ArgumentException("Event type must not be empty.", nameof(eventType));
+            }
+
+            if (gate == null)
+            {
+                throw new ArgumentNullException(nameof(gate));
+            }
+
+            if (_closed || _eventGates.ContainsKey(eventType))
+            {
+                throw new InvalidOperationException($"Gates are closed or a gate for event {eventType} is already registered.");
+            }
+
+            _eventGates.Add(eventType, gate);
+        }
+
         /// <summary>Registers the handler for one CommandType. One handler per type.</summary>
         public void RegisterHandler(string commandType, ICommandHandler handler)
         {
@@ -456,6 +482,7 @@ namespace PastFuture.Application.Simulation
             _pendingById.Clear();
             _handlers.Clear();
             _eventHandlers.Clear();
+            _eventGates.Clear();
             _lifecycleWork.Clear();
             _npcWork.Clear();
             _reactions.Clear();
@@ -683,9 +710,10 @@ namespace PastFuture.Application.Simulation
             while (_world.Schedule.TryPeekNext(out var due) && due.ScheduledTime <= time)
             {
                 RunEvent(due);
-                if (_world.Schedule.TryGet(due.Id, out var after) && !after.IsTerminal)
+                if (_world.Schedule.TryGet(due.Id, out var after) && !after.IsTerminal
+                    && !(after.ScheduleVersion > due.ScheduleVersion && after.ScheduledTime > time))
                 {
-                    // Never loop on the same instance: finishing must have made it terminal.
+                    // Never loop on the same instance: it must be finished, or deferred past this boundary by its gate.
                     throw new InvalidOperationException($"{due} was not finished by phase 4.");
                 }
             }
@@ -695,22 +723,36 @@ namespace PastFuture.Application.Simulation
         {
             var sequence = ++ExecutionSequence;
             var cause = CauseRef.FromScheduledEvent(due.Id);
+            EventEvaluation evaluation = null;
+            if (_eventGates.TryGetValue(due.EventType, out var gate))
+            {
+                if (!RunGate(due, gate, sequence, out evaluation))
+                {
+                    return;
+                }
+            }
+
             if (!_eventHandlers.TryGetValue(due.EventType, out var handler))
             {
-                FinishEvent(due, ScheduledEventOutcome.NoHandler, sequence, WorldRuleViolation.None);
+                FinishEvent(due, ScheduledEventOutcome.NoHandler, sequence, WorldRuleViolation.None, evaluation);
                 return;
             }
 
             var change = _world.BeginChange(ProcessingTime).CausedBy(cause);
+            if (evaluation != null)
+            {
+                change.Add(ScheduleOperations.RecordEvaluation(due.Id, due.ScheduleVersion, evaluation));
+            }
+
             _activeWork = due.Id.ToString();
             try
             {
-                handler.Plan(new ScheduledEventContext(this, due, change));
+                handler.Plan(new ScheduledEventContext(this, due, change, sequence));
             }
             catch (Exception e)
             {
                 _faults.Add(e);
-                FinishEvent(due, ScheduledEventOutcome.HandlerFault, sequence, WorldRuleViolation.None);
+                FinishEvent(due, ScheduledEventOutcome.HandlerFault, sequence, WorldRuleViolation.None, evaluation);
                 return;
             }
             finally
@@ -723,14 +765,84 @@ namespace PastFuture.Application.Simulation
             if (!result.IsCommitted)
             {
                 // A real attempt whose effects the world refused: record the attempt only (16-4).
-                FinishEvent(due, ScheduledEventOutcome.EffectRejected, sequence, result.Violation);
+                FinishEvent(due, ScheduledEventOutcome.EffectRejected, sequence, result.Violation, evaluation);
             }
         }
 
-        private void FinishEvent(ScheduledEvent due, ScheduledEventOutcome outcome, long sequence, WorldRuleViolation violation)
+        /// <summary>
+        /// Evaluates the gate of a due event (ADR-599). Returns true with the Proceed evaluation if the event runs now;
+        /// otherwise commits the evaluation with the defer or the finish and returns false.
+        /// </summary>
+        private bool RunGate(ScheduledEvent due, IScheduledEventGate gate, long sequence, out EventEvaluation evaluation)
         {
-            var result = CommitAndCollect(_world.BeginChange(ProcessingTime)
+            evaluation = null;
+            EventGateDecision decision;
+            _activeWork = due.Id + " gate";
+            try
+            {
+                decision = gate.Evaluate(new ScheduledEventGateContext(_world, due, ProcessingTime, sequence));
+                if (decision == null)
+                {
+                    throw new InvalidOperationException($"The gate of {due.EventType} returned no decision.");
+                }
+            }
+            catch (Exception e)
+            {
+                // A condition that cannot be evaluated is never treated as satisfied (16-4).
+                _faults.Add(e);
+                FinishEvent(due, ScheduledEventOutcome.ConditionFault, sequence, WorldRuleViolation.None,
+                    new EventEvaluation(ProcessingTime, EventEvaluationDecision.Faulted, Array.Empty<EventConditionCheck>()));
+                return false;
+            }
+            finally
+            {
+                _activeWork = null;
+            }
+
+            if (decision.Evaluation.Decision == EventEvaluationDecision.Proceed)
+            {
+                evaluation = decision.Evaluation;
+                return true;
+            }
+
+            var change = _world.BeginChange(ProcessingTime)
                 .CausedBy(CauseRef.FromScheduledEvent(due.Id))
+                .Add(ScheduleOperations.RecordEvaluation(due.Id, due.ScheduleVersion, decision.Evaluation));
+            if (decision.DeferTo.HasValue)
+            {
+                change.Add(ScheduleOperations.Defer(due.Id, decision.DeferTo.Value));
+            }
+            else
+            {
+                foreach (var operation in decision.Operations)
+                {
+                    change.Add(operation);
+                }
+
+                change.Add(ScheduleOperations.Finish(due.Id, due.ScheduleVersion, decision.FinishOutcome, sequence));
+            }
+
+            var result = CommitAndCollect(change.Build());
+            if (!result.IsCommitted)
+            {
+                // A decision the world refuses (e.g. an invalid trace fact) must not leave the event looping.
+                _faults.Add(new InvalidOperationException($"The gate decision for {due} was refused: {result}."));
+                FinishEvent(due, ScheduledEventOutcome.ConditionFault, sequence, WorldRuleViolation.None,
+                    new EventEvaluation(ProcessingTime, EventEvaluationDecision.Faulted, decision.Evaluation.Checks));
+            }
+
+            return false;
+        }
+
+        private void FinishEvent(ScheduledEvent due, ScheduledEventOutcome outcome, long sequence, WorldRuleViolation violation, EventEvaluation evaluation = null)
+        {
+            var change = _world.BeginChange(ProcessingTime).CausedBy(CauseRef.FromScheduledEvent(due.Id));
+            if (evaluation != null)
+            {
+                change.Add(ScheduleOperations.RecordEvaluation(due.Id, due.ScheduleVersion, evaluation));
+            }
+
+            var result = CommitAndCollect(change
                 .Add(ScheduleOperations.Finish(due.Id, due.ScheduleVersion, outcome, sequence, violation))
                 .Build());
             if (!result.IsCommitted)

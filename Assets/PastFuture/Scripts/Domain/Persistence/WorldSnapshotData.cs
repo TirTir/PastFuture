@@ -154,6 +154,29 @@ namespace PastFuture.Domain.Persistence
         public long? FinishedTime { get; set; }
 
         public long ExecutionSequence { get; set; }
+
+        /// <summary>The last condition evaluation of a gated event, or null (ADR-599, schema 7).</summary>
+        public EventEvaluationData LastEvaluation { get; set; }
+    }
+
+    public sealed class EventEvaluationData
+    {
+        public long Time { get; set; }
+
+        public int Decision { get; set; }
+
+        public EventConditionCheckData[] Checks { get; set; }
+    }
+
+    public sealed class EventConditionCheckData
+    {
+        public string ConditionId { get; set; }
+
+        public int Result { get; set; }
+
+        public string Reason { get; set; }
+
+        public long Actor { get; set; }
     }
 
     public sealed class QueueEntryData

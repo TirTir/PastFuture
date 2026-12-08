@@ -6,6 +6,7 @@ using PastFuture.Application.Knowledge;
 using PastFuture.Application.Physics;
 using PastFuture.Application.Medical;
 using PastFuture.Application.Appointments;
+using PastFuture.Application.Events;
 using PastFuture.Domain.Entities;
 using PastFuture.Domain.Knowledge;
 using PastFuture.Domain.Loops;
@@ -90,6 +91,7 @@ namespace PastFuture.Application.Loops
             Npcs = new NpcRoutineService(Simulation, Definition.Npcs,SocialDecisions);
             FallingHazards = new FallingHazardService(this);
             Appointments = new AppointmentService(Simulation,Knowledge,Definition.Appointments);
+            ConditionalEvents = new ConditionalEventService(Simulation, Definition.InitialEvents);
         }
 
         public SessionId Session { get; }
@@ -120,6 +122,9 @@ namespace PastFuture.Application.Loops
         public FallingHazardService FallingHazards { get; }
         public CareService Care { get; }
         public AppointmentService Appointments { get; }
+
+        /// <summary>Gates of the loop's condition-gated initial events (ADR-599).</summary>
+        public ConditionalEventService ConditionalEvents { get; }
 
         /// <summary>
         /// The session's inherited knowledge as it was when this loop started (ADR-586). What was learned in earlier

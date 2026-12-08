@@ -164,6 +164,17 @@ namespace PastFuture.Domain.Loops
                 {
                     throw new ArgumentException($"Initial event {initial} is defined twice.", nameof(initialEvents));
                 }
+
+                if (initial.Conditions != null)
+                {
+                    // The gate is keyed by event type (ADR-599): one gated definition per type, no ungated sibling.
+                    foreach (var other in _initialEvents)
+                        if (!ReferenceEquals(other, initial) && other.EventType == initial.EventType)
+                            throw new ArgumentException($"Gated event type {initial.EventType} must have exactly one definition.", nameof(initialEvents));
+                    foreach (var participant in initial.Conditions.Participants)
+                        if (!IsActor(participant.Actor))
+                            throw new ArgumentException($"Participant {participant} of {initial} is not an actor of the loop.", nameof(initialEvents));
+                }
             }
 
             Id = id;

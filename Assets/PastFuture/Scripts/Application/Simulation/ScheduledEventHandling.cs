@@ -19,12 +19,16 @@ namespace PastFuture.Application.Simulation
     /// <summary>What an event handler may use while one scheduled event runs (ADR-580).</summary>
     public sealed class ScheduledEventContext
     {
-        internal ScheduledEventContext(SimulationCoordinator simulation, ScheduledEvent scheduledEvent, WorldChangeSetBuilder change)
+        internal ScheduledEventContext(SimulationCoordinator simulation, ScheduledEvent scheduledEvent, WorldChangeSetBuilder change, long executionSequence)
         {
             Simulation = simulation;
             Event = scheduledEvent;
             Change = change;
+            ExecutionSequence = executionSequence;
         }
+
+        /// <summary>The ExecutionSequence this event runs at, for causal trace facts (ADR-599).</summary>
+        public long ExecutionSequence { get; }
 
         public ScheduledEvent Event { get; }
 
