@@ -45,6 +45,7 @@ namespace PastFuture.Presentation.Player
         private UnityEngine.InputSystem.InputAction _debugDeath;
         private UnityEngine.InputSystem.InputAction _debugSave;
         private UnityEngine.InputSystem.InputAction _debugLoad;
+        private UnityEngine.InputSystem.InputAction _debugOverlay;
         private FirstPersonLookState _lookState;
         private bool _ready;
         private bool _inputCaptured;
@@ -88,6 +89,9 @@ namespace PastFuture.Presentation.Player
         /// <summary>The debug load key (F8) went down this frame (ADR-590). Never true outside the Editor and Development builds.</summary>
         public bool DebugLoadPressedThisFrame => _ready && _inputCaptured && _debug.enabled && _debugLoad.WasPressedThisFrame();
 
+        /// <summary>The debug overlay key (F3) went down this frame (ADR-598). Never true outside the Editor and Development builds.</summary>
+        public bool DebugOverlayPressedThisFrame => _ready && _inputCaptured && _debug.enabled && _debugOverlay.WasPressedThisFrame();
+
         private void Awake()
         {
             if (controls == null || motor == null || cameraPivot == null)
@@ -118,6 +122,7 @@ namespace PastFuture.Presentation.Player
             _debugDeath = _debug.FindAction("DebugDeath", throwIfNotFound: true);
             _debugSave = _debug.FindAction("DebugSave", throwIfNotFound: true);
             _debugLoad = _debug.FindAction("DebugLoad", throwIfNotFound: true);
+            _debugOverlay = _debug.FindAction("DebugOverlay", throwIfNotFound: true);
             _lookState = new FirstPersonLookState(motor.transform.eulerAngles.y, cameraPivot.localEulerAngles.x, look);
             _ready = true;
         }

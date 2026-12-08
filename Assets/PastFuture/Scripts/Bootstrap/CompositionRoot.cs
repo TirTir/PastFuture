@@ -36,8 +36,9 @@ namespace PastFuture.Bootstrap
     /// the session with the one restored from the current generation of the session's folder; the old one is quiesced,
     /// every binding is dropped and the caller reloads the scene, as after a transition. Nothing is loaded by itself.
     /// </para>
-    /// Until a start-room scene exists the session uses the test-fixture definition of the M1 test room
-    /// (<see cref="DevelopmentContent"/>: AB_009 preselected). Scene work starts only when <see cref="StartSceneBindings"/>
+    /// Until a start-room scene exists the session uses a test-fixture definition chosen by the scene Play started in
+    /// (<see cref="DevelopmentContent.StartupFor"/>, ADR-598): the M1 test room (AB_009 preselected) by default, the M3
+    /// causal chain fixture at clock scale 1 in its play scene. Scene work starts only when <see cref="StartSceneBindings"/>
     /// is called from the running game.
     /// </summary>
     public sealed class CompositionRoot : IDisposable, ISaveLoadRequests
@@ -52,13 +53,23 @@ namespace PastFuture.Bootstrap
         private bool _loadRequested;
 
         public CompositionRoot()
+            : this(DevelopmentContent.StartupFor(null))
         {
+        }
+
+        /// <summary>Starts with <paramref name="startup"/>'s definition and loop clock scale (ADR-598).</summary>
+        internal CompositionRoot(DevelopmentStartup startup)
+        {
+            Startup = startup ?? throw new ArgumentNullException(nameof(startup));
             ApplicationScope = new LifetimeScope(ScopeKind.Application);
             _presentations = new EntityPresentationRegistry();
             // Not registered in the scope: a load replaces it, and the root disposes the current one itself.
-            Session = SessionRuntime.CreateNew(DevelopmentContent.CreateTestRoomSession());
-            _current = new LoopServices(Session.StartFirstLoop(), _presentations);
+            Session = SessionRuntime.CreateNew(startup.Definition);
+            _current = new LoopServices(StartClock(Session.StartFirstLoop()), _presentations);
         }
+
+        /// <summary>The startup the session was created with (ADR-598).</summary>
+        internal DevelopmentStartup Startup { get; }
 
         public LifetimeScope ApplicationScope { get; }
 
@@ -243,7 +254,7 @@ namespace PastFuture.Bootstrap
 
             // Views of the old scene are the old loop's; tokens from before stay stale (UNITY_T023, LOOP_T040).
             _presentations.UnbindAll();
-            _current = new LoopServices(LastTransition.Activated, _presentations);
+            _current = new LoopServices(StartClock(LastTransition.Activated), _presentations);
             return true;
         }
 
@@ -257,6 +268,20 @@ namespace PastFuture.Bootstrap
             {
                 Session.Dispose();
             }
+        }
+
+        /// <summary>
+        /// A new loop starts at the startup's clock scale (ADR-598). A loaded loop is not passed here: it keeps its saved
+        /// scale. The scale is changed before anything is ticked in the loop.
+        /// </summary>
+        private LoopRuntime StartClock(LoopRuntime loop)
+        {
+            if (Startup.ClockScale.HasValue)
+            {
+                loop.Simulation.SetTimeScale(Startup.ClockScale.Value);
+            }
+
+            return loop;
         }
 
         private ISessionSaveStore Store() => SessionSaveStoreFactory.Create(_savesRoot, Session.Id);

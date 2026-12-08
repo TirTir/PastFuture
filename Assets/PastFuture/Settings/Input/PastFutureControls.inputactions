@@ -260,6 +260,15 @@
                     "processors": "",
                     "interactions": "",
                     "initialStateCheck": false
+                },
+                {
+                    "name": "DebugOverlay",
+                    "type": "Button",
+                    "id": "3ae1678e-0a40-414e-b8d5-895161d7d24d",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
                 }
             ],
             "bindings": [
@@ -293,6 +302,17 @@
                     "processors": "",
                     "groups": ";Keyboard&Mouse",
                     "action": "DebugLoad",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "54847bb8-1e66-48b4-944c-72d2b31ee480",
+                    "path": "<Keyboard>/f3",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Keyboard&Mouse",
+                    "action": "DebugOverlay",
                     "isComposite": false,
                     "isPartOfComposite": false
                 }

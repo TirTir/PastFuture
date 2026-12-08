@@ -16,7 +16,8 @@ namespace PastFuture.Bootstrap
     /// The services are always those of the root's active loop at the time the scene is initialized: after a loop
     /// transition the reloaded scene gets the new loop's (ADR-585). After a load the world is the saved one: an item the
     /// world has at rest elsewhere is moved there before physics reports anything (ADR-590; its rotation is not saved and
-    /// stays as authored), held items are shown by the player. Debug save controls get the root's save requests.
+    /// stays as authored), held items are shown by the player. Debug save controls get the root's save requests. NPC
+    /// bodies and falling hazards follow the active loop (ADR-596); the development overlay reads it (ADR-598).
     /// Subscribe it after the entity binder so it runs second.
     /// </summary>
     internal sealed class ScenePresentationInitializer : IDisposable
@@ -114,6 +115,12 @@ namespace PastFuture.Bootstrap
                 foreach (var controls in _saveControlsBuffer)
                 {
                     controls.Initialize(_root);
+                }
+
+                // Development overlay of the play scene (ADR-598): reads the active loop, never writes it.
+                foreach (var overlay in root.GetComponentsInChildren<PastFuture.Presentation.Debugging.DebugWorldOverlay>(true))
+                {
+                    overlay.Initialize(_root.Loop);
                 }
             }
 

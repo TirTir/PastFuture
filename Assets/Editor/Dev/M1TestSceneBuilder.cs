@@ -78,7 +78,7 @@ namespace PastFuture.Editor.Dev
             UnityEngine.Debug.Log($"{LogPrefix} Generated {ScenePath}.");
         }
 
-        private static void CreateLight()
+        internal static void CreateLight()
         {
             var light = new UnityEngine.GameObject("Directional Light").AddComponent<UnityEngine.Light>();
             light.type = UnityEngine.LightType.Directional;
@@ -128,10 +128,14 @@ namespace PastFuture.Editor.Dev
             Item(root, "Item_HeavyCrate", HeavyCratePosition, 0.4f, 20f, HeavyCrateEntityId);
         }
 
-        private static void CreatePlayer(UnityEngine.InputSystem.InputActionAsset controls)
+        private static void CreatePlayer(UnityEngine.InputSystem.InputActionAsset controls) =>
+            CreatePlayer(controls, PlayerSpawn, UnityEngine.Quaternion.identity);
+
+        /// <summary>The first-person player rig with item, telekinesis, loop and save controls. Also used by the M3 scene (ADR-598).</summary>
+        internal static UnityEngine.GameObject CreatePlayer(UnityEngine.InputSystem.InputActionAsset controls, UnityEngine.Vector3 position, UnityEngine.Quaternion rotation)
         {
             var player = new UnityEngine.GameObject("Player");
-            player.transform.position = PlayerSpawn;
+            player.transform.SetPositionAndRotation(position, rotation);
 
             var controller = player.AddComponent<UnityEngine.CharacterController>();
             controller.height = 1.8f;
@@ -202,6 +206,7 @@ namespace PastFuture.Editor.Dev
             var saveControlsSerialized = new UnityEditor.SerializedObject(saveControls);
             saveControlsSerialized.FindProperty("rig").objectReferenceValue = rig;
             saveControlsSerialized.ApplyModifiedPropertiesWithoutUndo();
+            return player;
         }
 
         private static void Item(UnityEngine.Transform parent, string name, UnityEngine.Vector3 position, float size, float mass, long entityId)
@@ -220,7 +225,7 @@ namespace PastFuture.Editor.Dev
             item.AddComponent<PhysicsObservationReporter>();
         }
 
-        private static void AddEntityView(UnityEngine.GameObject target, long entityId)
+        internal static void AddEntityView(UnityEngine.GameObject target, long entityId)
         {
             var view = target.AddComponent<EntityView>();
             var serialized = new UnityEditor.SerializedObject(view);
@@ -228,7 +233,7 @@ namespace PastFuture.Editor.Dev
             serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        private static UnityEngine.GameObject Box(UnityEngine.Transform parent, string name, UnityEngine.Vector3 position, UnityEngine.Vector3 size)
+        internal static UnityEngine.GameObject Box(UnityEngine.Transform parent, string name, UnityEngine.Vector3 position, UnityEngine.Vector3 size)
         {
             var box = UnityEngine.GameObject.CreatePrimitive(UnityEngine.PrimitiveType.Cube);
             box.name = name;

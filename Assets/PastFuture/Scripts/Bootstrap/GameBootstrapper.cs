@@ -54,10 +54,11 @@ namespace PastFuture.Bootstrap
 
             s_active = this;
             DontDestroyOnLoad(gameObject);
-            _root = new CompositionRoot();
+            // The scene Play started in picks the test-fixture definition (ADR-598); Bootstrap and M1 keep the test room.
+            _root = new CompositionRoot(DevelopmentContent.StartupFor(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name));
             _root.UseSaveDirectory(SavesRoot());
             _root.StartSceneBindings();
-            Debug.Log($"{LogPrefix} Composition root created ({_root.ApplicationScope.Kind} scope).", this);
+            Debug.Log($"{LogPrefix} Composition root created ({_root.ApplicationScope.Kind} scope, startup {_root.Startup.Name}).", this);
         }
 
         private void Update()
