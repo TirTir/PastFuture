@@ -61,8 +61,9 @@ namespace PastFuture.Tests.EditMode.Lifecycle
 
             _root = new CompositionRoot(startup);
             Assert.That(_root.Simulation.Clock.Scale, Is.EqualTo(1.0));
-            Assert.That(_root.World.Npcs.Count, Is.EqualTo(2));
+            Assert.That(_root.World.Npcs.Count, Is.EqualTo(3), "Sender, recipient and the step 8 bystander (ADR-600).");
             Assert.That(_root.World.FallingHazards.Count, Is.EqualTo(1));
+            Assert.That(_root.Loop.Definition.Perception, Is.Not.Null);
             Assert.That(_root.Loop.Protagonist, Is.EqualTo(DevelopmentContent.TestRoomPlayer), "The scene's player rig is the same TestFixture entity.");
 
             _root.Simulation.Tick(2);

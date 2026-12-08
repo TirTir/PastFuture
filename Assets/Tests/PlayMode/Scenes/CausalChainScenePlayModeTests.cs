@@ -34,6 +34,7 @@ namespace PastFuture.Tests.PlayMode.Scenes
         private static readonly EntityId Sender = CausalChainPlayContent.Sender;
         private static readonly EntityId Recipient = CausalChainPlayContent.Recipient;
         private static readonly EntityId Pot = CausalChainPlayContent.Pot;
+        private static readonly EntityId Bystander = CausalChainPlayContent.Bystander;
 
         private UnityEngine.InputSystem.Keyboard _keyboard;
         private CompositionRoot _root;
@@ -69,7 +70,7 @@ namespace PastFuture.Tests.PlayMode.Scenes
             Assert.That(_root.Startup.Name, Is.EqualTo(DevelopmentContent.CausalChainSceneName));
             Assert.That(_root.Session.Definition.Content, Is.EqualTo(CausalChainPlayContent.Version));
             Assert.That(_root.Simulation.Clock.Scale, Is.EqualTo(1.0));
-            foreach (var id in new[] { Player, Sender, Recipient, Pot })
+            foreach (var id in new[] { Player, Sender, Recipient, Bystander, Pot })
             {
                 Assert.That(_root.EntityPresentations.TryGetPresentation(id, out _), Is.True, $"{id} is not bound.");
             }
@@ -87,6 +88,62 @@ namespace PastFuture.Tests.PlayMode.Scenes
             Assert.That(overlay.IsInitialized, Is.True);
             Assert.That(overlay.Text, Does.Contain("Hazard 900401: Armed"));
             Assert.That(overlay.LoggedLines, Is.GreaterThan(0));
+
+            // The scene's wall is the rule's occluder (ADR-600).
+            var wall = UnityEngine.GameObject.Find("Witness_Wall");
+            Assert.That(wall, Is.Not.Null);
+            var bounds = wall.GetComponent<UnityEngine.Collider>().bounds;
+            var occluder = CausalChainPlayContent.Wall;
+            Assert.That(UnityEngine.Vector3.Distance(bounds.min, new UnityEngine.Vector3(occluder.Min.X, occluder.Min.Y, occluder.Min.Z)), Is.LessThan(0.01f));
+            Assert.That(UnityEngine.Vector3.Distance(bounds.max, new UnityEngine.Vector3(occluder.Max.X, occluder.Max.Y, occluder.Max.Z)), Is.LessThan(0.01f));
+        }
+
+        [UnityTest]
+        public IEnumerator TelekinesisDuringTheFall_FromTheSpawn_IsSeenByTheBystanderOnly_AndCreditsTheRescue()
+        {
+            yield return OpenScene();
+            var player = FindSingle<PlayerTelekinesis>();
+            player.enabled = false;
+            var rig = FindSingle<FirstPersonPlayerRig>().transform;
+            yield return RunUntil(29000);
+            _root.Simulation.SetTimeScale(1);
+            yield return WaitReal(() => Hazard().Status != FallingHazardStatus.Armed, 5);
+            Assert.That(Hazard().Status, Is.Not.EqualTo(FallingHazardStatus.Armed));
+
+            var pot = PotView();
+            var feet = rig.position;
+            var begin = _root.Telekinesis.Begin(Player, pot.Entity.Binding, UnityEngine.Vector3.Distance(UnityEngine.Camera.main.transform.position, pot.transform.position),
+                new PastFuture.Domain.Spatial.WorldPosition(feet.x, feet.y, feet.z));
+            Assert.That(begin.IsAccepted, Is.True, begin.ToString());
+            yield return WaitReal(() => _root.Telekinesis.TryGetReceipt(begin.Id, out _), 5);
+            Assert.That(_root.Telekinesis.TryGetReceipt(begin.Id, out var receipt) && receipt.IsCompleted, Is.True, receipt?.ToString());
+
+            var aside = new UnityEngine.Vector3(3, 4, 0);
+            var until = UnityEngine.Time.realtimeSinceStartup + 3f;
+            while (UnityEngine.Time.realtimeSinceStartup < until && UnityEngine.Vector3.Distance(pot.transform.position, aside) > 0.2f)
+            {
+                pot.DriveTowards(aside);
+                yield return new UnityEngine.WaitForFixedUpdate();
+            }
+
+            Assert.That(_root.Telekinesis.TryGetActive(Player, out var activation), Is.True);
+            var end = _root.Telekinesis.End(Player, activation.Id, AbilityActivationEndReason.Released);
+            yield return WaitReal(() => _root.Telekinesis.TryGetReceipt(end.Id, out _), 5);
+            yield return WaitReal(() => Hazard().Status == FallingHazardStatus.Settled, 20);
+            yield return null;
+
+            Assert.That(Hazard().Status, Is.EqualTo(FallingHazardStatus.Settled), $"The pot is at {pot.transform.position}.");
+            Assert.That(_root.World.Health.InjuryCount, Is.Zero, "The rescue really kept the pot off the sender.");
+            var anomaly = _root.World.Perception.Stimuli.Single(s => s.Kind == PastFuture.Domain.Perception.StimulusKind.AnomalousMotion);
+            Assert.That(anomaly.DuringFall, Is.True);
+            var sawActor = _root.World.Perception.Witnesses.Where(w => w.SawActor).Select(w => w.Witness).ToArray();
+            Assert.That(sawActor, Is.EqualTo(new[] { Bystander }), "Only the bystander sees the player behind the wall.");
+            Assert.That(_root.World.NpcSocial.ForObserver(Bystander).TrustIn(Player), Is.EqualTo(55));
+            Assert.That(_root.World.NpcSocial.ForObserver(Sender).TrustIn(Player), Is.EqualTo(50));
+            Assert.That(PastFuture.Domain.Persistence.WorldSnapshot.Validate(_root.World), Is.Empty);
+            var overlay = FindSingle<DebugWorldOverlay>();
+            yield return null;
+            Assert.That(overlay.Text, Does.Contain("Rescue seen by 900303: trust in 900001 55"));
         }
 
         [UnityTest]
@@ -298,7 +355,7 @@ namespace PastFuture.Tests.PlayMode.Scenes
 
         private void AssertNpcViewsFollowTheWorld()
         {
-            foreach (var id in new[] { Sender, Recipient })
+            foreach (var id in new[] { Sender, Recipient, Bystander })
             {
                 Assert.That(_root.EntityPresentations.TryGetPresentation(id, out var presentation), Is.True);
                 var adapter = ((EntityView)presentation).GetComponent<NpcBodyAdapter>();

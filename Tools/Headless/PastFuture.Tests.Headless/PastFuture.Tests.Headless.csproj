@@ -20,6 +20,7 @@
     <Compile Include="../../../Assets/Tests/EditMode/Causality/CausalChainPlayContentTests.cs" Link="CausalChainPlayContentTests.cs" />
     <Compile Include="../../../Assets/Tests/EditMode/Events/ConditionalEventTests.cs" Link="ConditionalEventTests.cs" />
     <Compile Include="../../../Assets/Tests/EditMode/Events/MainScenarioEventsTests.cs" Link="MainScenarioEventsTests.cs" />
+    <Compile Include="../../../Assets/Tests/EditMode/Causality/WitnessTests.cs" Link="WitnessTests.cs" />
     <ProjectReference Include="../PastFuture.Domain.Headless/PastFuture.Domain.Headless.csproj" />
     <ProjectReference Include="../PastFuture.Application.Headless/PastFuture.Application.Headless.csproj" />
     <ProjectReference Include="../PastFuture.Infrastructure.Headless/PastFuture.Infrastructure.Headless.csproj" />

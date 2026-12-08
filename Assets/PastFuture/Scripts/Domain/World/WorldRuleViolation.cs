@@ -140,5 +140,8 @@ namespace PastFuture.Domain.World
 
         /// <summary>A condition evaluation names another time than the change, or the event is not due yet (ADR-599).</summary>
         EventEvaluationMismatch = 57,
+
+        /// <summary>A stimulus, witness or rescue credit does not follow the perception rules (ADR-600).</summary>
+        InvalidPerception = 58,
     }
 }

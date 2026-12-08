@@ -4,6 +4,7 @@ using PastFuture.Domain.Abilities;
 using PastFuture.Domain.Entities;
 using PastFuture.Domain.Items;
 using PastFuture.Domain.Npcs;
+using PastFuture.Domain.Perception;
 using PastFuture.Domain.Physics;
 using PastFuture.Domain.Appointments;
 using PastFuture.Domain.Scheduling;
@@ -61,6 +62,7 @@ namespace PastFuture.Domain.Loops
 
             foreach (var npc in loopDefinition.Npcs) change.Add(NpcOperations.Initialize(npc));
             foreach(var appointment in loopDefinition.Appointments)change.Add(AppointmentOperations.Initialize(appointment));
+            if (loopDefinition.Perception != null) change.Add(PerceptionOperations.Initialize(loopDefinition.Perception));
 
             foreach (var hazard in loopDefinition.FallingHazards)
             {
@@ -159,6 +161,7 @@ namespace PastFuture.Domain.Loops
 
             var expectedEntities = 1 + loop.InitialActors.Count + (offers ? loop.Abilities.Count : 0) + loop.FallingHazards.Count;
             if(world.FallingHazards.Count!=loop.FallingHazards.Count || world.Health.InjuryCount!=0) problems.Add("Invalid initial hazards/injuries.");
+            if(!Equals(world.Perception.Profile,loop.Perception) || world.Perception.Stimuli.Count!=0) problems.Add("Invalid initial perception.");
             if (world.Npcs.Count != loop.Npcs.Count) problems.Add("NPC count differs from the definition.");
             foreach (var npc in loop.Npcs)
             {

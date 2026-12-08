@@ -51,6 +51,7 @@ namespace PastFuture.Domain.Persistence
         public CausalTraceData Causality { get; set; }
         public CareData Care { get; set; }
         public AppointmentData[] Appointments { get; set; }
+        public PerceptionData Perception { get; set; }
     }
 
     public sealed class NpcData

@@ -57,6 +57,13 @@ namespace PastFuture.Domain.Persistence
             var shareEpisodes=new HashSet<(EntityId,long,NpcMemoryKind)>();
             foreach(var memory in store.Memories)
             {
+                if(memory.Kind==NpcMemoryKind.RescueWitnessed)
+                {
+                    // Its perceived source is checked with the rescue credit (PerceptionSnapshots, ADR-600).
+                    if(memory.Id>=store.NextMemoryId||!world.Npcs.TryGet(memory.Owner,out _)||!Actor(memory.Counterpart)||memory.Time>world.LastCommitTime
+                        ||!world.Knowledge.KnowsClaim(memory.Owner,memory.Claim))errors.Add("Invalid rescue memory source.");
+                    continue;
+                }
                 if(memory.Id>=store.NextMemoryId||!world.Npcs.TryGet(memory.Owner,out _)||!Actor(memory.Counterpart)||memory.Time>world.LastCommitTime
                     ||!world.Knowledge.KnowsClaim(memory.Owner,memory.Claim)||!world.Communication.TryGet(memory.Message,out var message))
                 {errors.Add("Invalid NPC memory source.");continue;}
@@ -109,15 +116,22 @@ namespace PastFuture.Domain.Persistence
             }
             foreach(var relation in store.Relationships)
             {
-                if(!store.TryGetMind(relation.Owner,out _)||!Actor(relation.Peer))errors.Add("Invalid relationship participants.");
+                // A witness without a social profile may still hold a perceived-rescue relationship (ADR-600).
+                if((!store.TryGetMind(relation.Owner,out _)&&!world.Npcs.TryGet(relation.Owner,out _))||!Actor(relation.Peer))errors.Add("Invalid relationship participants.");
                 var expected=relation.InitialTrust;long last=0;
                 foreach(var memory in store.Memories)
-                    if(memory.Owner==relation.Owner&&memory.Counterpart==relation.Peer&&memory.Kind==NpcMemoryKind.InformationReceived&&store.TryGetGoal(memory.Owner,memory.Goal,out var goal))
+                {
+                    if(memory.Owner!=relation.Owner||memory.Counterpart!=relation.Peer)continue;
+                    if(memory.Kind==NpcMemoryKind.InformationReceived&&store.TryGetGoal(memory.Owner,memory.Goal,out var goal))
                     {expected=Math.Min(100,expected+goal.Definition.TrustReward);last=memory.Id;}
+                    else if(memory.Kind==NpcMemoryKind.RescueWitnessed&&world.Perception.Profile!=null)
+                    {expected=Math.Min(100,expected+world.Perception.Profile.RescueTrustReward);last=memory.Id;}
+                }
                 if(expected!=relation.Trust||last!=relation.Memory)errors.Add("Relationship has no matching perceived experience.");
             }
             foreach(var memory in store.Memories)
-                if(memory.Kind==NpcMemoryKind.InformationReceived&&!store.TryGetRelationship(memory.Owner,memory.Counterpart,out _))errors.Add("Goal experience has no relationship state.");
+                if((memory.Kind==NpcMemoryKind.InformationReceived||memory.Kind==NpcMemoryKind.RescueWitnessed)
+                    &&!store.TryGetRelationship(memory.Owner,memory.Counterpart,out _))errors.Add("Trust experience has no relationship state.");
             foreach(var response in store.Responses)
             {
                 if(!store.TryGetMind(response.Owner,out _)||response.Time>world.LastCommitTime||!world.Communication.TryGet(response.Request,out var request)

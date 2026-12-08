@@ -6,6 +6,7 @@ using PastFuture.Domain.Abilities;
 using PastFuture.Domain.Commands;
 using PastFuture.Domain.Entities;
 using PastFuture.Domain.Items;
+using PastFuture.Domain.Spatial;
 
 namespace PastFuture.Application.Abilities
 {
@@ -84,6 +85,10 @@ namespace PastFuture.Application.Abilities
         public CommandSubmission Begin(EntityId actor, EntityBinding target, float observedDistance) =>
             _simulation.Submit(CommandSource.Player, actor, new BeginTelekinesisCommand(target, observedDistance));
 
+        /// <summary>As <see cref="Begin(EntityId, EntityBinding, float)"/>, with the actor's observed position (ADR-600).</summary>
+        public CommandSubmission Begin(EntityId actor, EntityBinding target, float observedDistance, WorldPosition observedActorPosition) =>
+            _simulation.Submit(CommandSource.Player, actor, new BeginTelekinesisCommand(target, observedDistance, observedActorPosition));
+
         /// <summary>Submits a request to end the activation (Released or OutOfRange).</summary>
         public CommandSubmission End(EntityId actor, long activationId, AbilityActivationEndReason reason) =>
             _simulation.Submit(CommandSource.Player, actor, new EndTelekinesisCommand(activationId, reason));
@@ -127,7 +132,8 @@ namespace PastFuture.Application.Abilities
                         command.Target,
                         _service.MaxMass,
                         _service.MaxTargets,
-                        context.Command.Id))
+                        context.Command.Id,
+                        command.ObservedActorPosition))
                     .Build();
                 return CommandHandlerResult.FromCommit(context.Commit(change));
             }

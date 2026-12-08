@@ -111,7 +111,8 @@ namespace PastFuture.Presentation.Player
             }
 
             _requestedHoldDistance = distance;
-            Submit(_telekinesis.Begin(actor.EntityId, item.Entity.Binding, distance));
+            var feet = actor.transform.position;
+            Submit(_telekinesis.Begin(actor.EntityId, item.Entity.Binding, distance, new PastFuture.Domain.Spatial.WorldPosition(feet.x, feet.y, feet.z)));
         }
 
         private void Submit(CommandSubmission submission)

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using PastFuture.Domain.Abilities;
 using PastFuture.Domain.Entities;
 using PastFuture.Domain.Npcs;
+using PastFuture.Domain.Perception;
 using PastFuture.Domain.Physics;
 using PastFuture.Domain.Medical;
 using PastFuture.Domain.Appointments;
@@ -54,7 +55,8 @@ namespace PastFuture.Domain.Loops
             IEnumerable<NpcRoutineDefinition> npcs = null,
             IEnumerable<FallingHazardDefinition> fallingHazards = null,
             IEnumerable<CareProfile> careProfiles = null,
-            IEnumerable<AppointmentDefinition> appointments = null)
+            IEnumerable<AppointmentDefinition> appointments = null,
+            PerceptionProfile perception = null)
         {
             if (string.IsNullOrEmpty(id))
             {
@@ -180,6 +182,7 @@ namespace PastFuture.Domain.Loops
             Id = id;
             Protagonist = protagonist;
             SelectionPolicy = selectionPolicy;
+            Perception = perception;
         }
 
         /// <summary>Day 1 07:00 (Handover 1절).</summary>
@@ -206,6 +209,9 @@ namespace PastFuture.Domain.Loops
         public IReadOnlyList<FallingHazardDefinition> FallingHazards { get; }
         public IReadOnlyList<CareProfile> CareProfiles { get; }
         public IReadOnlyList<AppointmentDefinition> Appointments { get; }
+
+        /// <summary>The loop's witness rule (ADR-600); null when nothing is perceived (all earlier fixtures).</summary>
+        public PerceptionProfile Perception { get; }
 
         public override string ToString() => $"LoopDefinition {Id}";
 

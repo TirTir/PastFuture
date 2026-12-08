@@ -59,6 +59,7 @@ namespace PastFuture.Domain.World
         CareChanged = 33,
         ActorRecovered = 34,
         AppointmentChanged = 35,
+        PerceptionChanged = 36,
     }
 
     /// <summary>

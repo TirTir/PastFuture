@@ -13,6 +13,8 @@ namespace PastFuture.Editor.Dev
     /// rig of M1 and the development overlay (F3). Playing it starts the CausalChainPlayContent fixture at game clock
     /// scale 1 (DevelopmentContent.StartupFor by scene name). Not in the build scene list. The scene is generated:
     /// re-running overwrites it, so change the layout here rather than by hand. Positions must match the fixture.
+    /// Step 8 (ADR-600): a bystander NPC at (-7, 0, -6) and a 2 m wall (x -6..3, z -2.7..-2.3) matching the fixture's
+    /// perception occluder, so the play test of who sees the rescuer has the same geometry as the rule.
     /// <para>Batchmode (Editor closed):
     /// <c>Unity -batchmode -nographics -quit -projectPath . -executeMethod PastFuture.Editor.Dev.M3CausalChainSceneBuilder.Build -logFile TestResults/m3scene.log</c></para>
     /// </summary>
@@ -25,6 +27,12 @@ namespace PastFuture.Editor.Dev
         public const long SenderEntityId = 900301;
         public const long RecipientEntityId = 900302;
         public const long PotEntityId = 900401;
+        public const long BystanderEntityId = 900303;
+        public static readonly UnityEngine.Vector3 BystanderStart = new UnityEngine.Vector3(-7f, 0f, -6f);
+
+        /// <summary>Centre and size of the witness wall: min (-6, 0, -2.7), max (3, 2, -2.3).</summary>
+        public static readonly UnityEngine.Vector3 WallCenter = new UnityEngine.Vector3(-1.5f, 1f, -2.5f);
+        public static readonly UnityEngine.Vector3 WallSize = new UnityEngine.Vector3(9f, 2f, 0.4f);
 
         /// <summary>South-west of the pot, facing it: 5 m away on the ground, about 6 m from the camera to the pot.</summary>
         public static readonly UnityEngine.Vector3 PlayerSpawn = new UnityEngine.Vector3(-3f, 0.05f, -4f);
@@ -60,6 +68,7 @@ namespace PastFuture.Editor.Dev
             CreatePot();
             CreateNpc("NPC_Sender_900301", SenderEntityId, SenderStart, true);
             CreateNpc("NPC_Recipient_900302", RecipientEntityId, RecipientStart, false);
+            CreateNpc("NPC_Bystander_900303", BystanderEntityId, BystanderStart, false);
 
             var facing = UnityEngine.Quaternion.LookRotation(new UnityEngine.Vector3(PotPosition.x - PlayerSpawn.x, 0f, PotPosition.z - PlayerSpawn.z));
             var player = M1TestSceneBuilder.CreatePlayer(controls, PlayerSpawn, facing);
@@ -92,6 +101,9 @@ namespace PastFuture.Editor.Dev
             // Building front behind the pot (z = 1.1 to 2.1) and a ledge that does not touch the pot (z = 0.25 to 1.1).
             M1TestSceneBuilder.Box(root, "Building_Front", new UnityEngine.Vector3(0f, 3f, 1.6f), new UnityEngine.Vector3(6f, 6f, 1f));
             M1TestSceneBuilder.Box(root, "Building_Ledge", new UnityEngine.Vector3(0f, 4.75f, 0.675f), new UnityEngine.Vector3(1.2f, 0.1f, 0.85f));
+
+            // The perception occluder of the fixture (ADR-600), as a real wall.
+            M1TestSceneBuilder.Box(root, "Witness_Wall", WallCenter, WallSize);
 
             Marker(root, "Marker_Meeting_r2m", Meeting, MeetingRadius * 2f);
             Marker(root, "Marker_Hospital_Provisional", Hospital, 6f);

@@ -66,6 +66,29 @@ namespace PastFuture.Presentation.Debugging
                     .Append(" read ").Append(appointment.ReadClaimId > 0 ? "yes" : "no").Append('\n');
             }
 
+            // Perception (ADR-600): who actually saw what, and perceived rescues. Debug truth, not anyone's knowledge.
+            var perception = world.Perception;
+            if (perception.Profile != null)
+            {
+                foreach (var stimulus in perception.Stimuli)
+                {
+                    text.Append("Seen ").Append(stimulus.Kind).Append(" #").Append(stimulus.Id.ToString(CultureInfo.InvariantCulture)).Append(" at ")
+                        .Append(stimulus.Time).Append(": ");
+                    var witnesses = perception.Witnesses.Where(w => w.Stimulus == stimulus.Id).ToList();
+                    if (!stimulus.IsResolved) text.Append("pending");
+                    else if (witnesses.Count == 0) text.Append("nobody");
+                    else text.Append(string.Join(", ", witnesses.Select(w => w.Witness.Value.ToString(CultureInfo.InvariantCulture) + (w.SawActor ? "(+actor)" : string.Empty))));
+                    text.Append('\n');
+                }
+
+                foreach (var credit in perception.Credits)
+                {
+                    text.Append("Rescue seen by ").Append(credit.Witness.Value.ToString(CultureInfo.InvariantCulture)).Append(": trust in ")
+                        .Append(credit.Rescuer.Value.ToString(CultureInfo.InvariantCulture)).Append(' ')
+                        .Append(world.NpcSocial.ForObserver(credit.Witness).TrustIn(credit.Rescuer).ToString(CultureInfo.InvariantCulture)).Append('\n');
+                }
+            }
+
             var trace = OrderedTrace(loop);
             text.Append("Trace nodes: ").Append(trace.Count.ToString(CultureInfo.InvariantCulture));
             if (trace.Count > 0)

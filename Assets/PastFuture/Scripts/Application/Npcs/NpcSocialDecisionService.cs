@@ -56,7 +56,12 @@ namespace PastFuture.Application.Npcs
             }
             foreach(var relation in world.NpcSocial.RelationshipsForValidation())
             {
-                if(!_profiles.TryGetValue(relation.Owner,out var profile))throw new ArgumentException("Relationship has no NPC policy.");
+                if(!_profiles.TryGetValue(relation.Owner,out var profile))
+                {
+                    // Perceived-rescue trust of an NPC without a social profile starts from the default (ADR-600).
+                    if(relation.InitialTrust!=NpcSocialStore.DefaultTrust)throw new ArgumentException("Relationship has no NPC policy.");
+                    continue;
+                }
                 var initial=profile.InitialTrust.TryGetValue(relation.Peer,out var value)?value:NpcSocialStore.DefaultTrust;
                 if(relation.InitialTrust!=initial)throw new ArgumentException("Saved initial trust differs from the definition.");
             }

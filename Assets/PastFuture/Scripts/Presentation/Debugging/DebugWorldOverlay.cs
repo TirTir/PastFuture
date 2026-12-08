@@ -99,6 +99,17 @@ namespace PastFuture.Presentation.Debugging
             {
                 Track("Hazard " + hazard.Item.Value, hazard.Status.ToString());
             }
+
+            foreach (var witness in world.Perception.Witnesses)
+            {
+                Track("Witness " + witness.Witness.Value + " stimulus " + witness.Stimulus, witness.SawActor ? "saw phenomenon and actor" : "saw phenomenon");
+            }
+
+            foreach (var credit in world.Perception.Credits)
+            {
+                Track("Trust " + credit.Witness.Value + "->" + credit.Rescuer.Value,
+                    world.NpcSocial.ForObserver(credit.Witness).TrustIn(credit.Rescuer).ToString(System.Globalization.CultureInfo.InvariantCulture));
+            }
         }
 
         private void Track(string key, string state)

@@ -2,6 +2,9 @@ using System;
 using PastFuture.Domain.Commands;
 using PastFuture.Domain.Entities;
 using PastFuture.Domain.Items;
+using PastFuture.Domain.Perception;
+using PastFuture.Domain.Physics;
+using PastFuture.Domain.Spatial;
 using PastFuture.Domain.World;
 
 namespace PastFuture.Domain.Abilities
@@ -29,7 +32,8 @@ namespace PastFuture.Domain.Abilities
             EntityId target,
             ItemMass maxMass,
             int maxTargets,
-            CommandId command)
+            CommandId command,
+            WorldPosition? observedActorPosition = null)
         {
             if (!ability.IsValid)
             {
@@ -46,7 +50,7 @@ namespace PastFuture.Domain.Abilities
                 throw new ArgumentOutOfRangeException(nameof(maxTargets), maxTargets, "At least one target must be allowed.");
             }
 
-            return new BeginOperation(ability, actor, target, maxMass, maxTargets, command);
+            return new BeginOperation(ability, actor, target, maxMass, maxTargets, command, observedActorPosition);
         }
 
         /// <summary><paramref name="actor"/> ends its activation <paramref name="activationId"/>.</summary>
@@ -91,9 +95,12 @@ namespace PastFuture.Domain.Abilities
             private readonly ItemMass _maxMass;
             private readonly int _maxTargets;
             private readonly CommandId _command;
+            private readonly WorldPosition? _actorPosition;
 
-            public BeginOperation(AbilityId ability, EntityId actor, EntityId target, ItemMass maxMass, int maxTargets, CommandId command)
+            public BeginOperation(AbilityId ability, EntityId actor, EntityId target, ItemMass maxMass, int maxTargets, CommandId command,
+                WorldPosition? actorPosition)
             {
+                _actorPosition = actorPosition;
                 _ability = ability;
                 _actor = actor;
                 _target = target;
@@ -175,6 +182,16 @@ namespace PastFuture.Domain.Abilities
                 }
 
                 context.Emit(WorldEventType.AbilityActivationStarted, _target, _actor);
+
+                // A hazard that starts moving with nothing touching it is a visible phenomenon (ADR-600). The actor's
+                // observed position lets a witness see who stood there; nobody sees the ability itself.
+                if (world.FallingHazards.TryGet(_target, out var hazard))
+                {
+                    var duringFall = hazard.Status == FallingHazardStatus.ReleaseRequested || hazard.Status == FallingHazardStatus.Falling;
+                    PerceptionOperations.RecordStimulus(world, context, StimulusKind.AnomalousMotion, _target, _actor, hazard.Body.Position,
+                        _actorPosition, context.Time, duringFall);
+                }
+
                 return WorldRuleViolation.None;
             }
         }

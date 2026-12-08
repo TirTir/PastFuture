@@ -3,6 +3,7 @@ using PastFuture.Domain.Entities;
 using PastFuture.Domain.Health;
 using PastFuture.Domain.Items;
 using PastFuture.Domain.Npcs;
+using PastFuture.Domain.Perception;
 using PastFuture.Domain.Scheduling;
 using PastFuture.Domain.Time;
 using PastFuture.Domain.World;
@@ -79,6 +80,9 @@ namespace PastFuture.Domain.Physics
                 var status=state.Status;
                 if(active) status=_settled?FallingHazardStatus.Settled:FallingHazardStatus.Falling;
                 Replace(world,context,state,new FallingHazardState(state.Definition,status,_body,_sequence,_observedAt,state.ReleaseEvent));
+                // The first flight checkpoint after the release is the visible fall (ADR-600).
+                if(active&&state.Status==FallingHazardStatus.ReleaseRequested)
+                    PerceptionOperations.RecordStimulus(world,context,StimulusKind.HazardFalling,_item,EntityId.None,_body.Position,null,_observedAt,false);
                 if(!_actor.IsValid||!active||_speed<state.Definition.MinimumImpactSpeed||world.Health.IsDead(_actor)
                     ||!world.Npcs.TryGet(_actor,out var npc)||world.Health.TryGetInjury(_actor,_item,out _))return WorldRuleViolation.None;
                 if(_observedAt<npc.StartedAt)return WorldRuleViolation.InvalidHazardObservation;
@@ -88,6 +92,8 @@ namespace PastFuture.Domain.Physics
                 context.RecordUndo(()=>world.Health.RemoveInjury(injury));
                 context.Emit(WorldEventType.ActorInjured,_actor,_item);
                 NpcOperations.InterruptForInjury(world,context,_actor,position);
+                var profile=world.Perception.Profile;
+                if(profile!=null)PerceptionOperations.RecordStimulus(world,context,StimulusKind.ActorInjured,_item,_actor,profile.Body(position),null,_observedAt,false);
                 return WorldRuleViolation.None;
             }
         }

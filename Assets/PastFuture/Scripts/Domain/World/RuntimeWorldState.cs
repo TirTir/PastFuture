@@ -10,6 +10,7 @@ using PastFuture.Domain.Knowledge;
 using PastFuture.Domain.Loops;
 using PastFuture.Domain.Npcs;
 using PastFuture.Domain.Communication;
+using PastFuture.Domain.Perception;
 using PastFuture.Domain.Physics;
 using PastFuture.Domain.Scheduling;
 using PastFuture.Domain.Time;
@@ -75,6 +76,7 @@ namespace PastFuture.Domain.World
             Causality = new CausalTraceStore();
             Care = new CareStore();
             Appointments = new AppointmentStore();
+            Perception = new PerceptionStore();
         }
 
         public SessionId Session { get; }
@@ -129,6 +131,9 @@ namespace PastFuture.Domain.World
         public CausalTraceStore Causality { get; }
         public CareStore Care { get; }
         public AppointmentStore Appointments { get; }
+
+        /// <summary>Stimuli, witnesses and perceived rescues (ADR-600).</summary>
+        public PerceptionStore Perception { get; }
 
         /// <summary>Sequence number of the last committed world event, 0 before the first.</summary>
         public long LastEventSequence => _lastEventSequence;

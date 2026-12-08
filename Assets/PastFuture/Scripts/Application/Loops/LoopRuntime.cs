@@ -7,6 +7,7 @@ using PastFuture.Application.Physics;
 using PastFuture.Application.Medical;
 using PastFuture.Application.Appointments;
 using PastFuture.Application.Events;
+using PastFuture.Application.Perception;
 using PastFuture.Domain.Entities;
 using PastFuture.Domain.Knowledge;
 using PastFuture.Domain.Loops;
@@ -92,6 +93,7 @@ namespace PastFuture.Application.Loops
             FallingHazards = new FallingHazardService(this);
             Appointments = new AppointmentService(Simulation,Knowledge,Definition.Appointments);
             ConditionalEvents = new ConditionalEventService(Simulation, Definition.InitialEvents);
+            Witnesses = new WitnessService(Simulation, Definition.Perception);
         }
 
         public SessionId Session { get; }
@@ -125,6 +127,9 @@ namespace PastFuture.Application.Loops
 
         /// <summary>Gates of the loop's condition-gated initial events (ADR-599).</summary>
         public ConditionalEventService ConditionalEvents { get; }
+
+        /// <summary>Witnessing and perceived rescue (ADR-600); registers nothing when the loop defines no perception.</summary>
+        public WitnessService Witnesses { get; }
 
         /// <summary>
         /// The session's inherited knowledge as it was when this loop started (ADR-586). What was learned in earlier

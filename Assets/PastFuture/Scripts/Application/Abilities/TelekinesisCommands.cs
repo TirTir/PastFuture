@@ -3,6 +3,7 @@ using PastFuture.Application.Commands;
 using PastFuture.Application.Entities;
 using PastFuture.Domain.Abilities;
 using PastFuture.Domain.Entities;
+using PastFuture.Domain.Spatial;
 
 namespace PastFuture.Application.Abilities
 {
@@ -14,10 +15,11 @@ namespace PastFuture.Application.Abilities
     {
         public const string TypeName = "Ability.Telekinesis.Begin";
 
-        public BeginTelekinesisCommand(EntityBinding targetBinding, float observedDistance)
+        public BeginTelekinesisCommand(EntityBinding targetBinding, float observedDistance, WorldPosition? observedActorPosition = null)
         {
             TargetBinding = targetBinding;
             ObservedDistance = observedDistance;
+            ObservedActorPosition = observedActorPosition;
         }
 
         public string CommandType => TypeName;
@@ -28,8 +30,12 @@ namespace PastFuture.Application.Abilities
 
         public EntityId Target => TargetBinding.EntityId;
 
+        /// <summary>Where the adapter saw the actor (feet) when it asked; lets witnesses see who stood there (ADR-600).</summary>
+        public WorldPosition? ObservedActorPosition { get; }
+
         public bool Equals(BeginTelekinesisCommand other) =>
-            other != null && TargetBinding.Equals(other.TargetBinding) && ObservedDistance.Equals(other.ObservedDistance);
+            other != null && TargetBinding.Equals(other.TargetBinding) && ObservedDistance.Equals(other.ObservedDistance)
+            && Nullable.Equals(ObservedActorPosition, other.ObservedActorPosition);
 
         public override bool Equals(object obj) => Equals(obj as BeginTelekinesisCommand);
 

@@ -8,7 +8,7 @@ namespace PastFuture.Domain.Npcs
 {
     public enum NpcSocialAction { None = 0, Read = 1, Request = 2, Share = 3, Routine = 4, Expire = 5 }
     public enum NpcGoalStatus { Pending = 1, RequestSent = 2, Completed = 3, Failed = 4, Abandoned = 5 }
-    public enum NpcMemoryKind { MessageRead = 1, InformationReceived = 2, InformationShared = 3, ShareUnavailable = 4 }
+    public enum NpcMemoryKind { MessageRead = 1, InformationReceived = 2, InformationShared = 3, ShareUnavailable = 4, RescueWitnessed = 5 }
     public enum NpcResponseOutcome { Sent = 1, Unavailable = 2 }
 
     public sealed class NpcMindState
@@ -45,7 +45,7 @@ namespace PastFuture.Domain.Npcs
     {
         public NpcMemoryRecord(long id, EntityId owner, EntityId counterpart, NpcMemoryKind kind, long message, long claim, string goal, GameTime time)
         {
-            if (id <= 0 || !owner.IsValid || !counterpart.IsValid || !Enum.IsDefined(typeof(NpcMemoryKind), kind) || message <= 0 || claim <= 0 || goal == null)
+            if (id <= 0 || !owner.IsValid || !counterpart.IsValid || !Enum.IsDefined(typeof(NpcMemoryKind), kind) || goal == null || (kind == NpcMemoryKind.RescueWitnessed ? message != 0 || goal.Length != 0 : message <= 0) || claim <= 0)
                 throw new ArgumentException("Invalid NPC experience memory.");
             Id = id; Owner = owner; Counterpart = counterpart; Kind = kind; Message = message; Claim = claim; Goal = goal; Time = time;
         }
