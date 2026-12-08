@@ -208,7 +208,7 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
   - handler는 `context.Change`에 효과 operation을 더하기만 한다. 완료 표시와 commit은 coordinator가 한다.
   - payload는 `IScheduledEventPayload`를 구현한 불변 클래스로 한다(저장 대상).
 - 같은 시각의 순서는 priority(작은 값 먼저) → 등록 순서이다. 플레이어나 특정 시스템에 우선권을 주는 값을 임의로 쓰지 않는다.
-- 회차의 초기 예정 이벤트는 `LoopDefinition`의 `ScheduledEventDefinition` 목록으로 정의하고, `InitialWorldBuilder`가 07:00 초기 세계에 등록한다. 시각은 07:00보다 뒤여야 한다(EVT_001 "회차 시작"은 이벤트가 아니라 회차 lifecycle이 맡는다, ADR-581). GDD EVT_002~010은 아직 올리지 않았다(M3). 테스트 이벤트 type은 `Test.` 접두사를 쓴다.
+- 회차의 초기 예정 이벤트는 `LoopDefinition`의 `ScheduledEventDefinition` 목록으로 정의하고, `InitialWorldBuilder`가 07:00 초기 세계에 등록한다. 시각은 07:00보다 뒤여야 한다(EVT_001 "회차 시작"은 이벤트가 아니라 회차 lifecycle이 맡는다, ADR-581). GDD EVT_002~010은 원문 행만 `MainScenarioEvents`에 있고 일정에는 올리지 않았다(7.22절, ADR-599). 테스트 이벤트 type은 `Test.` 접두사를 쓴다.
 
 ## 7.11 Session·Loop와 능력 선택 (ADR-581, ADR-582)
 
@@ -305,7 +305,7 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 부상 NPC의 Command는 접수와 실행 때 ActorIncapacitated로 거부하며 일과/사회 operation도 재검증한다. 새 회차는 부상과 진행 상태를 초기 정의로 돌린다. 회복·병원·일정 override·약속 변경은 후속이다.
 - 등록된 화분의 위치·unit quaternion·선속도·각속도·진행 상태를 세계가 저장한다. adapter는 현재 binding에서 이를 한 번 복원하고 실제 결과를 보고한다. GameClock 배율을 물리 속도/중력에 곱하지 않는다. NPC collider는 논리 PositionAt만 따라간다.
 - 저장 서비스는 안정 경계에서 현재 adapter의 checkpoint를 제출/처리한 뒤 capture한다. 오래된 provider는 무시하며 capture 실패로 이전 저장을 덮어쓰지 않는다. snapshot/prediction의 복사 경로는 실제 adapter를 호출하지 않는다.
-- 세계 스키마는 ADR-597에서 6으로 올렸다(7.20). 새 payload codec과 Capture/Restore/Validate를 함께 유지한다.
+- 세계 스키마는 ADR-597에서 6으로, ADR-599에서 7로 올렸다(7.20·7.22). 새 payload codec과 Capture/Restore/Validate를 함께 유지한다.
 - NoPhysics 예측에 물리 미결 결과가 있으면 PhysicsUnavailable로 표시한다. 실제 세계와 mutable 상태·provider를 공유하거나 피해/회피·사적 지식을 결과에 지어내지 않는다. 화면 밖/LOD 물리·별도 예측 물리 장면은 아직 없다.
 
 ## 7.20 치료·일정 override·약속·인과 trace (ADR-597)
@@ -315,7 +315,7 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 부상 NPC는 자기 부상에 대한 `CareRequestCommand`만 접수된다. 이송·치료는 시간이 걸리는 논리 행동이며 순간이동·예정 시각만의 자동 완치를 만들지 않는다. 회복은 치료 완료를 건강 모듈이 재검증한 뒤 기록하며 부상 이력은 지우지 않는다.
 - 원래 `NpcRoutineDefinition`은 바꾸지 않고 회차 상태 `NpcScheduleOverride`로 복귀 단계의 출발점·이동 시간만 바꾼다. 놓친 약속이나 끝난 행동을 되돌리지 않는다.
 - 약속 성립/불발은 실제 시각·위치·상태로만 판정한다. 상대의 부상·병원·미열람 내용을 다른 NPC에게 공개하지 않는다. 자료 전달은 기존 전송/전달/읽기 경로를 쓴다.
-- 현재 세계 스키마 6, 세션 2, simulation/file format 1이다. 세계 1~5·세션 1은 Unsupported이며 마이그레이션은 없다. 세션 복원 시 trace의 실행 순번이 loop ExecutionSequence보다 크면 거부한다.
+- 5단계 기준 세계 스키마 6, 세션 2, simulation/file format 1이었다. 7단계에서 세계 7이 되었다(7.22). 이전 세계·세션 1은 Unsupported이며 마이그레이션은 없다. 세션 복원 시 trace의 실행 순번이 loop ExecutionSequence보다 크면 거부한다.
 - 목격·구조 신뢰·소문·일반 긴급 행동 중재는 아직 없다. 지어내지 말고 새 ADR로 제안한다.
 
 ## 7.21 전용 플레이 장면과 장면별 시작 정의 (ADR-598)
@@ -326,6 +326,18 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 화분처럼 `FallingHazardAdapter`가 있는 물체에는 `PhysicsObservationReporter`를 붙이지 않는다(물리 권한은 하나).
 - `DebugWorldOverlay`/`DebugWorldReport`는 실제 세계를 읽기만 하는 Editor/Development 개발 도구다(F3, `Debug.isDebugBuild`). 게임 UI나 NPC·플레이어 지식 경로로 쓰지 않는다.
 - PlayMode에서 장면을 Editor Play처럼 열 때는 장면을 Single로 연 뒤 `EditorPlayBootstrap.EnsureBootstrapper(testRunActive: false)`를 부른다(Bootstrap 장면을 먼저 열면 테스트 방 정의가 된다). 게임 시간은 물리 낙하 구간 밖에서만 빨리 돌린다.
+
+## 7.22 조건부 예정 사건과 정식 사건 정의 (ADR-599)
+
+- 실제 세계 상태로 열리거나 미뤄지는 사건은 `ScheduledEventDefinition.Conditions`(`EventConditionPolicy`: 참여자 역할, 전제조건, 취소 조건, window, retry)로 정의한다. 조건은 `EventConditionDefinition`의 순수 읽기이며 믿음·관찰자 지식·TruthCatalog를 읽지 않는다. 새 조건 종류는 해당 상태를 가진 모듈의 사실만 읽게 추가하고 Unavailable/Error를 충족으로 보지 않는다.
+- 평가는 phase 4에서 handler 전에 gate(`RegisterEventGate`, type당 하나)가 한다. 순서는 Error → Faulted, 취소 조건 충족 → Cancelled, 전제조건 모두 충족 → 실행, 그 밖에는 window 끝까지 retry 간격으로 연기, 끝나면 Expired. 평가 기록과 연기·완료·trace는 한 change이다. gate는 읽기만 하고 commit·Command 제출을 하지 않는다.
+- gate는 `LoopRuntime` 생성자의 `ConditionalEventService`가 정의에서 등록한다(예측 sandbox 동일 규칙). 조건부 type의 정의는 회차 정의에 하나만 두고, 참여자는 주인공 또는 초기 Actor여야 한다.
+- 취소·만료는 `Event.Conditions` trace로 남는다(부모는 막은 참여자의 최근 확정 노드). 대기는 trace를 쓰지 않는다. `TestTraceOnlyEffect`(성립 = `EventHeld` trace만)는 테스트 fixture 전용이다. 정식 사건에 효과 없는 성립을 기록하지 않는다.
+- `ScheduledEventStatus`·`ScheduledEventOutcome`·`WorldRuleViolation`의 기존 번호는 바꾸지 않는다. 추가: Expired 5, ConditionCancelled 5·WindowExpired 6·ConditionFault 7, EventEvaluationMismatch 57.
+- 현재 세계 스키마 7(`ScheduledEventData.LastEvaluation`), 세션 2, simulation/file format 1이다. 세계 1~6은 Unsupported, 마이그레이션 없음. 평가와 상태·결과가 맞지 않는 저장은 복원 검증에서 거부한다.
+- 정식 콘텐츠 ID(2026-12-08 사용자 결정): NPC_0nn → EntityId nn(2~16, `MainScenarioCast`). NPC_004(실제 서이현)는 Actor로 만들지 않는다. 아직 메인 회차의 Actor가 아니다.
+- `MainScenarioEvents`의 EVT_002~010은 GDD 10.4 행(ID·기본 시각·이름·변화 조건 예시 메모·이름이 적힌 참여자)이며 `Unauthored`이다. 장소·조건·효과가 작성되기 전에는 어떤 회차 일정에도 올리지 않는다. EVT_010 사고는 M4에서 정한다. 행을 바꾸면 `MainScenarioEventsTests`의 원문 대조 값도 함께 고친다.
+- 새 테스트 `ConditionalEventTests`·`MainScenarioEventsTests`도 headless에 같은 소스로 링크한다. 공유 테스트에서 `Assert.Throws`는 NUnit 3/4 overload가 모호하므로 테스트 안의 `Throws<T>` helper를 쓴다.
 
 ## 8. Windows 빌드 (ADR-571)
 
