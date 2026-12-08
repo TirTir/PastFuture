@@ -81,6 +81,7 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - headless 프로젝트는 Domain/Application의 Unity 소스를 그대로 컴파일한다. 소스를 복사하지 않는다. 엔진 무관 asmdef를 새로 만들면 대응하는 `Tools/Headless/*.Headless.csproj`도 같은 변경에서 추가한다.
 - `PastFuture.Infrastructure.Headless`는 Infrastructure의 `Persistence/**`만 컴파일한다(NuGet Newtonsoft.Json 13.0.2 = 패키지 3.2.1의 Json.NET, ADR-588). 그 폴더의 코드는 엔진을 참조하지 않는다.
 - NUnit의 `Assume` 실패(Inconclusive)는 `dotnet test` 합계에 들어가지 않고 `건너뜀`/`Skipped` 줄로만 나온다. .NET으로 돌릴 때는 그 줄도 확인한다.
+- M3 `NpcRoutineTests`는 EditMode의 같은 소스를 headless 프로젝트에서 링크해 실행한다(ADR-593). Unity NUnit 3와 headless NUnit 4 모두에서 컴파일되어야 한다.
 
 ## 6. Git
 
@@ -259,6 +260,63 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 예측에서 내보낼 관찰 종류를 늘릴 때는 실제 사실이 새지 않는지 테스트를 같이 더한다(`PredictionSandboxTests`).
 - AB_001 실험 코드(`LocalTimeExperimentTests`의 `LocalTimeControl`)는 테스트 전용이다. 제품 코드로 옮기지 않는다. 물체별 시간은 Domain 시간 정책을 정한 뒤 새로 만든다. `Time.timeScale`은 쓰지 않는다.
 - 물리를 수동으로 진행하는 테스트(`SimulationMode.Script`)는 끝날 때 원래 모드로 되돌린다.
+
+## 7.16 NPC 기본 일과와 논리 이동 (ADR-593)
+
+- NPC 정의는 `LoopDefinition.Npcs`에 둔다. Actor는 `InitialActors`에 등록되어 있어야 하며 Actor·routine id를 중복하지 않는다. `InitialWorldBuilder`가 `NpcOperations.Initialize`로 초기 세계에 넣는다.
+- 실제 상태는 `RuntimeWorldState.Npcs`가 소유한다. 위치는 `NpcState.PositionAt(GameTime)`로 읽는다. GameObject 위치나 프레임 누적 위치를 두 번째 권위 상태로 만들지 않는다.
+- 신규 판단은 phase 5에서 `Npc.BeginRoutineStep` Command를 제출하고 다음 simulation 경계 phase 2에서 처리한다. frame pass는 신규 NPC 판단을 하지 않는다. 같은 NPC의 대기 Command를 중복 제출하지 않는다.
+- 이미 시작된 이동·활동 완료는 phase 1의 `INpcSimulationWork`/`NpcActionContext`로 coordinator가 commit한다. 이는 7.6·7.9의 추가 경로이며 일반 서비스의 직접 commit이나 새 행동 시작 경로로 쓰지 않는다. heartbeat 사이에도 NPC 경계를 정확히 처리한다.
+- 사망 시 이동 중단은 `HealthOperations.ConfirmDeath`와 같은 transaction이다. 다음 프레임의 view에서 멈추는 방식으로 구현하지 않는다. `Close()`는 NPC work도 제거한다.
+- M3 1단계에서 세계 저장 스키마 2에 NPC 상태·이동 구간을 추가했다. 현재 버전과 지식·통신 추가 계약은 7.17절을 따른다.
+- `NpcRoutineService`는 `LoopRuntime`에서 생성해 예측에도 연결한다. 예측 가정은 `NoPlayerCommands`이다(기존 NoCommands 변경). NPC 일과 Command는 sandbox 안에서 실행되며 내부 일과를 플레이어 관찰로 공개하지 않는다.
+- `NpcRoutineTestContent`(NPC 900301·900302)는 명시적으로 고르는 fixture이다. Bootstrap에는 연결하지 않았다. 논리 경로·지속시간은 정식 도시의 이동 정책이 아니며 NavMesh·목격·Utility·관계·부상은 이후이다.
+
+## 7.17 관찰·주장·메시지와 계승 지식 (ADR-594)
+
+- `ObservationRecord`, `ClaimRecord`, 획득 `KnowledgeRecord`를 구분한다. 직접 관찰은 현재 NPC의 실제 자기 도착 위치뿐이다. 목격·TruthCatalog를 임의로 연결하지 않는다. `Knowledge.Assert`의 명시적 주장은 Unverified이며 진실 판정이 아니다.
+- 구조화된 지식은 owner/claim 단위로 저장한다. 같은 key의 여러 출처·상충하는 주장과 공통 root를 유지한다. 기존 `TryGet(owner,key)`는 최초 획득이다. `KnowledgeOperations.Learn`은 legacy 테스트/debug key-only 경로(Unverified, ClaimId=0)이다. 실제 관찰·전달은 `ClaimOperations`/`CommunicationOperations`를 쓴다(7.13절의 추가 경로).
+- NPC/플레이어는 `KnowledgeAgent.Reader`·`Inbox`·`Past`를 사용한다. 현재 claim view에는 private root·parent·원본 관찰을, 미열람 inbox에는 내용을 노출하지 않는다. facade의 Send/Read는 owner/world에 묶인 view만 받고 이전 회차·세대의 view를 거부한다. 관리용 store/snapshot을 UI 데이터로 쓰지 않는다.
+- `Communication.Send`는 sender의 실제 획득을 검증하고 메시지와 미래 전달 이벤트를 같은 transaction에 넣는다. 전달은 지식을 주지 않는다. 수신자의 Read·Reported 주장·획득을 원자적으로 처리하며 재읽기는 no-op이다. 발신자가 전송 후 사망해도 전달하고, 수신자가 전달 전에 사망하면 Failed이다.
+- 전달 payload는 `MessageDeliveryPayload`이며 기본 codec에 등록한다. 규칙은 `LoopRuntime`의 `KnowledgeService`에서 등록해 sandbox도 같은 관찰·전달을 실행한다. sandbox의 지식·메시지를 실제 세계로 가져오지 않는다.
+- M3 2단계에서 세계 스키마 3·세션 스키마 2에 출처 graph·획득·메시지를 추가했다. 현재 버전과 NPC 판단·기억·관계 추가 계약은 7.18절을 따른다.
+- 계승 지식은 origin session/loop의 값 사본이다. 주인공만 `Past`에서 읽으며 현재 확인으로 승격하지 않는다. NPC는 회차 전의 정보·수신함을 받지 않는다. 과거 claim/message id를 현재 참조로 쓰지 않는다.
+- `KnowledgeChannel` 기존 1~4 값은 유지한다. temporal scope와 occurrence time, DirectObservation/Reported/Unverified를 분리하며 신뢰도 점수·belief·법적 입증을 지어내지 않는다.
+- 현재 메시지는 논리적인 단일 주소 지정 채널이다. 실제 휴대폰·망 상태·목격·대화/읽기 AI·UI·관계·Utility는 후속이다. `KnowledgeFlowTests`도 headless에 같은 소스로 링크한다.
+
+## 7.18 NPC 판단·경험 기억·방향별 신뢰 (ADR-595)
+
+- `NpcRoutineDefinition.Social`은 선택적 불변 프로필이다. null은 기존 일과 동작을 유지한다. 목표·공개 규칙·초기 방향별 신뢰·utility·cooldown은 정의에 두고 실제 상태는 `RuntimeWorldState.NpcSocial`에 둔다. 수치는 현재 fixture용 잠정값이다.
+- `NpcSocialDecisionService`는 본인의 KnowledgeAgent와 NpcSocialReader에서 아는 정보만 사용한다. 미열람 body·다른 사람의 기억/관계·숨은 실제 출처·TruthCatalog를 후보 판단에 쓰지 않는다. peer의 숨은 사망은 실제 시도 전 후보에서 걸러 알게 하지 않는다.
+- phase 5에서 점수와 안정적인 동점 순서로 고른 뒤 Command를 제출한다. 이미 이동/활동 중이면 완료 후 판단하고 cooldown을 지킨다. 실행 시 생존·점유·시각·신뢰·본인의 획득·목표/응답 상태를 재검사한다. frame pass에 신규 판단을 넣지 않는다.
+- 메시지의 `ReplyToMessageId`는 실제로 읽은 반대 방향의 기존 메시지만 참조한다. 전달·읽기·저장/복원에서 유지한다. 읽지 않은 답장과 관련 없는 정보는 협력 목표 완료나 신뢰 보상이 아니다.
+- 실제 NPC 읽기와 같은 transaction에 경험 기억을, 해당 요청자의 답장 읽기에 목표 완료와 owner→peer 신뢰 변화를 넣는다. 반복 읽기·완료 후 추가 메시지는 보상을 반복하지 않는다. 응답 송신자는 자기 송신 경험만 기억한다. Reported를 진실/직접 확인으로 승격하지 않는다.
+- NPC memory/goal/relationship은 `NpcSocialReader`로 owner 범위에서 조회한다. 관리용 검증 목록과 snapshot을 NPC 판단이나 UI에 전달하지 않는다. 사망 시 진행 중 목표는 Abandoned이며 새 회차에서는 기억·목표 진행·응답을 초기화하고 seed 신뢰로 돌아간다.
+- M3 3단계에서 세계 스키마 4·세션 2에 이 상태를 추가했다. 현재 버전과 실제 화분 사고의 저장 계약은 7.19절을 따른다. mind/cooldown·목표·기억·관계·응답·reply 참조와 각 allocator를 함께 저장하고 실제 경험과 보상 연결을 검증한다.
+- 동일 규칙은 LoopRuntime에서 연결되어 sandbox에서도 실행된다. 실제 mutable 상태를 공유하거나 private 경험을 예지 결과로 공개하지 않는다. 새 테스트 `NpcSocialTests`도 headless에 동일 소스로 링크한다.
+- 기본 Bootstrap·정식 NPC/EVT는 그대로다. `NpcSocialTestContent`는 명시적 테스트 정의이다. 일반 감정·belief·목격·대화 UI·긴급 중단·물리 사고는 후속이다.
+
+## 7.19 실제 화분 낙하·접촉 부상과 물리 checkpoint (ADR-596)
+
+- `LoopDefinition.FallingHazards`는 명시적인 테스트 정의이며 초기 세계에서 물건·질량·body·낙하 예정 이벤트를 함께 만든다. 기본 Bootstrap·M1 씬·정식 NPC/EVT를 이 fixture로 바꾸지 않는다.
+- 낙하 이벤트는 ReleaseRequested까지만 기록한다. 실제 낙하와 접촉은 `FallingHazardAdapter`가 실행하고 `FallingHazardObservation`을 PhysicsAdapter Command로 제출한다. 능력 발동·이벤트 완료만으로 부상이나 구조 성공을 만들지 않는다.
+- 추가 물리 관측 경로는 session/loop/execution generation·확정 게임 시각·바인딩·화분별 순번·release event 원인을 접수/실행 때 검증한다. 기존 M1 PhysicsObservation 생성자와 일반 정지 위치 경로는 유지한다. 관측 순서와 시간·source/target·물건 배치를 다시 확인한다.
+- 부상은 실제 유효 NPC 접촉과 잠정 충돌 기준으로만 적용하며 `(hazard, actor)`의 피해 원장과 위치/일과 중단을 같은 transaction에 넣는다. collider episode와 피해 소비는 분리한다. 반복 접촉·여러 collider·복원 후 재보고로 피해를 중복 적용하지 않는다. 사망·지식/목격·신뢰 변화로 자동 승격하지 않는다.
+- 부상 NPC의 Command는 접수와 실행 때 ActorIncapacitated로 거부하며 일과/사회 operation도 재검증한다. 새 회차는 부상과 진행 상태를 초기 정의로 돌린다. 회복·병원·일정 override·약속 변경은 후속이다.
+- 등록된 화분의 위치·unit quaternion·선속도·각속도·진행 상태를 세계가 저장한다. adapter는 현재 binding에서 이를 한 번 복원하고 실제 결과를 보고한다. GameClock 배율을 물리 속도/중력에 곱하지 않는다. NPC collider는 논리 PositionAt만 따라간다.
+- 저장 서비스는 안정 경계에서 현재 adapter의 checkpoint를 제출/처리한 뒤 capture한다. 오래된 provider는 무시하며 capture 실패로 이전 저장을 덮어쓰지 않는다. snapshot/prediction의 복사 경로는 실제 adapter를 호출하지 않는다.
+- 세계 스키마는 ADR-597에서 6으로 올렸다(7.20). 새 payload codec과 Capture/Restore/Validate를 함께 유지한다.
+- NoPhysics 예측에 물리 미결 결과가 있으면 PhysicsUnavailable로 표시한다. 실제 세계와 mutable 상태·provider를 공유하거나 피해/회피·사적 지식을 결과에 지어내지 않는다. 화면 밖/LOD 물리·별도 예측 물리 장면은 아직 없다.
+
+## 7.20 치료·일정 override·약속·인과 trace (ADR-597)
+
+- phase 3(상태 반응)은 `IStateReactionWork`로 등록하고 `StateReactionContext`로 phase 3에서 한 번만 commit한다. 지난 phase로 돌아가지 않으며 새 NPC 판단은 phase 5 Command로만 만든다. 새 규칙은 `LoopRuntime` 생성자에서 등록한다.
+- 인과 기록은 `CausalTraceOperations.Record`를 효과와 같은 change set에 넣는다. occurrence key로 중복을 막고, 부모는 이미 확정된 이전 노드만 쓴다. trace는 관리/테스트용 실제 세계 기록이며 NPC 판단·플레이어 UI·지식 facade에 넘기지 않는다.
+- 부상 NPC는 자기 부상에 대한 `CareRequestCommand`만 접수된다. 이송·치료는 시간이 걸리는 논리 행동이며 순간이동·예정 시각만의 자동 완치를 만들지 않는다. 회복은 치료 완료를 건강 모듈이 재검증한 뒤 기록하며 부상 이력은 지우지 않는다.
+- 원래 `NpcRoutineDefinition`은 바꾸지 않고 회차 상태 `NpcScheduleOverride`로 복귀 단계의 출발점·이동 시간만 바꾼다. 놓친 약속이나 끝난 행동을 되돌리지 않는다.
+- 약속 성립/불발은 실제 시각·위치·상태로만 판정한다. 상대의 부상·병원·미열람 내용을 다른 NPC에게 공개하지 않는다. 자료 전달은 기존 전송/전달/읽기 경로를 쓴다.
+- 현재 세계 스키마 6, 세션 2, simulation/file format 1이다. 세계 1~5·세션 1은 Unsupported이며 마이그레이션은 없다. 세션 복원 시 trace의 실행 순번이 loop ExecutionSequence보다 크면 거부한다.
+- 목격·구조 신뢰·소문·일반 긴급 행동 중재는 아직 없다. 지어내지 말고 새 ADR로 제안한다.
 
 ## 8. Windows 빌드 (ADR-571)
 
