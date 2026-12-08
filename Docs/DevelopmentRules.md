@@ -318,6 +318,15 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 현재 세계 스키마 6, 세션 2, simulation/file format 1이다. 세계 1~5·세션 1은 Unsupported이며 마이그레이션은 없다. 세션 복원 시 trace의 실행 순번이 loop ExecutionSequence보다 크면 거부한다.
 - 목격·구조 신뢰·소문·일반 긴급 행동 중재는 아직 없다. 지어내지 말고 새 ADR로 제안한다.
 
+## 7.21 전용 플레이 장면과 장면별 시작 정의 (ADR-598)
+
+- 실행 중인 게임의 시작 정의는 `DevelopmentContent.StartupFor(활성 장면 이름)`이 정한다. `M3_CausalChain`만 `CausalChainPlayContent`(회차 시작 배율 1)이고 그 밖은 M1 테스트 방이다. 새 테스트 장면에 다른 정의가 필요하면 여기에 장면 이름을 더하고 EditMode `DevelopmentStartupTests`도 갱신한다.
+- 시작 배율은 새 회차를 시작할 때만 적용한다(`CompositionRoot.StartClock`). 불러온 회차는 저장된 배율을 유지한다. 게임 시간 배율에 `Time.timeScale`을 쓰지 않는다.
+- 테스트 장면은 builder(`M1TestSceneBuilder`, `M3CausalChainSceneBuilder`)가 만든다. 손으로 고치지 말고 builder를 고친 뒤 Unity로 다시 생성한다. 장면의 Entity ID·위치는 해당 fixture 정의와 맞아야 한다. Build 목록에는 넣지 않는다.
+- 화분처럼 `FallingHazardAdapter`가 있는 물체에는 `PhysicsObservationReporter`를 붙이지 않는다(물리 권한은 하나).
+- `DebugWorldOverlay`/`DebugWorldReport`는 실제 세계를 읽기만 하는 Editor/Development 개발 도구다(F3, `Debug.isDebugBuild`). 게임 UI나 NPC·플레이어 지식 경로로 쓰지 않는다.
+- PlayMode에서 장면을 Editor Play처럼 열 때는 장면을 Single로 연 뒤 `EditorPlayBootstrap.EnsureBootstrapper(testRunActive: false)`를 부른다(Bootstrap 장면을 먼저 열면 테스트 방 정의가 된다). 게임 시간은 물리 낙하 구간 밖에서만 빨리 돌린다.
+
 ## 8. Windows 빌드 (ADR-571)
 
 - Mac에서는 Windows **Mono** Development Build만 만든다. Windows IL2CPP는 Windows 호스트가 필요하다.
