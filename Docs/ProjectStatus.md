@@ -10,6 +10,7 @@
 - **M3 5단계 인과 연결**: 2026-12-08 ADR-597 승인 후 화분 부상 → 치료 요청·시간에 따른 이송/치료/회복 → 일정 override와 실제 복귀 이동 → 약속 성립/불발 → 자료 전송/전달/읽기, phase 3 상태 반응과 실제 인과 trace, 세계 v6 저장·회차·예측 격리를 구현했다(43452b5, ADR-597). 자동 검증 완료이며 목격·구조 신뢰·전용 플레이 장면은 후속이다.
 - **M3 6단계 전용 플레이 장면**: 2026-12-08 범위 승인("이 범위로 구현") 후 Editor 생성 장면 `M3_CausalChain`(NPC 2명·화분·약속 장소·병원 표시·1인칭 rig), 장면 이름별 시작 정의(`CausalChainPlayContent`, 낙하 07:00:30·배율 1), F3 개발용 overlay·Console 로그, 실제 장면 PlayMode 6개를 구현했다(8017c4e, ADR-598). 자동 검증 완료이며 직접 플레이(화분 조준·염력 개입·overlay)는 사용자 확인 대기이다.
 - **M3 7단계 조건부 예정 사건·정식 정의 테이블**: 2026-12-08 사용자 승인("권장안대로 구현") 후 참여자·전제조건·취소 조건·window로 실제 세계 상태에 따라 실행/대기/취소/만료되는 예정 사건(phase 4 gate, 평가 기록, trace, 세계 v7 저장, 예측 동일 규칙)과 NPC_002~016 고정 ID(2~16)·EVT_002~010 원문 행(Unauthored, 일정 미등록)을 구현했다(974f897, ADR-599). 자동 검증 완료이며 정식 사건의 장소·조건·효과, EVT_010 사고, 목격은 후속이다.
+- **M3 8단계 목격·통합 검증**: 2026-12-08 사용자 승인("권장안대로 진행") 후 거리·가림막 목격 규칙, 낙하·부상·염력 자극과 실제 목격자 관찰, 낙하 중 염력을 본 목격자의 구조 신뢰 +5(실제 부상 없을 때 한 번), 세계 v8 저장, 개입 3종 × 목격 배치 4종 행렬·무관 행동·저장/로드·예측 검증, 장면 구경꾼·벽을 구현했다(d6ed530, ADR-600). 자동 검증 완료이며 직접 플레이는 사용자 확인 대기이다.
 
 ## 1. 확인된 개발 환경 (2026-11-24~25 실측)
 
@@ -187,6 +188,7 @@
 - 위 표에 없는 Handover의 모든 Test ID는 NotRun이다.
 
 - 2026-12-08 M3 7단계(ADR-599, 974f897): 원래 프로젝트(Editor 꺼짐) batchmode. 기준 EditMode 463/463·headless 238/238. 수정 후 EditMode 500/500(463 + 새 36 + SAVE_T047 사례 1, `world 7` → `world 6`·`world 8`), PlayMode 71/71(PastFuture 69 + Input System 2, 새 PlayMode 없음), headless 274/274, 모두 실패/건너뜀/inconclusive 0·C# 경고/오류 0·exit 0. Handover ID 없음: `ConditionalEventTests` 19개 메서드·32 케이스, `MainScenarioEventsTests` 4개(공유). 로그 `m3-step7-baseline-editmode.*`, `m3-step7-editmode.*`, `m3-step7-playmode.*`, headless `m3-step7-{baseline-,}headless.trx`. 음성 확인 상세 ADR-599.
+- 2026-12-08 M3 8단계(ADR-600, d6ed530): 원래 프로젝트(Editor 꺼짐) batchmode. 기준은 ADR-599 결과(0591d82 = 974f897 코드)이며 다시 실행하지 않았다. 수정 후 EditMode 552/552(첫 실행 551/552: `DevelopmentStartupTests` NPC 수 기대값, 테스트 수정 후 재실행), PlayMode 72/72(71 + 새 1), headless 325/325, 모두 실패/건너뜀/inconclusive 0·C# 경고/오류 0·exit 0. Handover ID 없음: `WitnessTests` 49 케이스(공유), `PlayContent_WhoSeesTheRescuer_DependsOnWhereThePlayerStands` 2, PlayMode `TelekinesisDuringTheFall_FromTheSpawn_IsSeenByTheBystanderOnly_AndCreditsTheRescue`. 로그 `m3-step8-editmode.*`, `m3-step8-playmode.*`, `m3-step8-scene.log`. 음성 확인 headless 11종·Unity 1종(ADR-600).
 - 2026-12-08 M3 6단계(ADR-598, 8017c4e): 원래 프로젝트(Editor 꺼짐) batchmode. 장면 생성 exit 0. EditMode 463/463, PlayMode 첫 실행 70/71(기존 `UNITY_T010` 1개 실패: 1배 측정 1 step·0초) → 같은 소스로 해당 fixture 단독 3/3, 전체 재실행 71/71(PastFuture 69 + Input System 2), headless 238/238, 최종 모두 실패/건너뜀/inconclusive 0·C# 경고/오류 0·exit 0. 새 `CausalChainPlayContentTests` 4개(공유)·`DevelopmentStartupTests` 11개·`CausalChainScenePlayModeTests` 6개. 로그 `m3-step6-editmode.*`, `m3-step6-playmode-first.*`, `m3-step6-gameclock-recheck.*`, `m3-step6-playmode.*`. 음성 확인 상세 ADR-598.
 - 2026-12-08 M3 5단계(ADR-597, 43452b5): 원래 프로젝트(Editor 꺼짐) batchmode. 수정 후 EditMode 448/448, PlayMode 65/65(PastFuture 63 + Input System 2), headless 234/234, 모두 실패/건너뜀/inconclusive 0·C# 경고/오류 0·exit 0. 첫 실행의 Inconclusive 1(SAVE_T047 world 6이 현재 스키마)과 PlayMode 실패 1(transform 대신 body 위치를 읽어야 함)은 테스트를 고친 뒤 재실행. 새 공유 테스트 `CausalChainTests` 40개 + 기존 `CausalTraceTests` 30개 headless 링크, 실제 물리 PlayMode 2개, 음성 확인 10종. 로그 `m3-step5-editmode.*`, `m3-step5-playmode.*`, headless `m3-step5-headless.trx`.
 - 2026-12-08 M3 4단계(ADR-596, 43452b5): 원래 프로젝트 수정 전 EditMode 326/326·headless 114/114, 수정 후 EditMode 377/377·PlayMode 63/63(PastFuture 61 + Input System 2, 첫 전체 실행)·headless 164/164, 모두 실패/건너뜀 0·C# 경고/오류 0·exit 0. 실제 파일 저장/복원 중 낙하와 염력의 pose/velocity/control 및 같은 피해 결과 검증. 로그 `m3-step4-baseline-editmode.*`, `m3-step4-editmode.*`, `m3-step4-playmode.*`, headless `m3-step4-{baseline-,}headless.trx`.
@@ -240,11 +242,12 @@
 | 5. 치료·일정·약속·정보 전달의 인과 연결 | 자동 검증 완료 (43452b5) | ADR-597. EditMode 448/448, PlayMode 65/65, headless 234/234. 새 공유 테스트 40개(+기존 trace 30개 headless 링크), 실제 물리 PlayMode 2개, 음성 확인 10종. 세계 v6/세션 v2 |
 | 6. 전용 플레이 장면(`M3_CausalChain`), 장면별 시작 정의·배율 1, F3 overlay·Console 로그, 실제 장면 PlayMode | 자동 검증 완료 (8017c4e). 직접 플레이 NotRun | ADR-598. EditMode 463/463, PlayMode 71/71(재실행, 첫 실행 기존 UNITY_T010 1개 간헐 실패), headless 238/238. 새 테스트 21개, 음성 확인 |
 | 7. 조건부 예정 사건(참여자·전제/취소 조건·window·만료, 평가 기록·trace, 세계 v7)과 정식 정의 테이블(NPC_0nn → nn, EVT_002~010 Unauthored) | 자동 검증 완료 (974f897) | ADR-599. EditMode 500/500, PlayMode 71/71, headless 274/274. 새 공유 테스트 36개, 음성 확인 headless 10종·Unity 1종 |
-| 8. 통합 검증 | 미착수 | 시작 전 "목격 여부" 범위안을 먼저 제시(ADR-599 결정 4) |
+| 8. 목격 규칙(거리·가림막)·구조 신뢰 +5·세계 v8, 개입 3종 × 목격 배치 4종 통합 행렬, 무관 행동·저장/로드·예측, 장면 구경꾼·벽 | 자동 검증 완료 (d6ed530). 직접 플레이 NotRun | ADR-600. EditMode 552/552, PlayMode 72/72, headless 325/325. 새 테스트 52개, 음성 확인 headless 11종·Unity 1종 |
 
 - `NpcRoutineTestContent`·`NpcSocialTestContent`·`FallingPotTestContent`는 테스트에서 명시적으로 고르는 정의이다. Bootstrap·M1 방에는 NPC/화분을 붙이지 않았다. 6단계부터 `M3_CausalChain` 장면에서 Play하면 `CausalChainPlayContent`로 시작한다(ADR-598). Bootstrap 장면·M1 방은 그대로 테스트 방이다. 실제 Rigidbody 낙하·NPC collider·염력 개입은 PlayMode fixture이며 전용 플레이 장면·NavMesh·목격·정식 EVT는 후속이다.
-- 현재 세계 저장 스키마 v7, 세션 스키마 v2, simulation/file format v1이다(ADR-599, 사용자 승인). 이전 세계 v1~v6·세션 v1은 Unsupported이며 마이그레이션하지 않는다. 실제 사용자 저장은 수정하지 않았다.
+- 현재 세계 저장 스키마 v8, 세션 스키마 v2, simulation/file format v1이다(ADR-600, 사용자 승인). 이전 세계 v1~v7·세션 v1은 Unsupported이며 마이그레이션하지 않는다. 실제 사용자 저장은 수정하지 않았다.
 - `ConditionalEventTestContent`도 테스트에서 명시적으로 고르는 정의이다. `MainScenarioCast`·`MainScenarioEvents`는 데이터만이며 메인 회차의 Actor·일정에 넣지 않았다(ADR-599).
+- `WitnessTestContent`도 테스트에서 명시적으로 고르는 정의이다. 목격 반경 15 m·눈 1.6 m·몸 1.0 m·구조 신뢰 +5와 벽 배치는 잠정 fixture 값이다(ADR-600).
 - 현재 일과는 유한한 순서 목록이며 반복·일과 override·자원 경합은 없다. 좌표·지속시간은 fixture 값이며 정식 보행 속도 결정이 아니다.
 
 ## 5. 커밋 이력
@@ -299,6 +302,8 @@
 | 8017c4e | M3 6단계: 인과 흐름 전용 플레이 장면 `M3_CausalChain`, 장면별 시작 정의·배율 1, F3 개발용 overlay (ADR-598) |
 | 8aebaef | ADR-598, M3 6단계 기록과 커밋 이력 |
 | 974f897 | M3 7단계: 조건부 예정 사건(참여자·전제/취소 조건·window·만료, 평가 기록·trace), 세계 v7, NPC_0nn 고정 ID·EVT_002~010 원문 행(Unauthored) (ADR-599) |
+| 0591d82 | ADR-599, M3 7단계 기록과 커밋 이력 |
+| d6ed530 | M3 8단계: 목격 규칙(거리·가림막)·낙하/부상/염력 자극, 구조 신뢰 +5, 세계 v8, 통합 행렬, 장면 구경꾼·벽 (ADR-600) |
 
 ## 6. 이번 단계에서 정한 사항
 
@@ -308,8 +313,9 @@ ADR-563~571 ([ADR/README.md](ADR/README.md)).
 
 - M3 6단계(ADR-598) 자동 검증 완료(8017c4e). 직접 확인(사용자): Editor에서 `Assets/PastFuture/Scenes/Test/M3_CausalChain.unity`를 열고 Play → 07:00:30 전에 F로 화분을 잡아 옮기기/그대로 두기, F3 overlay와 `[PastFuture.Debug]` Console 로그, 약 4분 뒤 약속 결과(성립/불발), F5·F8, F9. PlayMode 첫 실행에서 기존 `UNITY_T010` 1회 간헐 실패(원인 미확인, 단독·재실행 통과, 수정 안 함).
 - M3 7단계(ADR-599) 자동 검증 완료(974f897). 정식 EVT_002~010은 원문 행만 있고(Unauthored) 장소·조건·효과·EVT_010 사고(M4)는 미작성이다. NPC_002~016은 ID만 예약했다.
-- M3 다음 작업: 8단계(통합 검증) 전에 M3 완료 기준의 "목격 여부" 범위안을 제시·승인받는다(ADR-599 결정 4). 현재 세계 v7/세션 v2이다. 목격(시야/가림)·구조자 식별·구조 신뢰/소문·경고·일반 긴급 행동 중재·범용 인과 규칙/cycle 처리·병원 장면/구급차·AtGameTime 외 Trigger·정식 사건 효과는 아직 없으며 이후 단계 상세는 임의로 확정하지 않는다. 기본 Bootstrap은 그대로다.
-- M3 1단계 저장 호환성 결정(2026-12-07 사용자 승인): 세계 v1 → v2, v1 Unsupported, 마이그레이션 없음. `NoCommands` 예측 가정은 NPC 일과 실행에 맞춰 `NoPlayerCommands`로 바뀌었다. 2단계는 추가 승인으로 세계 v3·세션 v2가 현재 형식이다(ADR-594). 3단계에서 세계 v4(ADR-595), 4단계 추가 승인으로 세계 v5(ADR-596), 5단계 승인(ADR-597)으로 세계 v6, 7단계 승인(ADR-599)으로 현재 세계 v7이며 세션 v2는 유지한다. 세계 v1~v6은 Unsupported, 마이그레이션 없음.
+- M3 8단계(ADR-600) 자동 검증 완료(d6ed530). 직접 확인(사용자): `M3_CausalChain`에서 Play → 스폰에 선 채 07:00:30 낙하 중 F로 화분을 잡기 → F3 overlay에 `Seen AnomalousMotion … NPC_Bystander(+actor)`와 `Rescue seen by …: trust … 55`, 송신자·수신자는 플레이어를 보지 못함. 벽 오른쪽 (2,0,2) 근처에서 하면 송신자·수신자만 본다.
+- M3 완료 기준 대조(Handover 4절): 실제 화분 사고·일정/약속/정보 변경(4·5단계), 비개입·개입·목격 여부·무관 행동(8단계 행렬), 저장/로드 일치(각 단계·8단계 11 시점) 모두 자동 검증됐다. M3는 6·8단계 직접 플레이 확인 전까지 닫지 않는다. 소문·신고·시선 방향·소리·일반 긴급 행동·정식 사건 효과·NPC_002~016 일과는 아직 없으며 이후 상세는 임의로 확정하지 않는다. 기본 Bootstrap은 그대로다.
+- M3 1단계 저장 호환성 결정(2026-12-07 사용자 승인): 세계 v1 → v2, v1 Unsupported, 마이그레이션 없음. `NoCommands` 예측 가정은 NPC 일과 실행에 맞춰 `NoPlayerCommands`로 바뀌었다. 2단계는 추가 승인으로 세계 v3·세션 v2가 현재 형식이다(ADR-594). 3단계에서 세계 v4(ADR-595), 4단계 추가 승인으로 세계 v5(ADR-596), 5단계 승인(ADR-597)으로 세계 v6, 7단계 승인(ADR-599)으로 세계 v7, 8단계 승인(ADR-600)으로 현재 세계 v8이며 세션 v2는 유지한다. 세계 v1~v7은 Unsupported, 마이그레이션 없음.
 
 - 이월: 실제 Windows 장비에서 빌드 실행 확인 (UNITY_T049). Windows 장비 없음 (2026-11-26). 장비를 확보하면 M1 이후 어느 시점에든 실행한다
 - M1 1~6단계의 자동 검증은 끝났다. M1 완료 기준 중 "조작 자연스러움"은 사람이 직접 플레이해야 하므로 M1은 아직 닫지 않는다. 다음 작업: M1_TestRoom 직접 플레이로 조작감과 E 줍기·놓기 확인 (사용자)

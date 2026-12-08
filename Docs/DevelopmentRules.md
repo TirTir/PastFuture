@@ -339,6 +339,17 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - `MainScenarioEvents`의 EVT_002~010은 GDD 10.4 행(ID·기본 시각·이름·변화 조건 예시 메모·이름이 적힌 참여자)이며 `Unauthored`이다. 장소·조건·효과가 작성되기 전에는 어떤 회차 일정에도 올리지 않는다. EVT_010 사고는 M4에서 정한다. 행을 바꾸면 `MainScenarioEventsTests`의 원문 대조 값도 함께 고친다.
 - 새 테스트 `ConditionalEventTests`·`MainScenarioEventsTests`도 headless에 같은 소스로 링크한다. 공유 테스트에서 `Assert.Throws`는 NUnit 3/4 overload가 모호하므로 테스트 안의 `Throws<T>` helper를 쓴다.
 
+## 7.23 목격 자극과 구조 신뢰 (ADR-600)
+
+- 목격은 `PerceptionProfile`(반경·눈/몸 높이·AABB 가림막)이 있는 회차에서만 돈다. 판정은 그 시각 NPC 논리 위치의 눈 → 자극 위치 선분이 반경 안이고 가림막을 지나지 않는가이다. 시선 방향·소리·주의는 아직 없다. 같은 규칙이 예측 sandbox에서도 돈다(`LoopRuntime` 생성자의 `WitnessService`).
+- 자극(`StimulusRecord`)은 그 사실을 쓰는 operation이 같은 change에서 기록한다(`FallingHazardOperations` 낙하·부상, `TelekinesisOperations.Begin` 이상 현상). 새로 볼 수 있는 현상을 추가하면 그 상태를 가진 operation에 자극 기록을 더하고, `PerceptionSnapshots` 검증과 테스트를 함께 고친다. MonoBehaviour나 Presentation이 자극·목격을 직접 쓰지 않는다.
+- 목격 결과는 ADR-594 관찰 경로(DirectObservation)로만 남긴다. 관찰 값에 능력 이름·TruthCatalog를 넣지 않는다. 목격자는 현상과 "근처에 있던 행위자"만 안다.
+- 구조 신뢰는 실제 결과(부상 없이 Settled)가 확정된 뒤, 낙하 중 이상 현상과 행위자를 모두 본 목격자마다 한 번만 준다. 기억 `RescueWitnessed`·신뢰·`RescuePerceived` trace는 한 change이며 복원 검증이 서로를 대조한다.
+- 플레이어 위치는 염력 Command의 `ObservedActorPosition`으로만 들어온다(세계에 플레이어 위치는 없다). 다른 Command에서 행위자 위치가 필요하면 같은 방식으로 Command에 싣고 검증 범위를 ADR에 적는다.
+- 장면의 가림막(`Witness_Wall`)은 builder가 만들고 content의 `OccluderBox`와 bounds가 같아야 한다(PlayMode 확인). 하나를 바꾸면 둘 다 바꾼다.
+- 현재 세계 스키마 8(`PerceptionData`), 세계 1~7 Unsupported, 마이그레이션 없음. `WorldEvent`·`WorldRuleViolation`·`NpcMemoryKind` 추가 번호: `PerceptionChanged` 36, `InvalidPerception` 58, `NpcMemoryKind.RescueWitnessed` 5. 기존 번호는 바꾸지 않는다.
+- `WitnessTests`도 headless에 같은 소스로 링크한다.
+
 ## 8. Windows 빌드 (ADR-571)
 
 - Mac에서는 Windows **Mono** Development Build만 만든다. Windows IL2CPP는 Windows 호스트가 필요하다.
