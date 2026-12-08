@@ -2,6 +2,8 @@ using System;
 using PastFuture.Domain.Commands;
 using PastFuture.Domain.Entities;
 using PastFuture.Domain.Loops;
+using PastFuture.Domain.Npcs;
+using PastFuture.Domain.Medical;
 using PastFuture.Domain.World;
 
 namespace PastFuture.Domain.Health
@@ -23,6 +25,22 @@ namespace PastFuture.Domain.Health
             }
 
             return new ConfirmDeathOperation(actor, causeKey, cause);
+        }
+
+        public static WorldOperation RecoverFromCare(EntityId actor,EntityId hazard)=>new RecoverOperation(actor,hazard);
+        private sealed class RecoverOperation:WorldOperation
+        {
+            private readonly EntityId _actor,_hazard;
+            public RecoverOperation(EntityId actor,EntityId hazard){_actor=actor;_hazard=hazard;}
+            internal override WorldRuleViolation Apply(RuntimeWorldState w,WorldOperationContext c)
+            {
+                if(w.Health.IsDead(_actor)||!w.Health.TryGetInjury(_actor,_hazard,out _)
+                    ||w.Health.TryGetRecovery(_actor,_hazard,out _)||!w.Care.TryGet(_actor,_hazard,out var care)
+                    ||care.Status!=CareStatus.Treating||care.DueAt>c.Time)return WorldRuleViolation.InvalidCare;
+                var recovery=new InjuryRecovery(_actor,_hazard,c.Time);w.Health.AddRecovery(recovery);
+                c.RecordUndo(()=>w.Health.RemoveRecovery(recovery));c.Emit(WorldEventType.ActorRecovered,_actor,_hazard);
+                return WorldRuleViolation.None;
+            }
         }
 
         private sealed class ConfirmDeathOperation : WorldOperation
@@ -55,6 +73,9 @@ namespace PastFuture.Domain.Health
                 health.Add(death);
                 context.RecordUndo(() => health.Remove(_actor));
                 context.Emit(WorldEventType.ActorDied, _actor);
+                NpcOperations.InterruptForDeath(world, context, _actor);
+                NpcSocialOperations.InterruptForDeath(world, context, _actor);
+                CareOperations.InterruptForDeath(world,context,_actor);
 
                 if (world.LoopState.Protagonist == _actor)
                 {

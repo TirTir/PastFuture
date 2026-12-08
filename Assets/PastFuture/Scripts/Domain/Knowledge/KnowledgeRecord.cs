@@ -33,12 +33,18 @@ namespace PastFuture.Domain.Knowledge
 
     /// <summary>
     /// Something an actor learned in the current loop (Handover 16-7 KnowledgeRecord, ADR-586 subset): owner, key,
-    /// channel, classification and acquisition time. Credibility, verification, provenance and beliefs come with M3.
+    /// channel, classification, acquisition time and optional structured claim/verification (ADR-594). Credibility and beliefs are later.
     /// Immutable.
     /// </summary>
     public sealed class KnowledgeRecord
     {
         public KnowledgeRecord(long id, EntityId owner, KnowledgeKey key, KnowledgeChannel channel, KnowledgeClassification classification, GameTime acquiredTime)
+            : this(id, owner, key, channel, classification, acquiredTime, 0, KnowledgeVerification.Unverified)
+        {
+        }
+
+        public KnowledgeRecord(long id, EntityId owner, KnowledgeKey key, KnowledgeChannel channel, KnowledgeClassification classification,
+            GameTime acquiredTime, long claimId, KnowledgeVerification verification)
         {
             if (id <= 0)
             {
@@ -51,6 +57,10 @@ namespace PastFuture.Domain.Knowledge
             Channel = channel;
             Classification = classification;
             AcquiredTime = acquiredTime;
+            if (claimId < 0 || !Enum.IsDefined(typeof(KnowledgeVerification), verification)
+                || (claimId == 0 && verification != KnowledgeVerification.Unverified)) throw new ArgumentException("Invalid knowledge source.");
+            ClaimId = claimId;
+            Verification = verification;
         }
 
         public long Id { get; }
@@ -64,6 +74,9 @@ namespace PastFuture.Domain.Knowledge
         public KnowledgeClassification Classification { get; }
 
         public GameTime AcquiredTime { get; }
+
+        public long ClaimId { get; }
+        public KnowledgeVerification Verification { get; }
 
         public override string ToString() => $"Knowledge#{Id} {Owner} {Key} ({Channel}, {Classification}) @{AcquiredTime}";
     }

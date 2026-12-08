@@ -6,8 +6,8 @@ namespace PastFuture.Domain.Knowledge
 {
     /// <summary>
     /// Change-set operations of knowledge (ADR-586). Only living actors learn; learning what one already knows in this
-    /// loop changes nothing (the first acquisition is kept). The real sources (observation, communication, documents)
-    /// arrive with M3; until then tests and debug tools use <c>Test.</c> keys.
+    /// loop changes nothing (the first acquisition is kept). This legacy key-only path remains unverified for tests/debug;
+    /// structured observations/assertions and communication use ClaimOperations (ADR-594), not fabricated sources here.
     /// </summary>
     public static class KnowledgeOperations
     {

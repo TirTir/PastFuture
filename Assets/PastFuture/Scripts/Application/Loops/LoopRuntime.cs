@@ -1,6 +1,11 @@
 using System;
 using PastFuture.Application.Abilities;
 using PastFuture.Application.Simulation;
+using PastFuture.Application.Npcs;
+using PastFuture.Application.Knowledge;
+using PastFuture.Application.Physics;
+using PastFuture.Application.Medical;
+using PastFuture.Application.Appointments;
 using PastFuture.Domain.Entities;
 using PastFuture.Domain.Knowledge;
 using PastFuture.Domain.Loops;
@@ -79,6 +84,12 @@ namespace PastFuture.Application.Loops
             }
 
             Termination = new LoopTerminationService(Simulation);
+            Knowledge = new KnowledgeService(Simulation, InheritedKnowledge);
+            Care = new CareService(Simulation,Definition.CareProfiles);
+            SocialDecisions = new NpcSocialDecisionService(Simulation,Knowledge,Definition.Npcs);
+            Npcs = new NpcRoutineService(Simulation, Definition.Npcs,SocialDecisions);
+            FallingHazards = new FallingHazardService(this);
+            Appointments = new AppointmentService(Simulation,Knowledge,Definition.Appointments);
         }
 
         public SessionId Session { get; }
@@ -102,6 +113,13 @@ namespace PastFuture.Application.Loops
 
         /// <summary>Restart, debug death and the test accident (ADR-585).</summary>
         public LoopTerminationService Termination { get; }
+
+        public NpcRoutineService Npcs { get; }
+        public KnowledgeService Knowledge { get; }
+        public NpcSocialDecisionService SocialDecisions { get; }
+        public FallingHazardService FallingHazards { get; }
+        public CareService Care { get; }
+        public AppointmentService Appointments { get; }
 
         /// <summary>
         /// The session's inherited knowledge as it was when this loop started (ADR-586). What was learned in earlier

@@ -74,6 +74,8 @@ namespace PastFuture.Application.Simulation
         private readonly List<WorldEvent> _outbox = new List<WorldEvent>();
         private readonly List<Subscription> _subscribers = new List<Subscription>();
         private readonly List<ILifecycleWork> _lifecycleWork = new List<ILifecycleWork>();
+        private readonly List<INpcSimulationWork> _npcWork = new List<INpcSimulationWork>();
+        private readonly List<IStateReactionWork> _reactions=new List<IStateReactionWork>();
 
         private long _lastIssuedCommandId;
         private long _lastCommandSequence;
@@ -129,8 +131,8 @@ namespace PastFuture.Application.Simulation
         /// <summary>True after <see cref="Close"/>: the loop is no longer active.</summary>
         public bool IsClosed => _closed;
 
-        /// <summary>Command, event and lifecycle registrations, for leak checks (LOOP_T055).</summary>
-        public int RegistrationCount => _handlers.Count + _eventHandlers.Count + _lifecycleWork.Count;
+        /// <summary>Command, event, lifecycle and NPC registrations, for leak checks (LOOP_T055).</summary>
+        public int RegistrationCount => _handlers.Count + _eventHandlers.Count + _lifecycleWork.Count + _npcWork.Count + _reactions.Count;
 
         public int SubscriberCount => _subscribers.Count;
 
@@ -188,7 +190,7 @@ namespace PastFuture.Application.Simulation
                 return 0;
             }
 
-            if (HasExternalPending() || _outbox.Count > 0 || HasEventDueBy(Now) || HasLifecycleWork())
+            if (HasExternalPending() || _outbox.Count > 0 || HasEventDueBy(Now) || HasLifecycleWork() || HasReactionWork(Now))
             {
                 RunBoundary(Now, framePass: true);
             }
@@ -197,9 +199,11 @@ namespace PastFuture.Application.Simulation
             while (processed < MaxHeartbeatsPerTick && !IsFinal && _clock.CanAdvanceHeartbeat)
             {
                 var target = new GameTime(checked(Now.Milliseconds + GameClock.HeartbeatMilliseconds));
-                while (!IsFinal && _world.Schedule.TryPeekNext(out var next) && next.ScheduledTime < target)
+                var cursor = Now;
+                while (!IsFinal && TryGetNextBoundary(cursor, target, out var nextTime))
                 {
-                    RunBoundary(next.ScheduledTime, framePass: false);
+                    RunBoundary(nextTime, framePass: false);
+                    cursor = nextTime;
                 }
 
                 if (IsFinal)
@@ -231,6 +235,45 @@ namespace PastFuture.Application.Simulation
             }
 
             _lifecycleWork.Add(work);
+        }
+
+        public void RegisterStateReactionWork(IStateReactionWork work)
+        {
+            if(work==null)throw new ArgumentNullException(nameof(work));
+            if(_closed||_reactions.Contains(work))throw new InvalidOperationException("State reactions closed or already registered.");
+            _reactions.Add(work);
+        }
+        private bool HasReactionWork(GameTime time)
+        {foreach(var work in _reactions)if(work.HasWork(_world,time))return true;return false;}
+        private void RunStateReactions(GameTime time)
+        {
+            foreach(var work in _reactions)
+            {
+                if(!work.HasWork(_world,time))continue;
+                _activeWork=work.Name;
+                try{work.React(new StateReactionContext(this,++ExecutionSequence));}
+                catch(Exception e){_faults.Add(e);}
+                finally{_activeWork=null;}
+            }
+        }
+
+        public void RegisterNpcWork(INpcSimulationWork work)
+        {
+            if (work == null) throw new ArgumentNullException(nameof(work));
+            if (_closed || _npcWork.Contains(work)) throw new InvalidOperationException("NPC work is closed or already registered.");
+            _npcWork.Add(work);
+        }
+
+        private bool TryGetNextBoundary(GameTime after, GameTime target, out GameTime next)
+        {
+            next = target;
+            if (_world.Schedule.TryPeekNext(out var scheduled) && scheduled.ScheduledTime < next) next = scheduled.ScheduledTime;
+            foreach (var work in _npcWork)
+            {
+                var due = work.NextBoundaryAfter(after);
+                if (due.HasValue && due.Value > after && due.Value < next) next = due.Value;
+            }
+            return next < target;
         }
 
         /// <summary>Registers the handler for one scheduled event type. One handler per type.</summary>
@@ -323,7 +366,7 @@ namespace PastFuture.Application.Simulation
                 return new CommandSubmission(CommandSubmissionStatus.Rejected, id, CommandRejection.UnknownCommandType);
             }
 
-            var refusal = CheckActorAndLoop(source, actor);
+            var refusal = CheckActorAndLoop(source, actor, payload);
             if (refusal != CommandRejection.None)
             {
                 return new CommandSubmission(CommandSubmissionStatus.Rejected, id, refusal);
@@ -414,6 +457,8 @@ namespace PastFuture.Application.Simulation
             _handlers.Clear();
             _eventHandlers.Clear();
             _lifecycleWork.Clear();
+            _npcWork.Clear();
+            _reactions.Clear();
             _outbox.Clear();
             foreach (var subscription in _subscribers.ToArray())
             {
@@ -426,6 +471,9 @@ namespace PastFuture.Application.Simulation
         internal WorldCommitResult CommitForCommand(WorldChangeSet changeSet) => CommitAndCollect(changeSet);
 
         internal WorldCommitResult CommitForLifecycle(WorldChangeSet changeSet) => CommitAndCollect(changeSet);
+
+        internal WorldCommitResult CommitForNpcAction(WorldChangeSet changeSet) => CommitAndCollect(changeSet);
+        internal WorldCommitResult CommitForStateReaction(WorldChangeSet changeSet) => CommitAndCollect(changeSet);
 
         internal void ReportFault(Exception fault) => _faults.Add(fault ?? throw new ArgumentNullException(nameof(fault)));
 
@@ -457,6 +505,7 @@ namespace PastFuture.Application.Simulation
                 RunLifecycleWork();
 
                 CurrentPhase = SimulationPhase.ActionsAndObservations;
+                RunNpcWork(time, complete: true);
                 foreach (var command in arrived)
                 {
                     if (command.Source == CommandSource.PhysicsAdapter)
@@ -474,11 +523,18 @@ namespace PastFuture.Application.Simulation
                     }
                 }
 
-                // Phase 3 (state reactions) has no work yet (Causality, M3).
+                CurrentPhase=SimulationPhase.StateReactions;
+                RunStateReactions(time);
                 CurrentPhase = SimulationPhase.ScheduledEvents;
                 RunDueEvents(time);
 
-                // Phases 5~7 (NPC decisions, follow-up, endings) have no work yet.
+                // Frame passes never introduce NPC decisions: render-frame splitting must not alter their timing.
+                if (!framePass && !IsFinal)
+                {
+                    CurrentPhase = SimulationPhase.NpcDecisions;
+                    RunNpcWork(time, complete: false);
+                }
+                // Phases 6~7 (follow-up, endings) have no work yet.
                 CurrentPhase = null;
                 Dispatch();
             }
@@ -489,13 +545,32 @@ namespace PastFuture.Application.Simulation
             }
         }
 
+        private void RunNpcWork(GameTime time, bool complete)
+        {
+            foreach (var work in _npcWork)
+            {
+                _activeWork = complete ? "NPC action completion" : "NPC decision";
+                try
+                {
+                    if (complete ? work.HasActionCompletions(time) : work.HasDecisions(time))
+                    {
+                        ExecutionSequence++;
+                        if (complete) work.CompleteActions(new NpcActionContext(this));
+                        else work.Decide(time);
+                    }
+                }
+                catch (Exception e) { _faults.Add(e); }
+                finally { _activeWork = null; }
+            }
+        }
+
         private void Process(CommandEnvelope command, SimulationPhase phase)
         {
             _pending.Remove(command);
             _pendingById.Remove(command.Id);
             var sequence = ++ExecutionSequence;
             var context = new CommandContext(this, command);
-            var refusal = CheckActorAndLoop(command.Source, command.Actor);
+            var refusal = CheckActorAndLoop(command.Source, command.Actor, command.Payload);
             if (refusal != CommandRejection.None)
             {
                 // Re-checked at processing: what was true at submission may no longer be (16-4).
@@ -545,7 +620,7 @@ namespace PastFuture.Application.Simulation
         /// Player and NPC Commands need a living Actor of this world and a loop that has not ended; other sources may name
         /// none, or an Actor.
         /// </summary>
-        private CommandRejection CheckActorAndLoop(CommandSource source, EntityId actor)
+        private CommandRejection CheckActorAndLoop(CommandSource source, EntityId actor,ICommandPayload payload)
         {
             var acting = source == CommandSource.Player || source == CommandSource.Npc;
             if (!actor.IsValid)
@@ -568,7 +643,9 @@ namespace PastFuture.Application.Simulation
                 return CommandRejection.LoopTerminated;
             }
 
-            return _world.Health.IsDead(actor) ? CommandRejection.ActorDead : CommandRejection.None;
+            if(_world.Health.IsDead(actor))return CommandRejection.ActorDead;
+            if(source==CommandSource.Npc&&_world.Health.IsIncapacitated(actor)&&!(payload is PastFuture.Application.Medical.CareRequestCommand))return CommandRejection.ActorIncapacitated;
+            return CommandRejection.None;
         }
 
         /// <summary>Phase 0: every registered lifecycle work that has work now, in registration order.</summary>

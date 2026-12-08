@@ -116,6 +116,7 @@ namespace PastFuture.Application.Prediction
                        maxHeartbeatsPerTick: 1))
             {
                 var simulation = sandbox.Simulation;
+                simulation.RestoreCounters(actual.Simulation.ExecutionSequence,0,actual.Simulation.LastIssuedCommandId,actual.Simulation.LastCommandSequence);
                 using (simulation.SubscribeWorldEvents(e => Observe(sandbox.World, e, observations)))
                 {
                     var target = source.Time + horizon;
@@ -159,6 +160,11 @@ namespace PastFuture.Application.Prediction
 
                 boundaries = simulation.BoundaryCount;
                 reached = simulation.Now;
+                if(status==PredictionStatus.Completed)
+                    foreach(var hazard in world.FallingHazards.GetAll())
+                        if(hazard.Status==PastFuture.Domain.Physics.FallingHazardStatus.ReleaseRequested
+                            ||hazard.Status==PastFuture.Domain.Physics.FallingHazardStatus.Falling)
+                            status=PredictionStatus.PhysicsUnavailable;
             }
 
             return new PredictionResult(

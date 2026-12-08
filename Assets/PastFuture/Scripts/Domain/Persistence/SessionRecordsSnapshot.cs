@@ -68,6 +68,7 @@ namespace PastFuture.Domain.Persistence
         public int Channel { get; set; }
 
         public int Classification { get; set; }
+        public PersistentClaimData[] Claims { get; set; }
     }
 
     /// <summary>
@@ -172,6 +173,8 @@ namespace PastFuture.Domain.Persistence
             var records = new List<PersistentKnowledgeData>();
             foreach (var record in store.Records)
             {
+                var claims = new List<PersistentClaimData>();
+                foreach (var claim in record.Claims) claims.Add(KnowledgeSnapshots.ToData(claim));
                 records.Add(new PersistentKnowledgeData
                 {
                     OriginSession = ToData(record.OriginSession),
@@ -180,6 +183,7 @@ namespace PastFuture.Domain.Persistence
                     Key = record.Key.Value,
                     Channel = (int)record.Channel,
                     Classification = (int)record.Classification,
+                    Claims = claims.ToArray(),
                 });
             }
 
@@ -195,13 +199,15 @@ namespace PastFuture.Domain.Persistence
                 foreach (var record in WorldSnapshot.Require(data, "persistent knowledge"))
                 {
                     WorldSnapshot.Require(record, "persistent knowledge record");
+                    var claims = new List<PersistentClaimSnapshot>();
+                    foreach (var claim in WorldSnapshot.Require(record.Claims, "inherited claims")) claims.Add(KnowledgeSnapshots.FromData(claim));
                     records.Add(new PersistentKnowledgeRecord(
                         SessionFromData(record.OriginSession),
                         new LoopId(record.OriginLoop),
                         new GameTime(record.AcquiredTime),
                         new KnowledgeKey(record.Key),
                         WorldSnapshot.Enum<KnowledgeChannel>(record.Channel),
-                        WorldSnapshot.Enum<KnowledgeClassification>(record.Classification)));
+                        WorldSnapshot.Enum<KnowledgeClassification>(record.Classification), claims));
                 }
 
                 var store = PersistentKnowledgeStore.Empty.Merged(records);

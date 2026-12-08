@@ -204,17 +204,25 @@ namespace PastFuture.Tests.EditMode.Persistence
             Assert.That(Snapshot(store.SessionDirectory), Is.EqualTo(files), "Nothing of the newer save is changed.");
         }
 
-        [Test]
-        public void SAVE_T047_AModuleOfAnotherSchema_IsNotLoaded()
+        [TestCase("world", 1)]
+        [TestCase("world", 2)]
+        [TestCase("world", 3)]
+        [TestCase("world", 4)]
+        [TestCase("world", 5)]
+        [TestCase("world", 7)]
+        [TestCase("session", 1)]
+        [TestCase("session", 3)]
+        public void SAVE_T047_AModuleOfAnotherSchema_IsNotLoaded(string module, int schema)
         {
             var store = Store();
             Assert.That(Commit(store, 0).IsCommitted, Is.True);
-            RecommitManifest(store, 1, m => m.Replace("\"Module\": \"world\",\n      \"SchemaVersion\": 1", "\"Module\": \"world\",\n      \"SchemaVersion\": 2"));
+            var currentSchema = module == "world" ? WorldSnapshot.SchemaVersion : SessionSnapshots.SchemaVersion;
+            RecommitManifest(store, 1, m => m.Replace($"\"Module\": \"{module}\",\n      \"SchemaVersion\": {currentSchema}", $"\"Module\": \"{module}\",\n      \"SchemaVersion\": {schema}"));
 
             var read = Store().LoadCurrent();
 
             Assert.That(read.Status, Is.EqualTo(SaveLoadStatus.Unsupported), read.ToString());
-            Assert.That(read.Error, Does.Contain("world"));
+            Assert.That(read.Error, Does.Contain(module));
         }
 
         [Test]

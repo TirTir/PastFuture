@@ -41,6 +41,29 @@ namespace PastFuture.Domain.Persistence
         public DeathData[] Deaths { get; set; }
 
         public KnowledgeStoreData Knowledge { get; set; }
+
+        public NpcData[] Npcs { get; set; }
+        public KnowledgeSourcesData KnowledgeSources { get; set; }
+        public CommunicationData Communication { get; set; }
+        public NpcSocialData NpcSocial { get; set; }
+        public FallingHazardData[] FallingHazards { get; set; }
+        public InjuryData[] Injuries { get; set; }
+        public CausalTraceData Causality { get; set; }
+        public CareData Care { get; set; }
+        public AppointmentData[] Appointments { get; set; }
+    }
+
+    public sealed class NpcData
+    {
+        public long Actor { get; set; }
+        public string Routine { get; set; }
+        public int StepCount { get; set; }
+        public int StepIndex { get; set; }
+        public int Status { get; set; }
+        public PositionData Origin { get; set; }
+        public PositionData Destination { get; set; }
+        public long StartedAt { get; set; }
+        public long EndsAt { get; set; }
     }
 
     public sealed class ContentVersionData
@@ -290,6 +313,8 @@ namespace PastFuture.Domain.Persistence
         public int Classification { get; set; }
 
         public long AcquiredTime { get; set; }
+        public long ClaimId { get; set; }
+        public int Verification { get; set; }
     }
 
     public sealed class KnowledgeStoreData

@@ -10,19 +10,19 @@ namespace PastFuture.Application.Simulation
         /// <summary>0: lifecycle and integrity: registered <see cref="ILifecycleWork"/> (the initial ability effect, ADR-582).</summary>
         Lifecycle = 0,
 
-        /// <summary>1: completion of running Actions and valid observations (physics Commands).</summary>
+        /// <summary>1: logical NPC action completion (ADR-593) and valid observations (physics Commands).</summary>
         ActionsAndObservations = 1,
 
         /// <summary>2: Commands accepted for this boundary.</summary>
         Commands = 2,
 
-        /// <summary>3: required state reactions. Nothing yet (Causality, M3).</summary>
+        /// <summary>3: required state reactions (care and appointments, ADR-597).</summary>
         StateReactions = 3,
 
         /// <summary>4: scheduled events (M2 step 3b).</summary>
         ScheduledEvents = 4,
 
-        /// <summary>5: new NPC decisions. Nothing yet.</summary>
+        /// <summary>5: NPC routine decisions submit Commands for the next boundary (ADR-593).</summary>
         NpcDecisions = 5,
 
         /// <summary>6: general follow-up. Nothing yet.</summary>

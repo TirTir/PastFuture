@@ -7,6 +7,7 @@ using PastFuture.Domain.Health;
 using PastFuture.Domain.Items;
 using PastFuture.Domain.Knowledge;
 using PastFuture.Domain.Loops;
+using PastFuture.Domain.Npcs;
 using PastFuture.Domain.Physics;
 using PastFuture.Domain.Scheduling;
 using PastFuture.Domain.Spatial;
@@ -49,7 +50,7 @@ namespace PastFuture.Domain.Persistence
     public static class WorldSnapshot
     {
         /// <summary>Schema of <see cref="WorldSnapshotData"/>. Increase it when a field changes.</summary>
-        public const int SchemaVersion = 1;
+        public const int SchemaVersion = 6;
 
         public static WorldSnapshotData Capture(RuntimeWorldState world, IScheduledEventPayloadCodec payloads)
         {
@@ -113,6 +114,15 @@ namespace PastFuture.Domain.Persistence
                 },
                 Deaths = CaptureDeaths(world.Health),
                 Knowledge = CaptureKnowledge(world.Knowledge),
+                Npcs = CaptureNpcs(world.Npcs),
+                KnowledgeSources = KnowledgeSnapshots.CaptureSources(world.KnowledgeSources),
+                Communication = KnowledgeSnapshots.CaptureMessages(world.Communication),
+                NpcSocial = NpcSocialSnapshots.Capture(world.NpcSocial),
+                FallingHazards = FallingHazardSnapshots.Capture(world.FallingHazards),
+                Injuries = FallingHazardSnapshots.CaptureInjuries(world.Health),
+                Causality = CausalTraceSnapshots.Capture(world.Causality),
+                Care = CareSnapshots.Capture(world),
+                Appointments = AppointmentSnapshots.Capture(world.Appointments),
             };
         }
 
@@ -288,6 +298,25 @@ namespace PastFuture.Domain.Persistence
                 }
             }
 
+            foreach (var npc in world.Npcs.GetAll())
+            {
+                if (!IsKind(world, npc.Actor, EntityKind.Actor) || npc.Actor == world.LoopState.Protagonist)
+                    errors.Add($"NPC {npc.Actor} is not a non-player actor.");
+                if (npc.StartedAt > world.LastCommitTime)
+                    errors.Add($"NPC {npc.Actor} started after the latest commit.");
+                if (world.Health.IsDead(npc.Actor) && npc.Status != NpcRoutineStatus.Interrupted && npc.Status != NpcRoutineStatus.Completed)
+                    errors.Add($"Dead NPC {npc.Actor} still has a routine.");
+                if (npc.Status == NpcRoutineStatus.Interrupted && (!world.Health.TryGetDeath(npc.Actor, out var npcDeath) || npcDeath.Time != npc.StartedAt)
+                    && !FallingHazardSnapshots.HasInjuryInterruption(world,npc) && !CareSnapshots.HasCareInterruption(world,npc))
+                    errors.Add($"NPC {npc.Actor} has no matching interruption cause.");
+            }
+
+            KnowledgeSnapshots.Validate(world, errors);
+            NpcSocialSnapshots.Validate(world, errors);
+            FallingHazardSnapshots.Validate(world,errors);
+            CausalTraceSnapshots.Validate(world, errors);
+            CareSnapshots.Validate(world, errors);
+            AppointmentSnapshots.Validate(world, errors);
             return errors;
         }
 
@@ -440,6 +469,25 @@ namespace PastFuture.Domain.Persistence
             }
 
             RestoreKnowledge(world.Knowledge, Require(data.Knowledge, "knowledge"));
+            KnowledgeSnapshots.RestoreSources(world.KnowledgeSources, data.KnowledgeSources);
+            KnowledgeSnapshots.RestoreMessages(world.Communication, data.Communication);
+            NpcSocialSnapshots.Restore(world.NpcSocial, data.NpcSocial);
+            FallingHazardSnapshots.Restore(world,data.FallingHazards,data.Injuries);
+            CausalTraceSnapshots.Restore(world.Causality, data.Causality);
+            CareSnapshots.Restore(world, data.Care);
+            AppointmentSnapshots.Restore(world.Appointments, data.Appointments);
+
+            foreach (var npc in Require(data.Npcs, "NPCs"))
+            {
+                Require(npc, "NPC");
+                var actor = new EntityId(npc.Actor);
+                if (world.Npcs.TryGet(actor, out _)) throw new SnapshotException($"NPC {actor} is listed twice.");
+                var origin = Require(npc.Origin, "NPC origin");
+                var destination = Require(npc.Destination, "NPC destination");
+                world.Npcs.Set(new NpcState(actor, npc.Routine, npc.StepCount, npc.StepIndex, Enum<NpcRoutineStatus>(npc.Status),
+                    new WorldPosition(origin.X, origin.Y, origin.Z), new WorldPosition(destination.X, destination.Y, destination.Z),
+                    new GameTime(npc.StartedAt), new GameTime(npc.EndsAt)));
+            }
 
             if (data.Revision < 0 || data.LastTransactionId < 0 || data.LastEventSequence < 0)
             {
@@ -448,6 +496,22 @@ namespace PastFuture.Domain.Persistence
 
             world.RestoreCounters(data.Revision, data.LastTransactionId, new GameTime(data.LastCommitTime), data.LastEventSequence);
             return world;
+        }
+
+        private static NpcData[] CaptureNpcs(NpcStore store)
+        {
+            var records = new List<NpcData>();
+            foreach (var npc in store.GetAll())
+            {
+                records.Add(new NpcData
+                {
+                    Actor = npc.Actor.Value, Routine = npc.Routine, StepCount = npc.StepCount, StepIndex = npc.StepIndex,
+                    Status = (int)npc.Status, StartedAt = npc.StartedAt.Milliseconds, EndsAt = npc.EndsAt.Milliseconds,
+                    Origin = new PositionData { X = npc.Origin.X, Y = npc.Origin.Y, Z = npc.Origin.Z },
+                    Destination = new PositionData { X = npc.Destination.X, Y = npc.Destination.Y, Z = npc.Destination.Z },
+                });
+            }
+            return records.ToArray();
         }
 
         private static ScheduleData CaptureSchedule(EventScheduleStore schedule, IScheduledEventPayloadCodec payloads)
@@ -868,6 +932,8 @@ namespace PastFuture.Domain.Persistence
                     Channel = (int)record.Channel,
                     Classification = (int)record.Classification,
                     AcquiredTime = record.AcquiredTime.Milliseconds,
+                    ClaimId = record.ClaimId,
+                    Verification = (int)record.Verification,
                 });
             }
 
@@ -876,12 +942,13 @@ namespace PastFuture.Domain.Persistence
 
         private static void RestoreKnowledge(KnowledgeStore knowledge, KnowledgeStoreData data)
         {
+            var ids = new HashSet<long>();
             foreach (var record in Require(data.Records, "knowledge records"))
             {
                 Require(record, "knowledge record");
                 var key = new KnowledgeKey(record.Key);
                 var owner = new EntityId(record.Owner);
-                if (knowledge.Knows(owner, key))
+                if (!ids.Add(record.Id) || (record.ClaimId == 0 && knowledge.Knows(owner, key)) || (record.ClaimId > 0 && knowledge.KnowsClaim(owner, record.ClaimId)))
                 {
                     throw new SnapshotException($"{owner} knows {key} twice.");
                 }
@@ -892,7 +959,7 @@ namespace PastFuture.Domain.Persistence
                     key,
                     Enum<KnowledgeChannel>(record.Channel),
                     Enum<KnowledgeClassification>(record.Classification),
-                    new GameTime(record.AcquiredTime)));
+                    new GameTime(record.AcquiredTime), record.ClaimId, Enum<KnowledgeVerification>(record.Verification)));
             }
 
             knowledge.RestoreNextId(data.NextId);

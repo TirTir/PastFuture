@@ -1,10 +1,15 @@
 using System;
 using PastFuture.Domain.Abilities;
+using PastFuture.Domain.Causality;
+using PastFuture.Domain.Medical;
+using PastFuture.Domain.Appointments;
 using PastFuture.Domain.Entities;
 using PastFuture.Domain.Health;
 using PastFuture.Domain.Items;
 using PastFuture.Domain.Knowledge;
 using PastFuture.Domain.Loops;
+using PastFuture.Domain.Npcs;
+using PastFuture.Domain.Communication;
 using PastFuture.Domain.Physics;
 using PastFuture.Domain.Scheduling;
 using PastFuture.Domain.Time;
@@ -62,6 +67,14 @@ namespace PastFuture.Domain.World
             LoopState = new LoopStateStore();
             Health = new HealthStore();
             Knowledge = new KnowledgeStore();
+            Npcs = new NpcStore();
+            KnowledgeSources = new KnowledgeSourceStore();
+            Communication = new CommunicationStore();
+            NpcSocial = new NpcSocialStore();
+            FallingHazards = new FallingHazardStore();
+            Causality = new CausalTraceStore();
+            Care = new CareStore();
+            Appointments = new AppointmentStore();
         }
 
         public SessionId Session { get; }
@@ -106,6 +119,16 @@ namespace PastFuture.Domain.World
 
         /// <summary>What actors learned in this loop (ADR-586). Knowledge kept across loops is the session's.</summary>
         public KnowledgeStore Knowledge { get; }
+
+        public NpcStore Npcs { get; }
+
+        public KnowledgeSourceStore KnowledgeSources { get; }
+        public CommunicationStore Communication { get; }
+        public NpcSocialStore NpcSocial { get; }
+        public FallingHazardStore FallingHazards { get; }
+        public CausalTraceStore Causality { get; }
+        public CareStore Care { get; }
+        public AppointmentStore Appointments { get; }
 
         /// <summary>Sequence number of the last committed world event, 0 before the first.</summary>
         public long LastEventSequence => _lastEventSequence;

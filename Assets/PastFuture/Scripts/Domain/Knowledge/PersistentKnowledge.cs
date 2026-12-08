@@ -21,6 +21,12 @@ namespace PastFuture.Domain.Knowledge
             KnowledgeKey key,
             KnowledgeChannel channel,
             KnowledgeClassification classification)
+            : this(originSession, originLoop, acquiredTime, key, channel, classification, null)
+        {
+        }
+
+        public PersistentKnowledgeRecord(SessionId originSession, LoopId originLoop, GameTime acquiredTime, KnowledgeKey key,
+            KnowledgeChannel channel, KnowledgeClassification classification, IEnumerable<PersistentClaimSnapshot> claims)
         {
             if (!originSession.IsValid || !originLoop.IsValid)
             {
@@ -38,6 +44,12 @@ namespace PastFuture.Domain.Knowledge
             Key = key;
             Channel = channel;
             Classification = classification;
+            var copy = new List<PersistentClaimSnapshot>(claims ?? Array.Empty<PersistentClaimSnapshot>());
+            var seen = new HashSet<long>();
+            foreach (var claim in copy)
+                if (claim == null || claim.Claim.Key != key || !seen.Add(claim.Claim.Id) || claim.AcquiredAt < acquiredTime)
+                    throw new ArgumentException("Invalid inherited claims.", nameof(claims));
+            Claims = copy.AsReadOnly();
         }
 
         public SessionId OriginSession { get; }
@@ -51,6 +63,8 @@ namespace PastFuture.Domain.Knowledge
         public KnowledgeChannel Channel { get; }
 
         public KnowledgeClassification Classification { get; }
+
+        public IReadOnlyList<PersistentClaimSnapshot> Claims { get; }
 
         public override string ToString() => $"{Key} from {OriginLoop} @{AcquiredTime} ({Channel}, {Classification})";
     }
@@ -75,6 +89,7 @@ namespace PastFuture.Domain.Knowledge
         public IReadOnlyList<PersistentKnowledgeRecord> Records => _records;
 
         public bool Contains(KnowledgeKey key) => Array.Exists(_records, r => r.Key == key);
+        public InheritedKnowledgeReader ForObserver(EntityId owner, EntityId protagonist) => new InheritedKnowledgeReader(this, owner, protagonist);
 
         /// <summary>Every record of <paramref name="key"/>, one per origin loop.</summary>
         public IReadOnlyList<PersistentKnowledgeRecord> GetByKey(KnowledgeKey key) => Array.FindAll(_records, r => r.Key == key);
@@ -91,9 +106,20 @@ namespace PastFuture.Domain.Knowledge
             }
 
             var projected = new List<PersistentKnowledgeRecord>();
+            var groups = new Dictionary<KnowledgeKey, List<KnowledgeRecord>>();
+            var keys = new List<KnowledgeKey>();
             foreach (var record in world.Knowledge.GetKnowledgeOf(owner))
             {
-                projected.Add(new PersistentKnowledgeRecord(world.Session, world.Loop, record.AcquiredTime, record.Key, record.Channel, record.Classification));
+                if (!groups.TryGetValue(record.Key, out var records)) { records = new List<KnowledgeRecord>(); groups.Add(record.Key, records); keys.Add(record.Key); }
+                records.Add(record);
+            }
+            foreach (var key in keys)
+            {
+                var records = groups[key];
+                var first = records[0];
+                var claims = new List<PersistentClaimSnapshot>();
+                foreach (var record in records) if (record.ClaimId > 0) claims.Add(PersistentClaimSnapshot.Capture(world, record));
+                projected.Add(new PersistentKnowledgeRecord(world.Session, world.Loop, first.AcquiredTime, key, first.Channel, first.Classification, claims));
             }
 
             return projected;

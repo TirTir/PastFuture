@@ -62,6 +62,9 @@ namespace PastFuture.Application.Commands
 
         /// <summary>This Command type is not accepted from that source (e.g. a debug death from the player).</summary>
         SourceNotAllowed = 13,
+
+        /// <summary>A fixture injury disables this NPC's actions until a later recovery rule exists.</summary>
+        ActorIncapacitated = 14,
     }
 
     /// <summary>What a handler reports back to the coordinator.</summary>

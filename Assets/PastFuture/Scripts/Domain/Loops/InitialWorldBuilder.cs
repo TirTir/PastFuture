@@ -3,6 +3,9 @@ using System.Collections.Generic;
 using PastFuture.Domain.Abilities;
 using PastFuture.Domain.Entities;
 using PastFuture.Domain.Items;
+using PastFuture.Domain.Npcs;
+using PastFuture.Domain.Physics;
+using PastFuture.Domain.Appointments;
 using PastFuture.Domain.Scheduling;
 using PastFuture.Domain.World;
 
@@ -54,6 +57,17 @@ namespace PastFuture.Domain.Loops
                 default:
                     change.Add(AbilitySelectionOperations.OfferNothing(loopDefinition.Protagonist));
                     break;
+            }
+
+            foreach (var npc in loopDefinition.Npcs) change.Add(NpcOperations.Initialize(npc));
+            foreach(var appointment in loopDefinition.Appointments)change.Add(AppointmentOperations.Initialize(appointment));
+
+            foreach (var hazard in loopDefinition.FallingHazards)
+            {
+                change.Add(EntityOperations.Register(hazard.Item,EntityKind.Item))
+                    .Add(ItemOperations.PlaceInWorld(hazard.Item)).Add(ItemOperations.DeclareMass(hazard.Item,hazard.Mass))
+                    .Add(FallingHazardOperations.Initialize(hazard))
+                    .Add(ScheduleOperations.Schedule(FallingHazardDefinition.EventType,hazard.Occurrence,hazard.ReleaseAt,0,new FallingHazardReleasePayload(hazard.Item)));
             }
 
             foreach (var initial in loopDefinition.InitialEvents)
@@ -143,7 +157,15 @@ namespace PastFuture.Domain.Loops
                 }
             }
 
-            var expectedEntities = 1 + loop.InitialActors.Count + (offers ? loop.Abilities.Count : 0);
+            var expectedEntities = 1 + loop.InitialActors.Count + (offers ? loop.Abilities.Count : 0) + loop.FallingHazards.Count;
+            if(world.FallingHazards.Count!=loop.FallingHazards.Count || world.Health.InjuryCount!=0) problems.Add("Invalid initial hazards/injuries.");
+            if (world.Npcs.Count != loop.Npcs.Count) problems.Add("NPC count differs from the definition.");
+            foreach (var npc in loop.Npcs)
+            {
+                if (!world.Npcs.TryGet(npc.Actor, out var state) || state.Routine != npc.Id || state.StepCount != npc.Steps.Count
+                    || state.StepIndex != 0 || state.Status != NpcRoutineStatus.Waiting || !state.Origin.Equals(npc.InitialPosition))
+                    problems.Add($"NPC {npc.Actor} is not in its defined initial state.");
+            }
             if (world.Entities.Count != expectedEntities)
             {
                 problems.Add($"expected {expectedEntities} entities, found {world.Entities.Count}");
@@ -187,7 +209,7 @@ namespace PastFuture.Domain.Loops
                 }
             }
 
-            if (world.Schedule.Count != loop.InitialEvents.Count)
+            if (world.Schedule.Count != loop.InitialEvents.Count + loop.FallingHazards.Count)
             {
                 problems.Add($"expected {loop.InitialEvents.Count} scheduled events, found {world.Schedule.Count}");
             }

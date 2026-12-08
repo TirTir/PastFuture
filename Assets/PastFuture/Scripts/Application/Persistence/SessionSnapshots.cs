@@ -17,7 +17,7 @@ namespace PastFuture.Application.Persistence
     public static class SessionSnapshots
     {
         /// <summary>Schema of <see cref="SessionSnapshotData"/> and <see cref="LoopSnapshotData"/> apart from the world.</summary>
-        public const int SchemaVersion = 1;
+        public const int SchemaVersion = 2;
 
         public static SessionSnapshotData Capture(SessionRuntime session, IScheduledEventPayloadCodec payloads)
         {
@@ -93,9 +93,13 @@ namespace PastFuture.Application.Persistence
             }
 
             var knowledge = SessionRecordsSnapshot.FromData(data.PersistentKnowledge);
+            var loopData = WorldSnapshot.Require(data.ActiveLoop, "active loop");
+            foreach (var record in knowledge.Records)
+                foreach (var claim in record.Claims)
+                    if (claim.Owner != definition.Loop.Protagonist || record.OriginSession != id || record.OriginLoop.Sequence >= loopData.Loop)
+                        throw new SnapshotException("Inherited claim has another owner or is not from an earlier loop of this session.");
             var pending = SessionRecordsSnapshot.FromData(data.PendingTransition);
             var last = SessionRecordsSnapshot.FromData(data.LastTransition);
-            var loopData = WorldSnapshot.Require(data.ActiveLoop, "active loop");
             var world = WorldSnapshot.Restore(loopData.World, payloads);
             if (world.Session != id || world.Loop.Sequence != loopData.Loop || world.Content != content)
             {
@@ -127,6 +131,10 @@ namespace PastFuture.Application.Persistence
                     last,
                     session =>
                     {
+                        // A trace fact cannot be later than the work this loop has processed (ADR-597).
+                        foreach (var node in world.Causality.Nodes)
+                            if (node.ExecutionSequence > loopData.ExecutionSequence)
+                                throw new SnapshotException("Causal trace is later than the loop's execution sequence.");
                         var loop = new LoopRuntime(id, world.Loop, definition, world, knowledge, clock, checked(loopData.ExecutionGeneration + 1));
                         loop.Simulation.RestoreCounters(loopData.ExecutionSequence, loopData.BoundaryCount, loopData.LastIssuedCommandId, loopData.LastCommandSequence);
                         return loop;

@@ -11,6 +11,12 @@
     <PackageReference Include="NUnit3TestAdapter" Version="6.3.1" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="../../../Assets/Tests/EditMode/Npcs/NpcRoutineTests.cs" Link="NpcRoutineTests.cs" />
+    <Compile Include="../../../Assets/Tests/EditMode/Knowledge/KnowledgeFlowTests.cs" Link="KnowledgeFlowTests.cs" />
+    <Compile Include="../../../Assets/Tests/EditMode/Physics/FallingHazardTests.cs" Link="FallingHazardTests.cs" />
+    <Compile Include="../../../Assets/Tests/EditMode/Npcs/NpcSocialTests.cs" Link="NpcSocialTests.cs" />
+    <Compile Include="../../../Assets/Tests/EditMode/Causality/CausalTraceTests.cs" Link="CausalTraceTests.cs" />
+    <Compile Include="../../../Assets/Tests/EditMode/Causality/CausalChainTests.cs" Link="CausalChainTests.cs" />
     <ProjectReference Include="../PastFuture.Domain.Headless/PastFuture.Domain.Headless.csproj" />
     <ProjectReference Include="../PastFuture.Application.Headless/PastFuture.Application.Headless.csproj" />
     <ProjectReference Include="../PastFuture.Infrastructure.Headless/PastFuture.Infrastructure.Headless.csproj" />

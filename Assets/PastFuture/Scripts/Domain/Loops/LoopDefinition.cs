@@ -2,6 +2,10 @@ using System;
 using System.Collections.Generic;
 using PastFuture.Domain.Abilities;
 using PastFuture.Domain.Entities;
+using PastFuture.Domain.Npcs;
+using PastFuture.Domain.Physics;
+using PastFuture.Domain.Medical;
+using PastFuture.Domain.Appointments;
 using PastFuture.Domain.Scheduling;
 using PastFuture.Domain.Time;
 using PastFuture.Domain.World;
@@ -46,7 +50,11 @@ namespace PastFuture.Domain.Loops
             AbilitySelectionPolicy selectionPolicy,
             IEnumerable<AbilityDefinition> abilities,
             IEnumerable<ScheduledEventDefinition> initialEvents,
-            IEnumerable<EntityId> initialActors = null)
+            IEnumerable<EntityId> initialActors = null,
+            IEnumerable<NpcRoutineDefinition> npcs = null,
+            IEnumerable<FallingHazardDefinition> fallingHazards = null,
+            IEnumerable<CareProfile> careProfiles = null,
+            IEnumerable<AppointmentDefinition> appointments = null)
         {
             if (string.IsNullOrEmpty(id))
             {
@@ -105,7 +113,44 @@ namespace PastFuture.Domain.Loops
                 }
             }
 
+            var routines = new List<NpcRoutineDefinition>(npcs ?? Array.Empty<NpcRoutineDefinition>());
+            var npcActors = new HashSet<EntityId>();
+            var routineIds = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var npc in routines)
+            {
+                if (npc == null || Array.IndexOf(_initialActors, npc.Actor) < 0
+                    || !npcActors.Add(npc.Actor) || !routineIds.Add(npc.Id))
+                    throw new ArgumentException("NPC routines must have unique ids and name distinct initial actors.", nameof(npcs));
+            }
+            routines.Sort((left, right) => left.Actor.CompareTo(right.Actor));
+            Npcs = routines.AsReadOnly();
+            bool IsActor(EntityId actor) => actor == protagonist || Array.IndexOf(_initialActors,actor) >= 0;
+            foreach (var npc in routines)
+            {
+                if (npc.Social == null) continue;
+                foreach (var goal in npc.Social.Goals) if (!IsActor(goal.Peer)) throw new ArgumentException("Unknown goal peer.",nameof(npcs));
+                foreach (var rule in npc.Social.Disclosures) if (!IsActor(rule.Peer)) throw new ArgumentException("Unknown disclosure peer.",nameof(npcs));
+                foreach (var seed in npc.Social.InitialTrust) if (!IsActor(seed.Key)) throw new ArgumentException("Unknown relationship peer.",nameof(npcs));
+            }
+
+            var hazards = new List<FallingHazardDefinition>(fallingHazards ?? Array.Empty<FallingHazardDefinition>());
+            foreach(var hazard in hazards)
+                if(hazard==null || !items.Add(hazard.Item)) throw new ArgumentException("Hazard ids must be distinct items.",nameof(fallingHazards));
+            hazards.Sort((a,b)=>a.Item.CompareTo(b.Item));
+            FallingHazards=hazards.AsReadOnly();
+            var profiles=new List<CareProfile>(careProfiles??Array.Empty<CareProfile>());
+            var careActors=new HashSet<EntityId>();
+            foreach(var profile in profiles)
+                if(profile==null||!npcActors.Contains(profile.Actor)||!careActors.Add(profile.Actor))throw new ArgumentException("Invalid care profile actor.",nameof(careProfiles));
+            profiles.Sort((a,b)=>a.Actor.CompareTo(b.Actor));CareProfiles=profiles.AsReadOnly();
+            var meetings=new List<AppointmentDefinition>(appointments??Array.Empty<AppointmentDefinition>());
+            var meetingIds=new HashSet<string>(StringComparer.Ordinal);
+            foreach(var meeting in meetings)
+                if(meeting==null||!npcActors.Contains(meeting.Sender)||!npcActors.Contains(meeting.Recipient)||!meetingIds.Add(meeting.Id))
+                    throw new ArgumentException("Invalid appointment participants/id.",nameof(appointments));
+            meetings.Sort((a,b)=>string.CompareOrdinal(a.Id,b.Id));Appointments=meetings.AsReadOnly();
             var occurrences = new HashSet<string>(StringComparer.Ordinal);
+            foreach(var hazard in hazards) occurrences.Add(FallingHazardDefinition.EventType+"\n"+hazard.Occurrence);
             foreach (var initial in _initialEvents)
             {
                 if (initial.Time <= StartTime)
@@ -145,6 +190,11 @@ namespace PastFuture.Domain.Loops
 
         /// <summary>Actors other than the protagonist present at the start (alive). None in the main scenario yet (M3).</summary>
         public IReadOnlyList<EntityId> InitialActors => _initialActors;
+
+        public IReadOnlyList<NpcRoutineDefinition> Npcs { get; }
+        public IReadOnlyList<FallingHazardDefinition> FallingHazards { get; }
+        public IReadOnlyList<CareProfile> CareProfiles { get; }
+        public IReadOnlyList<AppointmentDefinition> Appointments { get; }
 
         public override string ToString() => $"LoopDefinition {Id}";
 

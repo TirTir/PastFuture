@@ -77,6 +77,14 @@ namespace PastFuture.Bootstrap
                 }
             }
 
+            foreach (var sceneRoot in scene.GetRootGameObjects())
+            {
+                foreach(var npc in sceneRoot.GetComponentsInChildren<NpcBodyAdapter>(true))
+                    npc.Initialize(_root.Session.ActiveLoop);
+                foreach(var hazard in sceneRoot.GetComponentsInChildren<FallingHazardAdapter>(true))
+                    hazard.Initialize(_root.Session.ActiveLoop.FallingHazards,_root.EntityPresentations);
+            }
+
             // Players last, so that held items found in the Domain can be shown on the new rig.
             foreach (var root in scene.GetRootGameObjects())
             {

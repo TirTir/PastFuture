@@ -120,5 +120,22 @@ namespace PastFuture.Domain.World
 
         /// <summary>The loop state (protagonist) was already set by the initial world.</summary>
         LoopStateAlreadyInitialized = 39,
+        NpcAlreadyRegistered = 40,
+        UnknownNpc = 41,
+        NpcStateConflict = 42,
+        NpcActionNotDue = 43,
+        InvalidClaim = 44,
+        ClaimNotKnown = 45,
+        UnknownMessage = 46,
+        MessageNotDue = 47,
+        NotMessageRecipient = 48,
+        MessageNotDelivered = 49,
+        InvalidReply = 50,
+        NpcDecisionNotAvailable = 51,
+        InvalidHazardObservation = 52,
+        ActorIncapacitated = 53,
+        InvalidCausalTrace = 54,
+        InvalidCare = 55,
+        InvalidAppointment = 56,
     }
 }

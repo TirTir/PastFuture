@@ -259,7 +259,7 @@ namespace PastFuture.Bootstrap
             }
         }
 
-        private FileSessionSaveStore Store() => new FileSessionSaveStore(_savesRoot, Session.Id);
+        private ISessionSaveStore Store() => SessionSaveStoreFactory.Create(_savesRoot, Session.Id);
 
         /// <summary>The services of one loop, built against its coordinator.</summary>
         private sealed class LoopServices

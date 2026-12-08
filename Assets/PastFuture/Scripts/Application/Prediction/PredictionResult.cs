@@ -27,6 +27,9 @@ namespace PastFuture.Application.Prediction
 
         /// <summary>A rule of the sandbox threw. The observations are those before it.</summary>
         Faulted = 6,
+
+        /// <summary>Logical horizon reached, but physical accident outcomes remain uncomputed (NoPhysics).</summary>
+        PhysicsUnavailable = 7,
     }
 
     /// <summary>Why a prediction was not run.</summary>
@@ -244,8 +247,8 @@ namespace PastFuture.Application.Prediction
     /// <summary>What a sandbox does not model in this experiment (ADR-591). Recorded with each result.</summary>
     public static class PredictionAssumptions
     {
-        /// <summary>No Player or NPC Command is submitted in the sandbox: only scheduled events and lifecycle work run.</summary>
-        public const string NoCommands = "NoCommands";
+        /// <summary>No external player input is assumed. Authored NPC routines run through the same Command pipeline.</summary>
+        public const string NoPlayerCommands = "NoPlayerCommands";
 
         /// <summary>No Unity physics: items stay where the actual world last recorded them; physical effect requests stay open.</summary>
         public const string NoPhysics = "NoPhysics";
@@ -253,6 +256,6 @@ namespace PastFuture.Application.Prediction
         /// <summary>The world has no random streams yet, so none is copied or drawn.</summary>
         public const string NoRandomStreams = "NoRandomStreams";
 
-        public static readonly IReadOnlyList<string> All = new[] { NoCommands, NoPhysics, NoRandomStreams };
+        public static readonly IReadOnlyList<string> All = new[] { NoPlayerCommands, NoPhysics, NoRandomStreams };
     }
 }

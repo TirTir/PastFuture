@@ -38,6 +38,27 @@ namespace PastFuture.Domain.World
 
         /// <summary>Subject: the owner. The owner learned something new in this loop (ADR-586).</summary>
         KnowledgeAcquired = 14,
+        NpcInitialized = 15,
+        NpcTravelStarted = 16,
+        NpcArrived = 17,
+        NpcActivityCompleted = 18,
+        NpcRoutineInterrupted = 19,
+        ObservationRecorded = 20,
+        ClaimRecorded = 21,
+        MessageSent = 22,
+        MessageDelivered = 23,
+        MessageRead = 24,
+        MessageDeliveryFailed = 25,
+        NpcDecisionCommitted = 26,
+        NpcMemoryRecorded = 27,
+        NpcGoalChanged = 28,
+        NpcRelationshipChanged = 29,
+        HazardChanged = 30,
+        ActorInjured = 31,
+        CausalTraceRecorded = 32,
+        CareChanged = 33,
+        ActorRecovered = 34,
+        AppointmentChanged = 35,
     }
 
     /// <summary>

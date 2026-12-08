@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using PastFuture.Application.Loops;
 using PastFuture.Domain.Entities;
+using PastFuture.Domain.Communication;
+using PastFuture.Domain.Physics;
 using PastFuture.Domain.Persistence;
 using PastFuture.Domain.Scheduling;
 
@@ -24,6 +26,12 @@ namespace PastFuture.Application.Persistence
                 TestFatalAccident.EventType,
                 payload => payload.Victim.Value.ToString(CultureInfo.InvariantCulture),
                 data => new TestFatalAccidentPayload(new EntityId(long.Parse(data, NumberStyles.None, CultureInfo.InvariantCulture))));
+            codecs.Register<MessageDeliveryPayload>(MessageDelivery.EventType,
+                payload => payload.MessageId.ToString(CultureInfo.InvariantCulture),
+                data => new MessageDeliveryPayload(long.Parse(data, NumberStyles.None, CultureInfo.InvariantCulture)));
+            codecs.Register<FallingHazardReleasePayload>(FallingHazardDefinition.EventType,
+                payload => payload.Item.Value.ToString(CultureInfo.InvariantCulture),
+                data => new FallingHazardReleasePayload(new EntityId(long.Parse(data, NumberStyles.None, CultureInfo.InvariantCulture))));
             return codecs;
         }
 
