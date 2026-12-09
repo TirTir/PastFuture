@@ -101,6 +101,9 @@ namespace PastFuture.Application.Abilities
         public CommandSubmission Select(EntityId actor, EntityId selectionItem) =>
             _simulation.Submit(CommandSource.Player, actor, new SelectAbilityCommand(selectionItem));
 
+        /// <summary>The receipt of a choice once it was processed (ADR-601, for the start-room view).</summary>
+        public bool TryGetReceipt(CommandId command, out CommandReceipt receipt) => _simulation.TryGetReceipt(command, out receipt);
+
         public void Dispose()
         {
             if (_disposed)

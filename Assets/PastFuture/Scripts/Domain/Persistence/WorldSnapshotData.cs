@@ -52,6 +52,7 @@ namespace PastFuture.Domain.Persistence
         public CareData Care { get; set; }
         public AppointmentData[] Appointments { get; set; }
         public PerceptionData Perception { get; set; }
+        public PlayerPoseData PlayerPose { get; set; }
     }
 
     public sealed class NpcData
@@ -103,6 +104,7 @@ namespace PastFuture.Domain.Persistence
         public PositionData RestingPosition { get; set; }
 
         public long? MassGrams { get; set; }
+        public ItemSpatialData Spatial { get; set; }
     }
 
     public sealed class CauseData

@@ -16,7 +16,7 @@ namespace PastFuture.Bootstrap
     /// The services are always those of the root's active loop at the time the scene is initialized: after a loop
     /// transition the reloaded scene gets the new loop's (ADR-585). After a load the world is the saved one: an item the
     /// world has at rest elsewhere is moved there before physics reports anything (ADR-590; its rotation is not saved and
-    /// stays as authored), held items are shown by the player. Debug save controls get the root's save requests. NPC
+    /// stays as authored), held items are shown by the player. Debug save controls get the root's save requests; the start-room choice gets the loop's ability selection (ADR-601). NPC
     /// bodies and falling hazards follow the active loop (ADR-596); the development overlay reads it (ADR-598).
     /// Subscribe it after the entity binder so it runs second.
     /// </summary>
@@ -29,11 +29,13 @@ namespace PastFuture.Bootstrap
         private readonly List<PlayerTelekinesis> _telekinesisBuffer = new List<PlayerTelekinesis>();
         private readonly List<PlayerLoopControls> _loopControlsBuffer = new List<PlayerLoopControls>();
         private readonly List<DebugSaveControls> _saveControlsBuffer = new List<DebugSaveControls>();
+        private readonly List<PlayerAbilitySelection> _selectionBuffer = new List<PlayerAbilitySelection>();
         private bool _disposed;
 
-        public ScenePresentationInitializer(CompositionRoot root)
+        public ScenePresentationInitializer(CompositionRoot root,bool subscribe=true)
         {
             _root = root ?? throw new ArgumentNullException(nameof(root));
+            if(!subscribe)return;
             UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnSceneLoaded;
 
             for (var i = 0; i < UnityEngine.SceneManagement.SceneManager.sceneCount; i++)
@@ -75,6 +77,7 @@ namespace PastFuture.Bootstrap
                 foreach (var reporter in _reporterBuffer)
                 {
                     reporter.Initialize(_root.PhysicsObservations);
+                    reporter.InitializeGameplayPause(_root.GameplayPause);
                 }
             }
 
@@ -83,8 +86,23 @@ namespace PastFuture.Bootstrap
                 foreach(var npc in sceneRoot.GetComponentsInChildren<NpcBodyAdapter>(true))
                     npc.Initialize(_root.Session.ActiveLoop);
                 foreach(var hazard in sceneRoot.GetComponentsInChildren<FallingHazardAdapter>(true))
-                    hazard.Initialize(_root.Session.ActiveLoop.FallingHazards,_root.EntityPresentations);
+                    { hazard.Initialize(_root.Session.ActiveLoop.FallingHazards,_root.EntityPresentations); hazard.InitializeGameplayPause(_root.GameplayPause); }
             }
+
+            // Restore the player before held items/cameras are used. The scene remains a view of the saved world.
+            foreach(var sceneRoot in scene.GetRootGameObjects())
+                foreach(var rig in sceneRoot.GetComponentsInChildren<FirstPersonPlayerRig>(true))
+                {
+                    rig.InitializeGameplayPause(_root.GameplayPause);
+                    rig.GetComponent<PastFuture.UnityAdapters.Player.PlayerMotor>().InitializeGameplayPause(_root.GameplayPause);
+                    var entity=rig.GetComponent<PastFuture.UnityAdapters.Entities.EntityView>();
+                    var state=_root.Loop.PlayerPoses.Current;
+                    if(state==null||entity==null||!entity.IsBound||entity.EntityId!=state.Actor)continue;
+                    var reporter=rig.GetComponent<PlayerPoseReporter>();
+                    if(reporter==null)reporter=rig.gameObject.AddComponent<PlayerPoseReporter>();
+                    reporter.Initialize(_root.Loop.PlayerPoses,_root.EntityPresentations);
+                    reporter.InitializeGameplayPause(_root.GameplayPause);
+                }
 
             // Players last, so that held items found in the Domain can be shown on the new rig.
             foreach (var root in scene.GetRootGameObjects())
@@ -101,6 +119,15 @@ namespace PastFuture.Bootstrap
                 foreach (var player in _telekinesisBuffer)
                 {
                     player.Initialize(_root.Telekinesis, _root.EntityPresentations);
+                    player.InitializeGameplayPause(_root.GameplayPause);
+                }
+
+                // Start-room choice of the active loop (ADR-601).
+                _selectionBuffer.Clear();
+                root.GetComponentsInChildren(true, _selectionBuffer);
+                foreach (var selection in _selectionBuffer)
+                {
+                    selection.Initialize(_root.Loop.Abilities);
                 }
 
                 _loopControlsBuffer.Clear();
@@ -124,12 +151,21 @@ namespace PastFuture.Bootstrap
                 }
             }
 
+            foreach (var sceneRoot in scene.GetRootGameObjects())
+                foreach (var panel in sceneRoot.GetComponentsInChildren<PlayerNotebookPanel>(true))
+                {
+                    var entity = panel.GetComponent<PastFuture.UnityAdapters.Entities.EntityView>();
+                    if (entity == null || !entity.IsBound || entity.EntityId != _root.Loop.Protagonist) continue;
+                    panel.Initialize(_root.Notebook, new PastFuture.Application.Knowledge.PlayerHudReader(_root.Loop, _root.Items, _root.Telekinesis));
+                }
+
             _itemBuffer.Clear();
             _reporterBuffer.Clear();
             _playerBuffer.Clear();
             _telekinesisBuffer.Clear();
             _loopControlsBuffer.Clear();
             _saveControlsBuffer.Clear();
+            _selectionBuffer.Clear();
         }
 
         public void Dispose()
@@ -146,6 +182,7 @@ namespace PastFuture.Bootstrap
         private void ShowAtRestingPosition(ItemView item)
         {
             var entity = item.Entity.EntityId;
+            if(_root.World.Items.TryGetSpatial(entity,out _))return;
             if (_root.Items.TryGetPlacement(entity, out var placement) && placement.Equals(ItemPlacement.InWorld)
                 && _root.Items.TryGetRestingPosition(entity, out var rest))
             {

@@ -15,6 +15,8 @@ namespace PastFuture.UnityAdapters.Physics
     [UnityEngine.RequireComponent(typeof(EntityView),typeof(UnityEngine.Rigidbody),typeof(ItemView))]
     public sealed class FallingHazardAdapter : UnityEngine.MonoBehaviour
     {
+        private PastFuture.Application.Knowledge.IGameplayPauseState _pause;
+        public void InitializeGameplayPause(PastFuture.Application.Knowledge.IGameplayPauseState pause) => _pause = pause;
         private FallingHazardService _service;
         private IEntityPresentationRegistry _registry;
         private EntityView _entity;
@@ -51,7 +53,7 @@ namespace PastFuture.UnityAdapters.Physics
         /// <summary>Call before the physics step. Tests may drive a script simulation with this same method.</summary>
         public void Step()
         {
-            if(_service==null||!_service.IsActive||!_entity.IsBound||!_service.TryGet(_entity.EntityId,out var state))return;
+            if(_pause?.IsPaused == true || _service==null||!_service.IsActive||!_entity.IsBound||!_service.TryGet(_entity.EntityId,out var state))return;
             if(_service.IsControlled(_entity.EntityId))_item.BeginTelekinesis();else _item.EndTelekinesis();
             if(_item.IsShownHeld){_contacts.Clear();return;}
             if(!_released&&state.Status==FallingHazardStatus.ReleaseRequested)
@@ -64,12 +66,12 @@ namespace PastFuture.UnityAdapters.Physics
         }
         public void CaptureCheckpoint()
         {
-            if(_service!=null&&_service.IsActive&&_entity.IsBound&&!_item.IsShownHeld)Publish(default,0);
+            if(_pause?.IsPaused != true && _service!=null&&_service.IsActive&&_entity.IsBound&&!_item.IsShownHeld)Publish(default,0);
         }
         private void OnDestroy(){if(_service!=null)_service.UnregisterCheckpointSource(_registeredBinding);}
         private void OnCollisionEnter(UnityEngine.Collision collision)
         {
-            if(_service==null||!_service.IsActive||!_entity.IsBound||!_contacts.Add(collision.collider))return;
+            if(_pause?.IsPaused == true || _service==null||!_service.IsActive||!_entity.IsBound||!_contacts.Add(collision.collider))return;
             var view=collision.collider.GetComponentInParent<EntityView>();
             Publish(view!=null&&view.IsBound?view.Binding:default,collision.relativeVelocity.magnitude);
         }

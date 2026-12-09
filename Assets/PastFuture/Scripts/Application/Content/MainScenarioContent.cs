@@ -1,6 +1,9 @@
 using System;
 using PastFuture.Domain.Abilities;
 using PastFuture.Domain.Entities;
+using PastFuture.Domain.Items;
+using PastFuture.Domain.Player;
+using PastFuture.Domain.Spatial;
 using PastFuture.Domain.Loops;
 using PastFuture.Domain.Scheduling;
 using PastFuture.Domain.World;
@@ -18,36 +21,57 @@ namespace PastFuture.Application.Content
     /// Initial events: none yet (EVT_001 is the lifecycle; EVT_002~010 are unauthored source rows in
     /// <see cref="MainScenarioEvents"/>, not scheduled, see <see cref="ScheduledEventDefinition"/>).
     /// </para>
+    /// <para>
+    /// Selection-object masses (M4 step 1, ADR-601, 2026-12-09 user approval): provisional grams, not GDD values; they
+    /// exist so the objects are real telekinesis targets (5 kg limit, ADR-583). The initial world declares them; the start
+    /// room scene's rigidbodies use the same values. Version 2 added masses; version 3 also authors the player start pose (ADR-602).
+    /// </para>
     /// </summary>
     public static class MainScenarioContent
     {
         public const string ScenarioId = "PastFuture.Main";
         public const string LoopDefinitionId = "Loop.Main";
 
-        public static readonly ContentVersion Version = new ContentVersion(ScenarioId, 1);
+        public static readonly ContentVersion Version = new ContentVersion(ScenarioId, 4);
 
         public static readonly EntityId Protagonist = new EntityId(1);
 
         public static SessionDefinition CreateSessionDefinition() =>
             new SessionDefinition(
                 Version,
-                new LoopDefinition(LoopDefinitionId, Protagonist, AbilitySelectionPolicy.ChooseOne, CreateAbilities(), Array.Empty<ScheduledEventDefinition>()));
+                new LoopDefinition(LoopDefinitionId, Protagonist, AbilitySelectionPolicy.ChooseOne, CreateAbilities(), Array.Empty<ScheduledEventDefinition>(), playerStart:PlayerPose.At(new WorldPosition(0,0.05f,-0.6f)), spatialItems:CreateSpatialItems()));
 
-        /// <summary>GDD 5.1 AB_001~009 in ID order.</summary>
+        // Greybox initial body centres and sizes, ADR-603. These values seed the world and create the current views.
+        public static ItemSpatialDefinition[] CreateSpatialItems()=>new[]
+        {
+            Spatial(101,-2.3f,0.565f,0.5f,0.12f,0.12f,0.06f),
+            Spatial(102,-2.05f,0.52f,0.5f,0.14f,0.03f,0.05f),
+            Spatial(103,2.2f,0.92f,0.6f,0.35f,0.03f,0.5f),
+            Spatial(104,0.65f,0.775f,1.45f,0.15f,0.04f,0.22f),
+            Spatial(105,0.15f,0.955f,1.8f,0.55f,0.4f,0.12f),
+            Spatial(106,2.2f,0.445f,-1.3f,0.4f,0.08f,0.5f),
+            Spatial(107,-0.15f,0.76f,1.45f,0.21f,0.01f,0.297f),
+            Spatial(108,1.3f,0.205f,1.5f,0.3f,0.4f,0.25f),
+            Spatial(109,-0.55f,0.815f,1.5f,0.08f,0.12f,0.08f)
+        };
+        private static ItemSpatialDefinition Spatial(long id,float x,float y,float z,float sx,float sy,float sz)=>
+            new ItemSpatialDefinition(new EntityId(id),ItemSpatialPose.At(new WorldPosition(x,y,z)),new WorldPosition(sx,sy,sz));
+
+        /// <summary>GDD 5.1 AB_001~009 in ID order, with the provisional selection-object masses in grams (ADR-601).</summary>
         public static AbilityDefinition[] CreateAbilities() => new[]
         {
-            Ability("AB_001", 101, "시계", "시간 조작"),
-            Ability("AB_002", 102, "안경", "투시"),
-            Ability("AB_003", 103, "거울", "과거 관찰"),
-            Ability("AB_004", 104, "책", "기억 탐색"),
-            Ability("AB_005", 105, "모니터", "전자기기 제어"),
-            Ability("AB_006", 106, "커튼", "투명화"),
-            Ability("AB_007", 107, "종이", "미래 예지"),
-            Ability("AB_008", 108, "선풍기", "바람 조작"),
-            Ability("AB_009", 109, "연필꽂이", "염력"),
+            Ability("AB_001", 101, "시계", "시간 조작", 300),
+            Ability("AB_002", 102, "안경", "투시", 30),
+            Ability("AB_003", 103, "거울", "과거 관찰", 2000),
+            Ability("AB_004", 104, "책", "기억 탐색", 500),
+            Ability("AB_005", 105, "모니터", "전자기기 제어", 4000),
+            Ability("AB_006", 106, "커튼", "투명화", 1500),
+            Ability("AB_007", 107, "종이", "미래 예지", 5),
+            Ability("AB_008", 108, "선풍기", "바람 조작", 3000),
+            Ability("AB_009", 109, "연필꽂이", "염력", 300),
         };
 
-        private static AbilityDefinition Ability(string id, long item, string itemName, string abilityName) =>
-            new AbilityDefinition(new AbilityId(id), new EntityId(item), itemName, abilityName);
+        private static AbilityDefinition Ability(string id, long item, string itemName, string abilityName, long grams) =>
+            new AbilityDefinition(new AbilityId(id), new EntityId(item), itemName, abilityName, new ItemMass(grams));
     }
 }

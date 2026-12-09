@@ -50,7 +50,7 @@ namespace PastFuture.Domain.Persistence
     public static class WorldSnapshot
     {
         /// <summary>Schema of <see cref="WorldSnapshotData"/>. Increase it when a field changes.</summary>
-        public const int SchemaVersion = 8;
+        public const int SchemaVersion = 10;
 
         public static WorldSnapshotData Capture(RuntimeWorldState world, IScheduledEventPayloadCodec payloads)
         {
@@ -81,12 +81,14 @@ namespace PastFuture.Domain.Persistence
             {
                 world.Items.TryGetPlacement(item, out var placement);
                 var resting = world.Items.GetRestingPositionOrNull(item);
+                world.Items.TryGetSpatial(item,out var spatial);
                 items.Add(new ItemData
                 {
                     Id = item.Value,
                     Placement = (int)placement.Kind,
                     Holder = placement.Holder.Value,
-                    RestingPosition = resting.HasValue ? new PositionData { X = resting.Value.X, Y = resting.Value.Y, Z = resting.Value.Z } : null,
+                    RestingPosition = spatial==null && resting.HasValue ? new PositionData { X = resting.Value.X, Y = resting.Value.Y, Z = resting.Value.Z } : null,
+                    Spatial = ItemSpatialSnapshots.Capture(spatial),
                     MassGrams = world.Items.TryGetMass(item, out var mass) ? mass.Grams : (long?)null,
                 });
             }
@@ -124,6 +126,7 @@ namespace PastFuture.Domain.Persistence
                 Care = CareSnapshots.Capture(world),
                 Appointments = AppointmentSnapshots.Capture(world.Appointments),
                 Perception = PerceptionSnapshots.Capture(world.Perception),
+                PlayerPose = PlayerPoseSnapshots.Capture(world.PlayerPose),
             };
         }
 
@@ -319,6 +322,8 @@ namespace PastFuture.Domain.Persistence
             CareSnapshots.Validate(world, errors);
             AppointmentSnapshots.Validate(world, errors);
             PerceptionSnapshots.Validate(world, errors);
+            PlayerPoseSnapshots.Validate(world,errors);
+            ItemSpatialSnapshots.Validate(world,errors);
             return errors;
         }
 
@@ -429,6 +434,8 @@ namespace PastFuture.Domain.Persistence
                 }
 
                 world.Items.SetPlacement(id, kind == ItemPlacementKind.HeldBy ? ItemPlacement.HeldBy(new EntityId(item.Holder)) : ItemPlacement.InWorld);
+                if(item.Spatial!=null && item.RestingPosition!=null)throw new SnapshotException("Item has two authoritative positions.");
+                world.Items.SetSpatial(id,ItemSpatialSnapshots.Restore(item.Spatial));
                 if (item.RestingPosition != null)
                 {
                     var p = item.RestingPosition;
@@ -479,6 +486,7 @@ namespace PastFuture.Domain.Persistence
             CareSnapshots.Restore(world, data.Care);
             AppointmentSnapshots.Restore(world.Appointments, data.Appointments);
             PerceptionSnapshots.Restore(world.Perception, data.Perception);
+            PlayerPoseSnapshots.Restore(world.PlayerPose,data.PlayerPose);
 
             foreach (var npc in Require(data.Npcs, "NPCs"))
             {

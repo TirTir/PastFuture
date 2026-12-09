@@ -5,11 +5,13 @@ using PastFuture.Domain.Entities;
 using PastFuture.Domain.Npcs;
 using PastFuture.Domain.Perception;
 using PastFuture.Domain.Physics;
+using PastFuture.Domain.Player;
 using PastFuture.Domain.Medical;
 using PastFuture.Domain.Appointments;
 using PastFuture.Domain.Scheduling;
 using PastFuture.Domain.Time;
 using PastFuture.Domain.World;
+using PastFuture.Domain.Items;
 
 namespace PastFuture.Domain.Loops
 {
@@ -56,7 +58,9 @@ namespace PastFuture.Domain.Loops
             IEnumerable<FallingHazardDefinition> fallingHazards = null,
             IEnumerable<CareProfile> careProfiles = null,
             IEnumerable<AppointmentDefinition> appointments = null,
-            PerceptionProfile perception = null)
+            PerceptionProfile perception = null,
+            PlayerPose playerStart = null,
+            IEnumerable<ItemSpatialDefinition> spatialItems = null)
         {
             if (string.IsNullOrEmpty(id))
             {
@@ -179,6 +183,14 @@ namespace PastFuture.Domain.Loops
                 }
             }
 
+            PlayerStart = playerStart;
+            var spatial=new List<ItemSpatialDefinition>(spatialItems??Array.Empty<ItemSpatialDefinition>());
+            var spatialIds=new HashSet<EntityId>();
+            foreach(var item in spatial)
+                if(item==null||!spatialIds.Add(item.Item)||!Array.Exists(_abilities,a=>a.SelectionItem==item.Item&&a.SelectionItemMass.HasValue)
+                    ||selectionPolicy!=AbilitySelectionPolicy.ChooseOne)throw new ArgumentException("Spatial items must be distinct offered items.",nameof(spatialItems));
+            spatial.Sort((a,b)=>a.Item.CompareTo(b.Item));
+            SpatialItems=spatial.AsReadOnly();
             Id = id;
             Protagonist = protagonist;
             SelectionPolicy = selectionPolicy;
@@ -212,6 +224,8 @@ namespace PastFuture.Domain.Loops
 
         /// <summary>The loop's witness rule (ADR-600); null when nothing is perceived (all earlier fixtures).</summary>
         public PerceptionProfile Perception { get; }
+        public PlayerPose PlayerStart { get; }
+        public IReadOnlyList<ItemSpatialDefinition> SpatialItems { get; }
 
         public override string ToString() => $"LoopDefinition {Id}";
 

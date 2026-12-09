@@ -10,6 +10,8 @@ namespace PastFuture.UnityAdapters.Player
     [UnityEngine.RequireComponent(typeof(UnityEngine.CharacterController))]
     public sealed class PlayerMotor : UnityEngine.MonoBehaviour
     {
+        private PastFuture.Application.Knowledge.IGameplayPauseState _pause;
+        public void InitializeGameplayPause(PastFuture.Application.Knowledge.IGameplayPauseState pause) => _pause = pause;
         [UnityEngine.SerializeField] private MovementSettings settings = new MovementSettings();
 
         private UnityEngine.CharacterController _controller;
@@ -56,8 +58,18 @@ namespace PastFuture.UnityAdapters.Player
             _verticalVelocity = 0f;
         }
 
+        /// <summary>Restore one committed checkpoint; input is local and never restored.</summary>
+        public void RestoreState(UnityEngine.Vector3 position,UnityEngine.Vector3 velocity)
+        {
+            if(_controller==null)_controller=GetComponent<UnityEngine.CharacterController>();
+            var wasEnabled=_controller.enabled;_controller.enabled=false;transform.position=position;_controller.enabled=wasEnabled;
+            _intent=UnityEngine.Vector3.zero;_sprint=false;
+            _planarVelocity=new UnityEngine.Vector3(velocity.x,0,velocity.z);_verticalVelocity=velocity.y;
+        }
+
         private void Update()
         {
+            if (_pause?.IsPaused == true) return;
             var deltaTime = UnityEngine.Time.deltaTime;
             if (deltaTime <= 0f)
             {

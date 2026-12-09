@@ -12,6 +12,15 @@ namespace PastFuture.Domain.Abilities
     public sealed class AbilityDefinition
     {
         public AbilityDefinition(AbilityId id, EntityId selectionItem, string itemName, string abilityName)
+            : this(id, selectionItem, itemName, abilityName, null)
+        {
+        }
+
+        /// <summary>
+        /// With the selection object's mass (M4 step 1, ADR-601): the initial world declares it when the object is
+        /// offered, so the object is a telekinesis target without a scene declaring it. Null leaves the mass unknown.
+        /// </summary>
+        public AbilityDefinition(AbilityId id, EntityId selectionItem, string itemName, string abilityName, Items.ItemMass? selectionItemMass)
         {
             if (!id.IsValid)
             {
@@ -27,6 +36,7 @@ namespace PastFuture.Domain.Abilities
             SelectionItem = selectionItem;
             ItemName = itemName ?? string.Empty;
             AbilityName = abilityName ?? string.Empty;
+            SelectionItemMass = selectionItemMass;
         }
 
         public AbilityId Id { get; }
@@ -39,6 +49,9 @@ namespace PastFuture.Domain.Abilities
 
         /// <summary>Name of the ability (GDD 5.1 "능력").</summary>
         public string AbilityName { get; }
+
+        /// <summary>Mass of the selection object, declared by the initial world when offered; null if not defined.</summary>
+        public Items.ItemMass? SelectionItemMass { get; }
 
         public AbilityOption ToOption() => new AbilityOption(Id, SelectionItem);
 

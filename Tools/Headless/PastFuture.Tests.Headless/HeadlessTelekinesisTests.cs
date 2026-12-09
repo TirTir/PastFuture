@@ -53,8 +53,8 @@ namespace PastFuture.Tests.Headless
                 loop.Simulation.Tick(0);
                 Assert.That(effects.GetPending(), Is.Empty);
 
-                var weighed = loop.Simulation.BeginChange().Add(ItemOperations.DeclareMass(pencilHolder, ItemMass.FromKilograms(0.4))).Build();
-                Assert.That(loop.Simulation.Commit(weighed).IsCommitted, Is.True);
+                // Until M4 step 1 this test declared 0.4 kg itself; the initial world now declares the content's 0.3 kg (ADR-601).
+                Assert.That(loop.World.Items.TryGetMass(pencilHolder, out var mass) && mass == ItemMass.FromKilograms(0.3), Is.True);
                 telekinesis.Begin(loop.Protagonist, holderView, 3f);
                 loop.Simulation.Tick(0);
 

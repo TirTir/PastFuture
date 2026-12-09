@@ -178,6 +178,7 @@ namespace PastFuture.Domain.Abilities
                 if (resting.HasValue)
                 {
                     world.Items.SetRestingPosition(_target, null);
+                    PastFuture.Domain.Items.ItemSpatialOperations.Wake(world,context,_target);
                     context.RecordUndo(() => world.Items.SetRestingPosition(_target, resting));
                 }
 

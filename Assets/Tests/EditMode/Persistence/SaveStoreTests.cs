@@ -211,9 +211,12 @@ namespace PastFuture.Tests.EditMode.Persistence
         [TestCase("world", 5)]
         [TestCase("world", 6)]
         [TestCase("world", 7)]
+        [TestCase("world", 8)]
         [TestCase("world", 9)]
+        [TestCase("world", 11)]
         [TestCase("session", 1)]
-        [TestCase("session", 3)]
+        [TestCase("session", 2)]
+        [TestCase("session", 4)]
         public void SAVE_T047_AModuleOfAnotherSchema_IsNotLoaded(string module, int schema)
         {
             var store = Store();

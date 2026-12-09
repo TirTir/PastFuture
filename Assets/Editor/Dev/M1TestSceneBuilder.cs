@@ -132,7 +132,11 @@ namespace PastFuture.Editor.Dev
             CreatePlayer(controls, PlayerSpawn, UnityEngine.Quaternion.identity);
 
         /// <summary>The first-person player rig with item, telekinesis, loop and save controls. Also used by the M3 scene (ADR-598).</summary>
-        internal static UnityEngine.GameObject CreatePlayer(UnityEngine.InputSystem.InputActionAsset controls, UnityEngine.Vector3 position, UnityEngine.Quaternion rotation)
+        internal static UnityEngine.GameObject CreatePlayer(UnityEngine.InputSystem.InputActionAsset controls, UnityEngine.Vector3 position, UnityEngine.Quaternion rotation) =>
+            CreatePlayer(controls, position, rotation, PlayerEntityId);
+
+        /// <summary>The same rig as the player entity <paramref name="entityId"/> (the start room's protagonist 1, ADR-601).</summary>
+        internal static UnityEngine.GameObject CreatePlayer(UnityEngine.InputSystem.InputActionAsset controls, UnityEngine.Vector3 position, UnityEngine.Quaternion rotation, long entityId)
         {
             var player = new UnityEngine.GameObject("Player");
             player.transform.SetPositionAndRotation(position, rotation);
@@ -147,7 +151,7 @@ namespace PastFuture.Editor.Dev
             controller.minMoveDistance = 0f; // PlayerMotor also enforces this.
 
             var motor = player.AddComponent<PlayerMotor>();
-            AddEntityView(player, PlayerEntityId);
+            AddEntityView(player, entityId);
 
             var pivot = new UnityEngine.GameObject("CameraPivot").transform;
             pivot.SetParent(player.transform, false);
@@ -166,6 +170,7 @@ namespace PastFuture.Editor.Dev
             holdAnchor.localPosition = new UnityEngine.Vector3(0.25f, -0.25f, 0.6f);
 
             var rig = player.AddComponent<FirstPersonPlayerRig>();
+            player.AddComponent<PlayerNotebookPanel>();
             var serialized = new UnityEditor.SerializedObject(rig);
             serialized.FindProperty("controls").objectReferenceValue = controls;
             serialized.FindProperty("motor").objectReferenceValue = motor;

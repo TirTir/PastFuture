@@ -41,8 +41,9 @@ namespace PastFuture.Infrastructure.Persistence
             switch (module)
             {
                 case SaveFileFormat.SessionModule:
-                case SaveFileFormat.SimulationModule:
                     return SessionSnapshots.SchemaVersion;
+                case SaveFileFormat.SimulationModule:
+                    return SessionSnapshots.SimulationSchemaVersion;
                 case SaveFileFormat.WorldModule:
                     return WorldSnapshot.SchemaVersion;
                 default:
@@ -62,6 +63,7 @@ namespace PastFuture.Infrastructure.Persistence
                 NextTransitionId = snapshot.NextTransitionId,
                 Archive = snapshot.Archive,
                 PersistentKnowledge = snapshot.PersistentKnowledge,
+                Journal = snapshot.Journal,
                 PendingTransition = snapshot.PendingTransition,
                 LastTransition = snapshot.LastTransition,
                 ActiveLoop = null,

@@ -5,7 +5,10 @@ using NUnit.Framework;
 using PastFuture.Application.Content;
 using PastFuture.Bootstrap;
 using PastFuture.Domain.Time;
+using PastFuture.Domain.Entities;
+using PastFuture.Domain.Loops;
 using PastFuture.Presentation.Debugging;
+using PastFuture.Presentation.Player;
 
 namespace PastFuture.Tests.EditMode.Lifecycle
 {
@@ -28,8 +31,9 @@ namespace PastFuture.Tests.EditMode.Lifecycle
 
         [TestCase(null)]
         [TestCase("")]
-        [TestCase("Bootstrap")]
         [TestCase("M1_TestRoom")]
+        [TestCase("startroom")]
+        [TestCase("bootstrap")]
         [TestCase("InitTestScene638000000000000000")]
         [TestCase("m3_causalchain")]
         public void OtherScenes_StartTheM1TestRoom_AtTheDefaultClockScale(string scene)
@@ -41,6 +45,47 @@ namespace PastFuture.Tests.EditMode.Lifecycle
             _root = new CompositionRoot(startup);
             Assert.That(_root.Simulation.Clock.Scale, Is.EqualTo(GameClock.DefaultScale));
             Assert.That(_root.World.Npcs.Count, Is.Zero);
+        }
+
+        [Test]
+        public void Bootstrap_StartsTheMainScenario_AndLoadsTheStartRoomNext()
+        {
+            var startup = DevelopmentContent.StartupFor("Bootstrap");
+            Assert.That(startup.Definition.Content, Is.EqualTo(MainScenarioContent.Version));
+            Assert.That(startup.FirstScene, Is.EqualTo("StartRoom"));
+            Assert.That(startup.ClockScale.HasValue, Is.False, "The main scenario runs at the default 20x.");
+
+            var inRoom = DevelopmentContent.StartupFor("StartRoom");
+            Assert.That(inRoom.Definition.Content, Is.EqualTo(MainScenarioContent.Version));
+            Assert.That(inRoom.FirstScene, Is.Null, "Play started in the start room stays there.");
+            Assert.That(DevelopmentContent.StartupFor("M1_TestRoom").FirstScene, Is.Null);
+            Assert.That(DevelopmentContent.StartupFor(DevelopmentContent.CausalChainSceneName).FirstScene, Is.Null);
+        }
+
+        [Test]
+        public void MainScenarioRoot_HoldsTimeAt0700_UntilTheProtagonistChooses()
+        {
+            _root = new CompositionRoot(DevelopmentContent.StartupFor("StartRoom"));
+            Assert.That(_root.Loop.Protagonist, Is.EqualTo(new EntityId(1)));
+            Assert.That(_root.Loop.Lifecycle, Is.EqualTo(LoopLifecycleState.AwaitingAbilitySelection));
+            Assert.That(_root.Simulation.Clock.Scale, Is.EqualTo(GameClock.DefaultScale));
+
+            _root.Simulation.Tick(5);
+            Assert.That(_root.Simulation.Now, Is.EqualTo(LoopDefinition.StartTime), "Time is held while the choice is open.");
+
+            _root.Loop.Abilities.Select(_root.Loop.Protagonist, new EntityId(109));
+            _root.Simulation.Tick(0);
+            _root.Simulation.Tick(0);
+            Assert.That(_root.Loop.Lifecycle, Is.EqualTo(LoopLifecycleState.Running));
+            Assert.That(_root.Telekinesis.IsAvailableTo(_root.Loop.Protagonist), Is.True);
+            Assert.That(_root.PhysicalEffects.GetPending().Count, Is.EqualTo(1), "The pencil holder's lift waits for its view.");
+        }
+
+        [Test]
+        public void StartRoom_LetsOnlyAB009BeChosenInThisBuild()
+        {
+            var playable = MainScenarioContent.CreateAbilities().Where(a => AbilityAvailability.IsPlayable(a.Id)).Select(a => a.Id.Value);
+            Assert.That(playable, Is.EqualTo(new[] { "AB_009" }));
         }
 
         [Test]

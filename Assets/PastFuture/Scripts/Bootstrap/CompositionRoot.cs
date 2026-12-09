@@ -7,6 +7,7 @@ using PastFuture.Application.Loops;
 using PastFuture.Application.Persistence;
 using PastFuture.Application.Physics;
 using PastFuture.Application.Simulation;
+using PastFuture.Application.Knowledge;
 using PastFuture.Domain.World;
 using PastFuture.Infrastructure.Persistence;
 using PastFuture.UnityAdapters.Entities;
@@ -36,10 +37,10 @@ namespace PastFuture.Bootstrap
     /// the session with the one restored from the current generation of the session's folder; the old one is quiesced,
     /// every binding is dropped and the caller reloads the scene, as after a transition. Nothing is loaded by itself.
     /// </para>
-    /// Until a start-room scene exists the session uses a test-fixture definition chosen by the scene Play started in
-    /// (<see cref="DevelopmentContent.StartupFor"/>, ADR-598): the M1 test room (AB_009 preselected) by default, the M3
-    /// causal chain fixture at clock scale 1 in its play scene. Scene work starts only when <see cref="StartSceneBindings"/>
-    /// is called from the running game.
+    /// The session's definition is chosen by the scene Play started in (<see cref="DevelopmentContent.StartupFor"/>,
+    /// ADR-598, ADR-601): the main scenario from Bootstrap and the start room, the M3 causal chain fixture at clock scale 1
+    /// in its play scene, the M1 test room (AB_009 preselected) otherwise and for the parameterless constructor. Scene work
+    /// starts only when <see cref="StartSceneBindings"/> is called from the running game.
     /// </summary>
     public sealed class CompositionRoot : IDisposable, ISaveLoadRequests
     {
@@ -51,6 +52,19 @@ namespace PastFuture.Bootstrap
         private SessionSaveService _saves;
         private bool _saveRequested;
         private bool _loadRequested;
+        private SliceStreamingHost _streaming;
+        public GameplayPauseAdapter GameplayPause { get; }
+        public NotebookService Notebook { get; private set; }
+        private void BindNotebook()
+        {
+            Notebook?.Dispose();
+            Notebook = new NotebookService(Session, GameplayPause, () => _streaming == null || (_streaming.Ready && _streaming.Error == null));
+        }
+        internal SliceStreamingHost StartRegionStreaming()
+        {
+            if(_streaming==null)_streaming=ApplicationScope.Register(new SliceStreamingHost(this,()=>new UnityRegionSceneBackend()));
+            return _streaming;
+        }
 
         public CompositionRoot()
             : this(DevelopmentContent.StartupFor(null))
@@ -62,10 +76,12 @@ namespace PastFuture.Bootstrap
         {
             Startup = startup ?? throw new ArgumentNullException(nameof(startup));
             ApplicationScope = new LifetimeScope(ScopeKind.Application);
+            GameplayPause = ApplicationScope.Register(new GameplayPauseAdapter());
             _presentations = new EntityPresentationRegistry();
             // Not registered in the scope: a load replaces it, and the root disposes the current one itself.
             Session = SessionRuntime.CreateNew(startup.Definition);
-            _current = new LoopServices(StartClock(Session.StartFirstLoop()), _presentations);
+            _current = new LoopServices(StartClock(Session.StartFirstLoop()), _presentations, GameplayPause);
+            BindNotebook();
         }
 
         /// <summary>The startup the session was created with (ADR-598).</summary>
@@ -169,7 +185,7 @@ namespace PastFuture.Bootstrap
         }
 
         /// <summary>
-        /// Carries out a requested save; call it right after the Tick. Not at a stable boundary yet, the request is kept
+        /// Carries out a requested save after movement has completed (LateUpdate, ADR-602). Not at a stable boundary yet, the request is kept
         /// for the next call. Returns the attempt, or null if nothing was requested or it waits.
         /// </summary>
         public SaveAttempt ProcessSaveRequest()
@@ -209,11 +225,13 @@ namespace PastFuture.Bootstrap
             }
 
             // The old session's runtime is closed: its services and callbacks are refused (SAVE_T018).
+            Notebook.Dispose();
             Session.Dispose();
             _presentations.UnbindAll();
             Session = LastLoad.Session;
             _saves = SessionSaveService.Continue(store, _payloads, LastLoad);
-            _current = new LoopServices(Session.ActiveLoop, _presentations);
+            _current = new LoopServices(Session.ActiveLoop, _presentations, GameplayPause);
+            BindNotebook();
             return true;
         }
 
@@ -246,6 +264,8 @@ namespace PastFuture.Bootstrap
                 return false;
             }
 
+            Notebook.Dispose();
+
             LastTransition = _saves != null ? _saves.AdvanceToNextLoop(Session) : Session.AdvanceToNextLoop();
             if (!LastTransition.Succeeded)
             {
@@ -254,12 +274,14 @@ namespace PastFuture.Bootstrap
 
             // Views of the old scene are the old loop's; tokens from before stay stale (UNITY_T023, LOOP_T040).
             _presentations.UnbindAll();
-            _current = new LoopServices(StartClock(LastTransition.Activated), _presentations);
+            _current = new LoopServices(StartClock(LastTransition.Activated), _presentations, GameplayPause);
+            BindNotebook();
             return true;
         }
 
         public void Dispose()
         {
+            Notebook?.Dispose();
             try
             {
                 ApplicationScope.Dispose();
@@ -289,14 +311,14 @@ namespace PastFuture.Bootstrap
         /// <summary>The services of one loop, built against its coordinator.</summary>
         private sealed class LoopServices
         {
-            public LoopServices(LoopRuntime loop, IEntityPresentationRegistry presentations)
+            public LoopServices(LoopRuntime loop, IEntityPresentationRegistry presentations, IGameplayPauseState pause)
             {
                 Loop = loop;
                 Items = new ItemInteractionService(loop.Simulation, presentations);
                 PhysicsObservations = new PhysicsObservationProcessor(loop.Simulation, presentations);
                 Telekinesis = new TelekinesisService(loop.Simulation, presentations);
                 PhysicalEffects = new PhysicalEffectService(loop.Simulation, presentations);
-                PhysicalEffectApplier = new PhysicalEffectApplier(PhysicalEffects, presentations);
+                PhysicalEffectApplier = new PhysicalEffectApplier(PhysicalEffects, presentations, pause);
             }
 
             public LoopRuntime Loop { get; }

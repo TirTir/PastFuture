@@ -17,7 +17,8 @@ namespace PastFuture.Application.Persistence
     public static class SessionSnapshots
     {
         /// <summary>Schema of <see cref="SessionSnapshotData"/> and <see cref="LoopSnapshotData"/> apart from the world.</summary>
-        public const int SchemaVersion = 2;
+        public const int SchemaVersion = 3;
+        public const int SimulationSchemaVersion = 2;
 
         public static SessionSnapshotData Capture(SessionRuntime session, IScheduledEventPayloadCodec payloads)
         {
@@ -46,6 +47,7 @@ namespace PastFuture.Application.Persistence
                 NextTransitionId = session.NextTransitionId,
                 Archive = archive.ToArray(),
                 PersistentKnowledge = SessionRecordsSnapshot.ToData(session.PersistentKnowledge),
+                Journal = JournalSnapshots.Capture(session.Journal),
                 PendingTransition = SessionRecordsSnapshot.ToData(session.PendingTransition),
                 LastTransition = SessionRecordsSnapshot.ToData(session.LastTransition),
                 ActiveLoop = new LoopSnapshotData
@@ -119,7 +121,7 @@ namespace PastFuture.Application.Persistence
 
             try
             {
-                return SessionRuntime.Restore(
+                var restored = SessionRuntime.Restore(
                     id,
                     definition,
                     worlds,
@@ -139,6 +141,12 @@ namespace PastFuture.Application.Persistence
                         loop.Simulation.RestoreCounters(loopData.ExecutionSequence, loopData.BoundaryCount, loopData.LastIssuedCommandId, loopData.LastCommandSequence);
                         return loop;
                     });
+                try
+                {
+                    restored.ReplaceJournal(JournalSnapshots.Restore(data.Journal, restored));
+                    return restored;
+                }
+                catch { restored.Dispose(); throw; }
             }
             catch (Exception e) when (e is InvalidOperationException || e is ArgumentException || e is OverflowException)
             {

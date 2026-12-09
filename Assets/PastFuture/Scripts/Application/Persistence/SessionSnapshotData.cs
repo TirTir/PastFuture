@@ -18,6 +18,7 @@ namespace PastFuture.Application.Persistence
         public ArchiveRecordData[] Archive { get; set; }
 
         public PersistentKnowledgeData[] PersistentKnowledge { get; set; }
+        public JournalData Journal { get; set; }
 
         /// <summary>A transition fixed or started and not yet activated (16-16 전환 복구 A/B), or null.</summary>
         public TransitionData PendingTransition { get; set; }

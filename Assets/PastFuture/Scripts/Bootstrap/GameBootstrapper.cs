@@ -22,6 +22,13 @@ namespace PastFuture.Bootstrap
         /// <summary>The save folder for tests; null uses the profile folder below persistentDataPath. Test access only.</summary>
         internal static string SavesRootOverride;
 
+        /// <summary>
+        /// The startup used when Play starts in the Bootstrap scene, for tests that open Bootstrap but need another
+        /// definition (ADR-601: Bootstrap now starts the main scenario). Other scenes are not affected; null chooses by the
+        /// active scene as always. Test access only.
+        /// </summary>
+        internal static DevelopmentStartup BootstrapSceneStartupOverride;
+
         private CompositionRoot _root;
         private PastFuture.Application.Persistence.SessionLoad _reportedLoad;
 
@@ -33,6 +40,7 @@ namespace PastFuture.Bootstrap
         {
             s_active = null;
             SavesRootOverride = null;
+            BootstrapSceneStartupOverride = null;
         }
 
         /// <summary>
@@ -54,15 +62,37 @@ namespace PastFuture.Bootstrap
 
             s_active = this;
             DontDestroyOnLoad(gameObject);
-            // The scene Play started in picks the test-fixture definition (ADR-598); Bootstrap and M1 keep the test room.
-            _root = new CompositionRoot(DevelopmentContent.StartupFor(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name));
+            // The scene Play started in picks the definition (ADR-598): Bootstrap and the start room the main scenario
+            // (ADR-601), M3 its play fixture, the other test scenes the M1 test room.
+            var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+            var startup = scene == DevelopmentContent.BootstrapSceneName && BootstrapSceneStartupOverride != null
+                ? BootstrapSceneStartupOverride
+                : DevelopmentContent.StartupFor(scene);
+            _root = new CompositionRoot(startup);
             _root.UseSaveDirectory(SavesRoot());
             _root.StartSceneBindings();
             Debug.Log($"{LogPrefix} Composition root created ({_root.ApplicationScope.Kind} scope, startup {_root.Startup.Name}).", this);
+
+            if(_root.Startup.Name=="Main")
+            {
+                _streaming=_root.StartRegionStreaming();
+                gameObject.AddComponent<PastFuture.Presentation.Player.StreamingStatusPanel>().Initialize(()=>_streaming?.Error,()=>_streaming?.Retry());
+            }
+            else if (_root.Startup.FirstScene != null)
+            {
+                // From Bootstrap the game goes to the start room (Build 1, ADR-601); its views bind as it loads.
+                Debug.Log($"{LogPrefix} Loading {_root.Startup.FirstScene}.", this);
+                UnityEngine.SceneManagement.SceneManager.LoadSceneAsync(_root.Startup.FirstScene, UnityEngine.SceneManagement.LoadSceneMode.Single);
+            }
         }
+
+        private bool _lateFrameWork;
+        private SliceStreamingHost _streaming;
+        internal SliceStreamingHost Streaming=>_streaming;
 
         private void Update()
         {
+            _lateFrameWork=false;
             // Game time follows unscaled real time × the clock scale; Time.timeScale is never used for it (16-3, ADR-578).
             if (_root == null)
             {
@@ -75,18 +105,18 @@ namespace PastFuture.Bootstrap
                 return;
             }
 
-            try
-            {
-                _root.Simulation.Tick(UnityEngine.Time.unscaledDeltaTime);
-            }
-            finally
-            {
-                // Right after the Tick everything submitted so far is processed: a stable boundary for a save.
-                SaveIfRequested();
+            _lateFrameWork=true;
+            _root.Simulation.Tick(UnityEngine.Time.unscaledDeltaTime);
+        }
 
-                // A death or restart ended the loop: start the next one and reload the scene for it (ADR-585).
-                AdvanceLoopIfEnded();
-            }
+        private void LateUpdate()
+        {
+            if(!_lateFrameWork||_root==null)return;
+            _lateFrameWork=false;
+            // Every Update (including CharacterController movement and mouse input) has finished. The pose provider
+            // reads the rig's look state directly, so even its later LateUpdate cannot change what this save captures.
+            try{if(_streaming==null||_streaming.Ready)SaveIfRequested();}
+            finally{AdvanceLoopIfEnded();_streaming?.Step();_root.Notebook.ProcessOpenRequest();}
         }
 
         private bool LoadIfRequested()
@@ -152,8 +182,9 @@ namespace PastFuture.Bootstrap
         /// Reloads the active gameplay scene so that its views bind to the new loop (ADR-585). The logical world is
         /// already new; the scene only follows it (16-15 "Scene 로딩 실패는 논리 세계 기준 재시도").
         /// </summary>
-        private static void ReloadActiveScene()
+        private void ReloadActiveScene()
         {
+            if(_streaming!=null){_streaming.Rebuild();return;}
             var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
             if (scene.buildIndex >= 0)
             {
@@ -173,7 +204,7 @@ namespace PastFuture.Bootstrap
         private void FixedUpdate()
         {
             // One-time physical effects the Domain approved are applied in the physics step (ADR-584).
-            _root?.PhysicalEffectApplier.Step();
+            if(_streaming==null||_streaming.Ready)_root?.PhysicalEffectApplier.Step();
         }
 
         private void OnDestroy()
@@ -184,6 +215,12 @@ namespace PastFuture.Bootstrap
             }
 
             s_active = null;
+            if(_streaming!=null)
+            {
+                _streaming.Close();
+                var cleanup=new UnityEngine.GameObject("StreamingCleanup").AddComponent<StreamingCleanup>();
+                cleanup.Initialize(_streaming);_streaming=null;
+            }
             try
             {
                 _root?.Dispose();

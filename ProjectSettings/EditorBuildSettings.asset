@@ -8,6 +8,15 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/PastFuture/Scenes/Bootstrap.unity
     guid: e6ccd676da2bb49db97fc965bf1ac746
+  - enabled: 1
+    path: Assets/PastFuture/Scenes/StartRoom.unity
+    guid: be6476e8327414dbd85b851d77f179f9
+  - enabled: 1
+    path: Assets/PastFuture/Scenes/PersistentGameplay.unity
+    guid: 15038ac29d049444ba2af001887b2a02
+  - enabled: 1
+    path: Assets/PastFuture/Scenes/ResidentialLane.unity
+    guid: 2a387134b404c44bcb4f311ea6bddad3
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   m_UseUCBPForAssetBundles: 0

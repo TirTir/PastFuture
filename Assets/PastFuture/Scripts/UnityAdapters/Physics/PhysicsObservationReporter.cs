@@ -21,6 +21,8 @@ namespace PastFuture.UnityAdapters.Physics
     [UnityEngine.RequireComponent(typeof(UnityEngine.Rigidbody))]
     public sealed class PhysicsObservationReporter : UnityEngine.MonoBehaviour
     {
+        private PastFuture.Application.Knowledge.IGameplayPauseState _pause;
+        public void InitializeGameplayPause(PastFuture.Application.Knowledge.IGameplayPauseState pause) => _pause = pause;
         /// <summary>Linear speed (m/s) below which the body counts as still.</summary>
         [UnityEngine.SerializeField] private float restSpeed = 0.05f;
 
@@ -128,7 +130,7 @@ namespace PastFuture.UnityAdapters.Physics
             SubmitContact(PhysicsObservationType.ContactEnded, collision.collider, transform.position, collision.relativeVelocity.magnitude);
         }
 
-        private bool CanReport() => _sink != null && _entity != null && _entity.IsBound;
+        private bool CanReport() => _pause?.IsPaused != true && _sink != null && _entity != null && _entity.IsBound;
 
         private void EndAllContacts()
         {

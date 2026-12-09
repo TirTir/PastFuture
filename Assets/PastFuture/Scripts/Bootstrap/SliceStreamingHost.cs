@@ -1,0 +1,223 @@
+using System;
+using System.Collections.Generic;
+using PastFuture.Application.Streaming;
+using PastFuture.Application.Loops;
+using PastFuture.Domain.Abilities;
+using PastFuture.Domain.Entities;
+using PastFuture.Domain.Items;
+using PastFuture.Domain.Player;
+using PastFuture.Domain.Spatial;
+using PastFuture.Domain.Time;
+using PastFuture.Presentation.Player;
+using PastFuture.UnityAdapters.Entities;
+using PastFuture.UnityAdapters.Items;
+using PastFuture.UnityAdapters.Player;
+using UnityEngine.SceneManagement;
+
+namespace PastFuture.Bootstrap
+{
+    /// <summary>One owner serializes teardown and replacement, including loads Unity cannot cancel. ADR-603.</summary>
+    internal sealed class SliceStreamingHost : IDisposable
+    {
+        private readonly CompositionRoot _root;
+        private readonly Func<IRegionSceneBackend> _backend;
+        private SliceRuntime _current;
+        private GameClock.HoldToken _pendingHold;
+        private bool _replace, _closing;
+        private readonly Scene _transitionScene;
+        private UnityEngine.AsyncOperation _transitionUnload;
+        public SliceStreamingHost(CompositionRoot root,Func<IRegionSceneBackend> backend)
+        {
+            _root=root;_backend=backend??throw new ArgumentNullException(nameof(backend));
+            _transitionScene=SceneManager.CreateScene("StreamingTransition_"+Guid.NewGuid().ToString("N"));
+            Rebuild();
+        }
+        public bool Ready=>!_replace&&_current!=null&&_current.Ready;
+        public RegionStreamingPolicy Policy=>_current?.Policy;
+        public string Error=>_current?.Error;
+        public event Action<FirstPersonPlayerRig> PlayerReady;
+        public void Retry()=>_current?.Retry();
+        public void Rebuild()
+        {
+            if(_closing)return;
+            _pendingHold?.Dispose();_pendingHold=_root.Simulation.HoldTime("Streaming.Restore");
+            _replace=true;
+            if(_transitionScene.isLoaded)SceneManager.SetActiveScene(_transitionScene);
+            _current?.Close();
+        }
+        public void Step()
+        {
+            if(_closing){_current?.PollClose();return;}
+            if(_replace)
+            {
+                if(_current!=null&&!_current.PollClose())return;
+                _current=new SliceRuntime(_root,_backend(),_pendingHold,rig=>PlayerReady?.Invoke(rig));_pendingHold=null;_replace=false;
+            }
+            _current.Step();
+        }
+        public void Close()
+        {_closing=true;_pendingHold?.Dispose();_pendingHold=null;_current?.Close();}
+        public void Dispose()=>Close();
+        public bool PollClose()
+        {
+            if(_current!=null&&!_current.PollClose())return false;
+            if(_transitionUnload!=null)return _transitionUnload.isDone;
+            if(_transitionScene.isLoaded&&SceneManager.sceneCount>1)
+            {_transitionUnload=SceneManager.UnloadSceneAsync(_transitionScene);return false;}
+            return true; // Unity requires one ordinary scene; an empty fallback may be the last one during shutdown.
+        }
+
+        private sealed class SliceRuntime
+        {
+            private readonly CompositionRoot _root;private readonly LoopRuntime _loop;private readonly IRegionSceneBackend _backend;
+            private readonly Dictionary<EntityId,ItemView> _views=new Dictionary<EntityId,ItemView>();
+            private IRegionSceneOperation _operation;private RegionRequest _request;
+            private bool _persistentLoaded,_closing;private GameClock.HoldToken _hold;
+            private FirstPersonPlayerRig _rig;private UnityEngine.GameObject _barrier;
+            private UnityEngine.SceneManagement.Scene _persistent;
+            private readonly Action<FirstPersonPlayerRig> _onReady;
+            public SliceRuntime(CompositionRoot root,IRegionSceneBackend backend,GameClock.HoldToken hold,Action<FirstPersonPlayerRig> onReady)
+            {_root=root;_loop=root.Loop;_backend=backend;_hold=hold;_onReady=onReady;Policy=new RegionStreamingPolicy(SliceRegions.Create());_operation=_backend.Load(SliceRegions.PersistentScene);}
+            public RegionStreamingPolicy Policy { get; }
+            public bool Ready { get; private set; }
+            public string Error { get; private set; }
+            public void Step()
+            {
+                if(_closing||_root.Loop!=_loop)return;
+                if (_root.GameplayPause.IsPaused) return;
+                if(_rig!=null)_rig.SetStreamingInputBlocked(Error!=null);
+                if(!_persistentLoaded)
+                {
+                    if(!_operation.IsDone)return;
+                    if(_operation.Error!=null){if(Error==null)ReportError(_operation.Error);return;}
+                    _persistent=SceneManager.GetSceneByName(SliceRegions.PersistentScene);
+                    foreach(var root in _persistent.GetRootGameObjects())
+                        foreach(var rig in root.GetComponentsInChildren<FirstPersonPlayerRig>(true))_rig=rig;
+                    if(_rig==null){Error="Player presentation is missing.";return;}
+                    CreateBarrier();_persistentLoaded=true;_operation=null;
+                }
+                var pose=Ready?_rig.CaptureWorldPose():_loop.World.PlayerPose.Current.Pose;
+                var pins=new HashSet<string>(StringComparer.Ordinal);
+                foreach(var d in _loop.Definition.SpatialItems)
+                {
+                    var p=Ready&&_views.TryGetValue(d.Item,out var v)&&v!=null?v.GetComponent<ItemSpatialReporter>().Capture():State(d.Item).Pose;
+                    var held=_loop.ItemSpatial.Placement(d.Item).Kind==ItemPlacementKind.HeldBy;
+                    if(held||!p.Sleeping||_loop.World.Activations.TryGetActiveOnTarget(d.Item,out _))
+                    {
+                        pins.Add(SliceRegions.At(held?pose.Position:p.Position));
+                        foreach(var region in Policy.Regions)if(region.Definition.Distance(p.Position)<=RegionStreamingPolicy.PreloadDistance)pins.Add(region.Definition.Id);
+                    }
+                }
+                Policy.Update(pose.Position,SliceRegions.At(pose.Position),pins,UnityEngine.Time.realtimeSinceStartupAsDouble);
+                if(_operation!=null)
+                {
+                    if(!_operation.IsDone){Barrier();return;}
+                    if(_operation.Error!=null){Policy.Fail(_request,_operation.Error);ReportError(_operation.Error);_operation=null;_request=null;Barrier();return;}
+                    if(_request.Load)
+                    {
+                        if(!Policy.Loaded(_request)||!Policy.Binding(_request))return;
+                        if(!_backend.Activate(_request.Region.Scene)){Policy.Fail(_request,"Region activation failed.");Error="Region activation failed.";_request=null;_operation=null;return;}
+                    }
+                    Policy.Complete(_request);_request=null;_operation=null;
+                }
+                SyncItems(pose.Position);
+                var critical=Policy.Get(SliceRegions.At(pose.Position));
+                var allMovingReady=true;
+                foreach(var region in Policy.Regions)if(pins.Contains(region.Definition.Id)&&region.Status!=RegionStatus.Active)allMovingReady=false;
+                if(!Ready&&critical.Status==RegionStatus.Active&&allMovingReady)
+                {
+                    _backend.Activate(SliceRegions.PersistentScene);
+                    foreach(var pair in _views)
+                    {
+                        ApplySpatial(pair.Value,State(pair.Key).Pose);
+                        pair.Value.GetComponent<ItemSpatialReporter>().enabled=true;
+                    }
+                    // Items already exist and have current bindings when the player restores held/control views.
+                    using(var initializer=new ScenePresentationInitializer(_root,false))initializer.InitializeScene(_persistent);
+                    Ready=true;_onReady?.Invoke(_rig);_hold?.Dispose();_hold=null;
+                }
+                if(Ready&&critical.Status==RegionStatus.Active)
+                    SceneManager.SetActiveScene(SceneManager.GetSceneByName(critical.Definition.Scene));
+                _request=Policy.Next();
+                if(_request!=null)
+                {
+                    if(!_request.Load)
+                    {
+                        _loop.ItemSpatial.PrepareSave();
+                        foreach(var pair in new List<KeyValuePair<EntityId,ItemView>>(_views))
+                            if(SliceRegions.At(State(pair.Key).Pose.Position)==_request.Region.Id)Remove(pair.Key);
+                    }
+                    Policy.Begin(_request);
+                    _operation=_request.Load?_backend.Load(_request.Region.Scene):_backend.Unload(_request.Region.Scene);
+                }
+                Barrier();
+            }
+            private ItemSpatialState State(EntityId id)
+            {if(!_loop.ItemSpatial.TryGet(id,out var state))throw new InvalidOperationException("Missing spatial item.");return state;}
+            private void ReportError(string error)
+            {Error=error;if(_rig!=null)_rig.SetStreamingInputBlocked(true);UnityEngine.Debug.LogWarning("[PastFuture.Streaming] "+error);}
+            private void SyncItems(WorldPosition player)
+            {
+                foreach(var d in _loop.Definition.SpatialItems)
+                {
+                    if(_views.TryGetValue(d.Item,out var existing)&&existing!=null)continue;
+                    var placement=_loop.ItemSpatial.Placement(d.Item);var pose=State(d.Item).Pose;
+                    var region=SliceRegions.At(placement.Kind==ItemPlacementKind.HeldBy?player:pose.Position);
+                    if(Policy.Get(region).Status!=RegionStatus.Active)continue;
+                    var item=UnityEngine.GameObject.CreatePrimitive(UnityEngine.PrimitiveType.Cube);
+                    item.name="Choice_"+d.Item.Value;item.SetActive(false);SceneManager.MoveGameObjectToScene(item,_persistent);
+                    item.transform.localScale=Vector(d.Size);
+                    var body=item.AddComponent<UnityEngine.Rigidbody>();
+                    _loop.World.Items.TryGetMass(d.Item,out var mass);body.mass=(float)mass.Kilograms;
+                    body.interpolation=UnityEngine.RigidbodyInterpolation.Interpolate;body.collisionDetectionMode=UnityEngine.CollisionDetectionMode.ContinuousDynamic;
+                    var entity=item.AddComponent<EntityView>();entity.SetUnboundEntityId(d.Item);
+                    var view=item.AddComponent<ItemView>();item.SetActive(true);entity.BindTo(_root.EntityPresentations);
+                    ApplySpatial(view,pose);
+                    var reporter=item.AddComponent<ItemSpatialReporter>();reporter.enabled=Ready;
+                    reporter.InitializeGameplayPause(_root.GameplayPause);
+                    reporter.Initialize(_loop.ItemSpatial,_root.EntityPresentations);_views.Add(d.Item,view);
+                    if(!Ready)body.isKinematic=true;
+                }
+            }
+            private void Remove(EntityId id)
+            {
+                if(!_views.TryGetValue(id,out var view))return;
+                if(view!=null){_root.EntityPresentations.Unbind(view.Entity.Binding);view.gameObject.SetActive(false);UnityEngine.Object.Destroy(view.gameObject);}
+                _views.Remove(id);
+            }
+            private static UnityEngine.Vector3 Vector(WorldPosition p)=>new UnityEngine.Vector3(p.X,p.Y,p.Z);
+            private static void ApplySpatial(ItemView view,ItemSpatialPose pose)
+            {
+                var q=new UnityEngine.Quaternion(pose.Rotation.X,pose.Rotation.Y,pose.Rotation.Z,pose.Rotation.W);
+                view.ShowInWorld(Vector(pose.Position),q);var body=view.GetComponent<UnityEngine.Rigidbody>();
+                body.position=Vector(pose.Position);body.rotation=q;body.linearVelocity=Vector(pose.Velocity);body.angularVelocity=Vector(pose.AngularVelocity);
+                if(pose.Sleeping)body.Sleep();
+            }
+            private void CreateBarrier()
+            {
+                _barrier=UnityEngine.GameObject.CreatePrimitive(UnityEngine.PrimitiveType.Cube);_barrier.name="RegionBoundaryGuard";
+                SceneManager.MoveGameObjectToScene(_barrier,_persistent);_barrier.transform.position=new UnityEngine.Vector3(0.5f,1.05f,-2.1f);
+                _barrier.transform.localScale=new UnityEngine.Vector3(1,2.1f,0.15f);
+            }
+            private void Barrier()
+            {
+                if(_barrier==null)return;
+                _barrier.SetActive(!Ready||_loop.World.Abilities.Status!=AbilitySelectionStatus.Completed
+                    ||Policy.Get(SliceRegions.Room).Status!=RegionStatus.Active||Policy.Get(SliceRegions.Lane).Status!=RegionStatus.Active);
+            }
+            public void Retry()
+            {
+                Error=null;
+                if(!_persistentLoaded){_operation=_backend.Load(SliceRegions.PersistentScene);return;}
+                foreach(var region in Policy.Regions)if(region.Status==RegionStatus.Faulted)Policy.Retry(region.Definition.Id);
+            }
+            public void Close()
+            {
+                if(_closing)return;_closing=true;Ready=false;Policy.Dispose();_hold?.Dispose();_hold=null;
+                foreach(var id in new List<EntityId>(_views.Keys))Remove(id);
+                _backend.Close();
+            }
+            public bool PollClose()=>_backend.PollClose();
+        }
+    }
+}

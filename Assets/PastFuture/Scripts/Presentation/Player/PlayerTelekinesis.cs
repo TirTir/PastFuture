@@ -20,6 +20,8 @@ namespace PastFuture.Presentation.Player
     [UnityEngine.DisallowMultipleComponent]
     public sealed class PlayerTelekinesis : UnityEngine.MonoBehaviour
     {
+        private PastFuture.Application.Knowledge.IGameplayPauseState _pause;
+        public void InitializeGameplayPause(PastFuture.Application.Knowledge.IGameplayPauseState pause) => _pause = pause;
         /// <summary>Closest hold distance in metres, so the item does not push into the player. Provisional.</summary>
         public const float MinHoldDistance = 1.2f;
 
@@ -61,7 +63,7 @@ namespace PastFuture.Presentation.Player
 
         private void Update()
         {
-            if (_telekinesis == null)
+            if (_pause?.IsPaused == true || _telekinesis == null)
             {
                 return;
             }
@@ -85,7 +87,7 @@ namespace PastFuture.Presentation.Player
 
         private void FixedUpdate()
         {
-            if (_controlled == null)
+            if (_pause?.IsPaused == true || _controlled == null)
             {
                 return;
             }

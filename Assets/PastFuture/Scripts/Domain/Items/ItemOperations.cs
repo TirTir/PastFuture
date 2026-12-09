@@ -144,6 +144,7 @@ namespace PastFuture.Domain.Items
 
                 // A held item is not under telekinesis: the hand wins, the control ends first (ADR-583).
                 TelekinesisOperations.EndControlOf(world, context, _item, AbilityActivationEndReason.TargetPickedUp);
+                ItemSpatialOperations.Wake(world,context,_item);
                 SetPlacement(world, context, _item, ItemPlacement.HeldBy(_actor));
                 SetResting(world, context, _item, null);
                 context.Emit(WorldEventType.ItemPickedUp, _item, _actor);
@@ -218,6 +219,8 @@ namespace PastFuture.Domain.Items
                 {
                     return WorldRuleViolation.None;
                 }
+
+                if(world.Items.TryGetSpatial(_item,out _))return WorldRuleViolation.None;
 
                 SetResting(world, context, _item, _position);
                 context.Emit(WorldEventType.ItemCameToRest, _item);

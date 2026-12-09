@@ -143,5 +143,7 @@ namespace PastFuture.Domain.World
 
         /// <summary>A stimulus, witness or rescue credit does not follow the perception rules (ADR-600).</summary>
         InvalidPerception = 58,
+        InvalidPlayerPose = 59,
+        InvalidItemSpatial = 60,
     }
 }

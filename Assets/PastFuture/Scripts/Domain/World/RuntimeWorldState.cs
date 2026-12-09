@@ -1,5 +1,6 @@
 using System;
 using PastFuture.Domain.Abilities;
+using PastFuture.Domain.Player;
 using PastFuture.Domain.Causality;
 using PastFuture.Domain.Medical;
 using PastFuture.Domain.Appointments;
@@ -77,6 +78,7 @@ namespace PastFuture.Domain.World
             Care = new CareStore();
             Appointments = new AppointmentStore();
             Perception = new PerceptionStore();
+            PlayerPose = new PlayerPoseStore();
         }
 
         public SessionId Session { get; }
@@ -134,6 +136,7 @@ namespace PastFuture.Domain.World
 
         /// <summary>Stimuli, witnesses and perceived rescues (ADR-600).</summary>
         public PerceptionStore Perception { get; }
+        public PlayerPoseStore PlayerPose { get; }
 
         /// <summary>Sequence number of the last committed world event, 0 before the first.</summary>
         public long LastEventSequence => _lastEventSequence;

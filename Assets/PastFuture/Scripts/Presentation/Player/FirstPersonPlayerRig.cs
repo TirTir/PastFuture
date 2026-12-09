@@ -1,4 +1,6 @@
 using PastFuture.UnityAdapters.Player;
+using PastFuture.Domain.Player;
+using PastFuture.Domain.Spatial;
 
 namespace PastFuture.Presentation.Player
 {
@@ -48,7 +50,29 @@ namespace PastFuture.Presentation.Player
         private UnityEngine.InputSystem.InputAction _debugOverlay;
         private FirstPersonLookState _lookState;
         private bool _ready;
+        private PlayerPose _pendingRestorePose;
         private bool _inputCaptured;
+        private bool _streamingBlocked;
+        private PastFuture.Application.Knowledge.IGameplayPauseState _pause;
+        private UnityEngine.InputSystem.InputAction _notebook;
+        private bool _notebookBlocked, _resumeCaptured, _allowNotebookRecapture;
+        private int _resumeInputFrame;
+        public void InitializeGameplayPause(PastFuture.Application.Knowledge.IGameplayPauseState pause) => _pause = pause;
+        public bool NotebookPressedThisFrame => _ready && _ui.enabled && _notebook.WasPressedThisFrame();
+        public bool CloseNotebookPressedThisFrame => _ready && _ui.enabled && _releaseCursor.WasPressedThisFrame();
+        public bool IsStreamingInputBlocked => _streamingBlocked;
+        public void SetNotebookInputBlocked(bool blocked)
+        {
+            if (_notebookBlocked == blocked) return;
+            _notebookBlocked = blocked;
+            if (blocked)
+            {
+                _resumeCaptured = _inputCaptured; _allowNotebookRecapture = true; SetCursorCaptured(false);
+            }
+            else { _resumeInputFrame = UnityEngine.Time.frameCount + 1; SetCursorCaptured(_resumeCaptured && _allowNotebookRecapture && !_streamingBlocked); }
+        }
+        public void SetStreamingInputBlocked(bool blocked)
+        {if(_streamingBlocked==blocked)return;_streamingBlocked=blocked;if(blocked)SetCursorCaptured(false);else if(!_notebookBlocked)SetCursorCaptured(true);}
 
         public FirstPersonLookState LookState => _lookState;
 
@@ -57,40 +81,40 @@ namespace PastFuture.Presentation.Player
         /// from <see cref="UnityEngine.Cursor.lockState"/>: the OS lock may not take effect (no window,
         /// Game view not focused yet) and must not silently swallow input.
         /// </summary>
-        public bool IsInputCaptured => _inputCaptured;
+        public bool IsInputCaptured => _inputCaptured && !_streamingBlocked && !_notebookBlocked && _pause?.IsPaused != true && UnityEngine.Time.frameCount >= _resumeInputFrame;
 
         /// <summary>
         /// True in the frame the Interact key went down while input is captured. A discrete action
         /// (16-8): the consumer turns it into one pick-up or drop request.
         /// </summary>
-        public bool InteractPressedThisFrame => _ready && _inputCaptured && _interact.WasPressedThisFrame();
+        public bool InteractPressedThisFrame => _ready && IsInputCaptured && _interact.WasPressedThisFrame();
 
         /// <summary>
         /// True in the frame the Telekinesis key (F) went down while input is captured. A discrete action (16-8): the
         /// consumer turns it into one begin or end request (ADR-583).
         /// </summary>
-        public bool TelekinesisPressedThisFrame => _ready && _inputCaptured && _telekinesis.WasPressedThisFrame();
+        public bool TelekinesisPressedThisFrame => _ready && IsInputCaptured && _telekinesis.WasPressedThisFrame();
 
         /// <summary>The Restart key (F10) went down this frame: asks for a voluntary restart, still to be confirmed (ADR-585).</summary>
-        public bool RestartPressedThisFrame => _ready && _inputCaptured && _restart.WasPressedThisFrame();
+        public bool RestartPressedThisFrame => _ready && IsInputCaptured && _restart.WasPressedThisFrame();
 
         /// <summary>The confirm key (Y) of a pending restart question went down this frame.</summary>
-        public bool ConfirmRestartPressedThisFrame => _ready && _inputCaptured && _confirmRestart.WasPressedThisFrame();
+        public bool ConfirmRestartPressedThisFrame => _ready && IsInputCaptured && _confirmRestart.WasPressedThisFrame();
 
         /// <summary>The cancel key (N) of a pending restart question went down this frame.</summary>
-        public bool CancelRestartPressedThisFrame => _ready && _inputCaptured && _cancelRestart.WasPressedThisFrame();
+        public bool CancelRestartPressedThisFrame => _ready && IsInputCaptured && _cancelRestart.WasPressedThisFrame();
 
         /// <summary>The debug death key (F9) went down this frame. Never true outside the Editor and Development builds.</summary>
-        public bool DebugDeathPressedThisFrame => _ready && _inputCaptured && _debug.enabled && _debugDeath.WasPressedThisFrame();
+        public bool DebugDeathPressedThisFrame => _ready && IsInputCaptured && _debug.enabled && _debugDeath.WasPressedThisFrame();
 
         /// <summary>The debug save key (F5) went down this frame (ADR-590). Never true outside the Editor and Development builds.</summary>
-        public bool DebugSavePressedThisFrame => _ready && _inputCaptured && _debug.enabled && _debugSave.WasPressedThisFrame();
+        public bool DebugSavePressedThisFrame => _ready && IsInputCaptured && _debug.enabled && _debugSave.WasPressedThisFrame();
 
         /// <summary>The debug load key (F8) went down this frame (ADR-590). Never true outside the Editor and Development builds.</summary>
-        public bool DebugLoadPressedThisFrame => _ready && _inputCaptured && _debug.enabled && _debugLoad.WasPressedThisFrame();
+        public bool DebugLoadPressedThisFrame => _ready && IsInputCaptured && _debug.enabled && _debugLoad.WasPressedThisFrame();
 
         /// <summary>The debug overlay key (F3) went down this frame (ADR-598). Never true outside the Editor and Development builds.</summary>
-        public bool DebugOverlayPressedThisFrame => _ready && _inputCaptured && _debug.enabled && _debugOverlay.WasPressedThisFrame();
+        public bool DebugOverlayPressedThisFrame => _ready && IsInputCaptured && _debug.enabled && _debugOverlay.WasPressedThisFrame();
 
         private void Awake()
         {
@@ -114,6 +138,7 @@ namespace PastFuture.Presentation.Player
             _telekinesis = _interaction.FindAction("Telekinesis", throwIfNotFound: true);
             _releaseCursor = _ui.FindAction("ReleaseCursor", throwIfNotFound: true);
             _captureCursor = _ui.FindAction("CaptureCursor", throwIfNotFound: true);
+            _notebook = _ui.FindAction("Notebook", throwIfNotFound: true);
             _loop = _controlsInstance.FindActionMap(LoopMap, throwIfNotFound: true);
             _debug = _controlsInstance.FindActionMap(DebugMap, throwIfNotFound: true);
             _restart = _loop.FindAction("Restart", throwIfNotFound: true);
@@ -125,6 +150,7 @@ namespace PastFuture.Presentation.Player
             _debugOverlay = _debug.FindAction("DebugOverlay", throwIfNotFound: true);
             _lookState = new FirstPersonLookState(motor.transform.eulerAngles.y, cameraPivot.localEulerAngles.x, look);
             _ready = true;
+            if(_pendingRestorePose!=null){var pose=_pendingRestorePose;_pendingRestorePose=null;RestoreWorldPose(pose);}
         }
 
         private void OnEnable()
@@ -173,6 +199,8 @@ namespace PastFuture.Presentation.Player
 
         private void Update()
         {
+            if (_notebookBlocked || _pause?.IsPaused == true) return;
+            if(_streamingBlocked){motor.SetMoveIntent(UnityEngine.Vector3.zero,false);return;}
             if (_releaseCursor.WasPressedThisFrame())
             {
                 SetCursorCaptured(false);
@@ -182,7 +210,7 @@ namespace PastFuture.Presentation.Player
                 SetCursorCaptured(true);
             }
 
-            var captured = _inputCaptured;
+            var captured = IsInputCaptured;
             if (captured)
             {
                 _lookState.Apply(_look.ReadValue<UnityEngine.Vector2>(), look);
@@ -193,10 +221,29 @@ namespace PastFuture.Presentation.Player
             motor.SetMoveIntent(yaw * new UnityEngine.Vector3(input.x, 0f, input.y), captured && _sprint.IsPressed());
         }
 
+        public PlayerPose CaptureWorldPose()
+        {
+            if(!_ready)throw new System.InvalidOperationException("Player rig has not awakened.");
+            var p=motor.transform.position;var v=motor.PlanarVelocity;
+            return new PlayerPose(new WorldPosition(p.x,p.y,p.z),_lookState.Yaw,_lookState.Pitch,new WorldPosition(v.x,motor.VerticalVelocity,v.z));
+        }
+        public void RestoreWorldPose(PlayerPose pose)
+        {
+            if(pose==null)throw new System.ArgumentNullException(nameof(pose));
+            if(!_ready){_pendingRestorePose=pose;return;}
+            motor.RestoreState(new UnityEngine.Vector3(pose.Position.X,pose.Position.Y,pose.Position.Z),
+                new UnityEngine.Vector3(pose.Velocity.X,pose.Velocity.Y,pose.Velocity.Z));
+            _lookState=new FirstPersonLookState(pose.Yaw,pose.Pitch,look);
+            ApplyLook();
+        }
+        private void ApplyLook()
+        {
+            motor.transform.rotation=UnityEngine.Quaternion.Euler(0,_lookState.Yaw,0);
+            cameraPivot.localRotation=UnityEngine.Quaternion.Euler(_lookState.Pitch,0,0);
+        }
         private void LateUpdate()
         {
-            motor.transform.rotation = UnityEngine.Quaternion.Euler(0f, _lookState.Yaw, 0f);
-            cameraPivot.localRotation = UnityEngine.Quaternion.Euler(_lookState.Pitch, 0f, 0f);
+            ApplyLook();
         }
 
         private void OnApplicationFocus(bool hasFocus)
@@ -204,6 +251,7 @@ namespace PastFuture.Presentation.Player
             // Losing focus releases input; regaining it waits for a click, like Esc.
             if (_ready && isActiveAndEnabled && !hasFocus)
             {
+                _allowNotebookRecapture = false;
                 SetCursorCaptured(false);
             }
         }

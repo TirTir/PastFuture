@@ -23,6 +23,12 @@ namespace PastFuture.Domain.Items
 
         // Mass of each item whose mass is known (ADR-583). Declared once; unknown masses stay unknown.
         private readonly Dictionary<EntityId, ItemMass> _masses = new Dictionary<EntityId, ItemMass>();
+        private readonly Dictionary<EntityId, ItemSpatialState> _spatial = new Dictionary<EntityId, ItemSpatialState>();
+        public bool TryGetSpatial(EntityId item, out ItemSpatialState state) => _spatial.TryGetValue(item,out state);
+        public IReadOnlyList<EntityId> SpatialItems
+        {get{var ids=new List<EntityId>(_spatial.Keys);ids.Sort();return ids.AsReadOnly();}}
+        internal void SetSpatial(EntityId item,ItemSpatialState state)
+        {if(state==null)_spatial.Remove(item);else _spatial[item]=state;}
 
         internal ItemPlacementStore()
         {
@@ -33,7 +39,15 @@ namespace PastFuture.Domain.Items
         public bool TryGetPlacement(EntityId item, out ItemPlacement placement) => _placements.TryGetValue(item, out placement);
 
         /// <summary>Last observed resting position of an in-world item; false while unknown or held.</summary>
-        public bool TryGetRestingPosition(EntityId item, out WorldPosition position) => _restingPositions.TryGetValue(item, out position);
+        public bool TryGetRestingPosition(EntityId item, out WorldPosition position)
+        {
+            if(_spatial.TryGetValue(item,out var spatial))
+            {
+                position=spatial.Pose.Position;
+                return spatial.Pose.Sleeping && _placements.TryGetValue(item,out var placement) && placement.Kind==ItemPlacementKind.InWorld;
+            }
+            return _restingPositions.TryGetValue(item,out position);
+        }
 
         /// <summary>The item's mass, if it was declared (ADR-583).</summary>
         public bool TryGetMass(EntityId item, out ItemMass mass) => _masses.TryGetValue(item, out mass);
@@ -84,6 +98,7 @@ namespace PastFuture.Domain.Items
         /// <summary>Sets or, with null, clears the resting position. Change-set operations only.</summary>
         internal void SetRestingPosition(EntityId item, WorldPosition? position)
         {
+            if(_spatial.ContainsKey(item))return;
             if (position.HasValue)
             {
                 _restingPositions[item] = position.Value;
@@ -119,6 +134,7 @@ namespace PastFuture.Domain.Items
         internal List<EntityId> GetDetachedStateItems()
         {
             var items = new List<EntityId>();
+            foreach(var item in _spatial.Keys)if(!_placements.ContainsKey(item))items.Add(item);
             foreach (var item in _restingPositions.Keys)
             {
                 if (!_placements.ContainsKey(item))
@@ -143,6 +159,6 @@ namespace PastFuture.Domain.Items
             _placements.TryGetValue(item, out var placement) ? placement : (ItemPlacement?)null;
 
         internal WorldPosition? GetRestingPositionOrNull(EntityId item) =>
-            _restingPositions.TryGetValue(item, out var position) ? position : (WorldPosition?)null;
+            TryGetRestingPosition(item, out var position) ? position : (WorldPosition?)null;
     }
 }

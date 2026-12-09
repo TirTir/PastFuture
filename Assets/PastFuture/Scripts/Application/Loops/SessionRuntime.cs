@@ -3,13 +3,14 @@ using System.Collections.Generic;
 using PastFuture.Domain.Knowledge;
 using PastFuture.Domain.Loops;
 using PastFuture.Domain.World;
+using PastFuture.Domain.Entities;
 
 namespace PastFuture.Application.Loops
 {
     /// <summary>
     /// One play-through (Handover 16-15 SessionRuntimeState; ADR-581, ADR-585, ADR-586 subset): SessionId, definition,
     /// NextLoopSequence, the active loop, the archive of finished loops, the inherited knowledge and the pending loop
-    /// transition. Profile, journal, map discovery, prologue and saving come later. Main thread only.
+    /// transition and the Session journal (ADR-604). Profile, map discovery and prologue come later. Main thread only.
     /// <para>
     /// A loop whose termination was requested is replaced with <see cref="AdvanceToNextLoop"/> (16-15 Quiesce → Finalize →
     /// Project → Prepare candidate → Validate → Commit → Activate): the old loop is stopped, its final record and the
@@ -23,6 +24,16 @@ namespace PastFuture.Application.Loops
         private readonly ILoopWorldFactory _worlds;
         private readonly List<LoopArchiveRecord> _archive = new List<LoopArchiveRecord>();
         private long _nextTransitionId = 1;
+        private readonly int _ownerThread = Environment.CurrentManagedThreadId;
+        public bool IsDisposed { get; private set; }
+        internal bool IsOnOwnerThread => Environment.CurrentManagedThreadId == _ownerThread;
+        public JournalState Journal { get; private set; } = JournalState.Empty;
+        public Knowledge.JournalWorkspace OpenJournal(EntityId owner) => new Knowledge.JournalWorkspace(this, owner);
+        internal void ReplaceJournal(JournalState journal)
+        {
+            if (IsDisposed || !IsOnOwnerThread || !IsAtSafePoint) throw new InvalidOperationException("Journal changes need a live Session safe point on its owner thread.");
+            Journal = journal ?? throw new ArgumentNullException(nameof(journal));
+        }
 
         public SessionRuntime(SessionId id, SessionDefinition definition, ILoopWorldFactory worlds = null)
         {
@@ -195,6 +206,7 @@ namespace PastFuture.Application.Loops
 
         public void Dispose()
         {
+            IsDisposed = true;
             ActiveLoop?.Dispose();
         }
 

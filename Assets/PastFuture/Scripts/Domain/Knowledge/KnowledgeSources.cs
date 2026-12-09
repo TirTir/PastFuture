@@ -86,12 +86,13 @@ namespace PastFuture.Domain.Knowledge
     public sealed class KnownClaimView
     {
         internal KnownClaimView(KnowledgeSourceStore source, KnowledgeRecord knowledge, ClaimRecord claim)
-        { KnowledgeId = knowledge.Id; ClaimId = claim.Id; Key = claim.Key; Value = claim.Value; Speaker = claim.Speaker;
-          Scope = claim.Scope; OccurrenceTime = claim.OccurrenceTime; AcquiredAt = knowledge.AcquiredTime; Verification = knowledge.Verification; Source = source; Owner = knowledge.Owner; }
+        { KnowledgeId = knowledge.Id; ClaimId = claim?.Id ?? 0; Key = knowledge.Key; Value = claim?.Value; Speaker = claim?.Speaker ?? EntityId.None;
+          Scope = claim?.Scope ?? KnowledgeTemporalScope.CurrentLoop; OccurrenceTime = claim?.OccurrenceTime ?? 0; AcquiredAt = knowledge.AcquiredTime; Verification = knowledge.Verification; Source = source; Owner = knowledge.Owner; }
         internal KnowledgeSourceStore Source { get; }
         internal EntityId Owner { get; }
         public long KnowledgeId { get; }
         public long ClaimId { get; }
+        public bool HasClaim => ClaimId > 0;
         public KnowledgeKey Key { get; }
         public string Value { get; }
         public EntityId Speaker { get; }
@@ -110,6 +111,17 @@ namespace PastFuture.Domain.Knowledge
         public EntityId Owner { get; }
         public bool Knows(KnowledgeKey key) => _knowledge.Knows(Owner, key);
         public bool Owns(KnownClaimView view) => view != null && ReferenceEquals(view.Source, _sources) && view.Owner == Owner;
+        public IReadOnlyList<KnownClaimView> GetAll()
+        {
+            var result = new List<KnownClaimView>();
+            foreach (var record in _knowledge.GetKnowledgeOf(Owner))
+            {
+                ClaimRecord claim = null;
+                if (record.ClaimId > 0 && !_sources.TryGetClaim(record.ClaimId, out claim)) continue;
+                result.Add(new KnownClaimView(_sources, record, claim));
+            }
+            return result.AsReadOnly();
+        }
         public IReadOnlyList<KnownClaimView> GetClaims(KnowledgeKey key)
         {
             var result = new List<KnownClaimView>();

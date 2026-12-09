@@ -176,6 +176,8 @@ namespace PastFuture.Application.Persistence
             SessionSnapshotData snapshot;
             try
             {
+                session.ActiveLoop?.PlayerPoses.PrepareSave();
+                session.ActiveLoop?.ItemSpatial.PrepareSave();
                 session.ActiveLoop?.FallingHazards.PrepareSave();
                 if(!session.IsAtSafePoint)return Remember(new SaveAttempt(SaveOutcome.NotAtSafePoint,reason,null,null));
                 snapshot = SessionSnapshots.Capture(session, _payloads);

@@ -4,6 +4,8 @@ using PastFuture.Application.Simulation;
 using PastFuture.Application.Npcs;
 using PastFuture.Application.Knowledge;
 using PastFuture.Application.Physics;
+using PastFuture.Application.Player;
+using PastFuture.Application.Items;
 using PastFuture.Application.Medical;
 using PastFuture.Application.Appointments;
 using PastFuture.Application.Events;
@@ -94,6 +96,8 @@ namespace PastFuture.Application.Loops
             Appointments = new AppointmentService(Simulation,Knowledge,Definition.Appointments);
             ConditionalEvents = new ConditionalEventService(Simulation, Definition.InitialEvents);
             Witnesses = new WitnessService(Simulation, Definition.Perception);
+            PlayerPoses = new PlayerPoseService(this);
+            ItemSpatial = new ItemSpatialService(this);
         }
 
         public SessionId Session { get; }
@@ -130,6 +134,8 @@ namespace PastFuture.Application.Loops
 
         /// <summary>Witnessing and perceived rescue (ADR-600); registers nothing when the loop defines no perception.</summary>
         public WitnessService Witnesses { get; }
+        public PlayerPoseService PlayerPoses { get; }
+        public ItemSpatialService ItemSpatial { get; }
 
         /// <summary>
         /// The session's inherited knowledge as it was when this loop started (ADR-586). What was learned in earlier

@@ -8,6 +8,7 @@ using PastFuture.Domain.Medical;
 using PastFuture.Domain.Npcs;
 using PastFuture.Domain.Perception;
 using PastFuture.Domain.Physics;
+using PastFuture.Domain.Player;
 using PastFuture.Domain.Spatial;
 using PastFuture.Domain.Time;
 using PastFuture.Domain.World;
@@ -27,7 +28,7 @@ namespace PastFuture.Application.Content
     public static class CausalChainPlayContent
     {
         public const string AppointmentId = CausalChainTestContent.AppointmentId;
-        public static readonly ContentVersion Version = new ContentVersion("PastFuture.Test.CausalChainPlay", 2);
+        public static readonly ContentVersion Version = new ContentVersion("PastFuture.Test.CausalChainPlay", 3);
         public static readonly EntityId Player = CausalChainTestContent.Player;
         public static readonly EntityId Sender = CausalChainTestContent.Sender;
         public static readonly EntityId Recipient = CausalChainTestContent.Recipient;
@@ -88,6 +89,6 @@ namespace PastFuture.Application.Content
                         new AppointmentDefinition(AppointmentId, Sender, Recipient, CausalChainTestContent.Meeting, CausalChainTestContent.OpensAt,
                             CausalChainTestContent.DefaultClosesAt, 2f, CausalChainTestContent.Information, CausalChainTestContent.DeliveryDelay),
                     },
-                    Perception));
+                    Perception,playerStart:PlayerPose.At(new WorldPosition(-3,0.05f,-4),36.869896f)));
     }
 }

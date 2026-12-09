@@ -137,8 +137,11 @@ namespace PastFuture.Tests.EditMode.Abilities
 
                 var afterEffect = telekinesis.Begin(main.Protagonist, pencilHolder, 1f);
                 main.Simulation.Tick(0);
-                Assert.That(Rejection(main, afterEffect), Is.EqualTo(WorldRuleViolation.ItemMassUnknown),
-                    "Available now; the start-room objects have no declared mass yet.");
+                // Until M4 step 1 the start-room objects had no mass (ItemMassUnknown); the initial world now declares
+                // the provisional masses (ADR-601), so the 0.3 kg pencil holder can be moved.
+                Assert.That(Rejection(main, afterEffect), Is.EqualTo(WorldRuleViolation.None),
+                    "Available now; the pencil holder's mass is declared by the initial world.");
+                Assert.That(main.World.Activations.Active.Select(a => a.Target), Is.EqualTo(new[] { new EntityId(109) }));
             }
 
             using (var other = new SessionRuntime(new SessionId(new Guid("66666666-0000-0000-0000-000000000003")), MainScenarioContent.CreateSessionDefinition()).StartFirstLoop())

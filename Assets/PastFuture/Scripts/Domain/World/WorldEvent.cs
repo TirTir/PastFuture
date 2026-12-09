@@ -60,6 +60,8 @@ namespace PastFuture.Domain.World
         ActorRecovered = 34,
         AppointmentChanged = 35,
         PerceptionChanged = 36,
+        PlayerPoseRecorded = 37,
+        ItemSpatialRecorded = 38,
     }
 
     /// <summary>

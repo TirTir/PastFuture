@@ -17,6 +17,7 @@ namespace PastFuture.UnityAdapters.Items
         private EntityView _entity;
         private UnityEngine.Rigidbody _body;
         private UnityEngine.Collider[] _colliders;
+        private UnityEngine.RigidbodyInterpolation _worldInterpolation;
 
         public EntityView Entity => _entity != null ? _entity : (_entity = GetComponent<EntityView>());
 
@@ -42,6 +43,7 @@ namespace PastFuture.UnityAdapters.Items
         {
             _entity = GetComponent<EntityView>();
             _body = GetComponent<UnityEngine.Rigidbody>();
+            _worldInterpolation=_body.interpolation;
             _colliders = GetComponentsInChildren<UnityEngine.Collider>(true);
         }
 
@@ -60,6 +62,9 @@ namespace PastFuture.UnityAdapters.Items
             }
 
             _body.isKinematic = true;
+            // A held body follows the animated/CharacterController hierarchy. World-space interpolation would
+            // otherwise keep its old physics pose and counteract the parent's motion (ADR-603 carrying regression).
+            _body.interpolation=UnityEngine.RigidbodyInterpolation.None;
             SetCollidersEnabled(false);
             transform.SetParent(anchor, false);
             transform.localPosition = UnityEngine.Vector3.zero;
@@ -74,6 +79,7 @@ namespace PastFuture.UnityAdapters.Items
             transform.SetPositionAndRotation(position, rotation);
             SetCollidersEnabled(true);
             _body.isKinematic = false;
+            _body.interpolation=_worldInterpolation;
             _body.linearVelocity = UnityEngine.Vector3.zero;
             _body.angularVelocity = UnityEngine.Vector3.zero;
             IsShownHeld = false;

@@ -20,13 +20,15 @@ namespace PastFuture.UnityAdapters.Physics
     {
         private readonly PhysicalEffectService _effects;
         private readonly IEntityPresentationRegistry _presentations;
+        private readonly PastFuture.Application.Knowledge.IGameplayPauseState _pause;
         private readonly Dictionary<long, CommandId> _reported = new Dictionary<long, CommandId>();
         private readonly List<long> _finished = new List<long>();
 
-        public PhysicalEffectApplier(PhysicalEffectService effects, IEntityPresentationRegistry presentations)
+        public PhysicalEffectApplier(PhysicalEffectService effects, IEntityPresentationRegistry presentations, PastFuture.Application.Knowledge.IGameplayPauseState pause = null)
         {
             _effects = effects ?? throw new System.ArgumentNullException(nameof(effects));
             _presentations = presentations ?? throw new System.ArgumentNullException(nameof(presentations));
+            _pause = pause;
         }
 
         /// <summary>How many effects this applier has carried out, for debugging and tests.</summary>
@@ -34,6 +36,7 @@ namespace PastFuture.UnityAdapters.Physics
 
         public void Step()
         {
+            if (_pause?.IsPaused == true) return;
             ForgetFinishedReports();
             foreach (var request in _effects.GetPending())
             {

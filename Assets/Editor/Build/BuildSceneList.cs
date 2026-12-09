@@ -4,7 +4,7 @@ using System.IO;
 namespace PastFuture.Editor.Build
 {
     /// <summary>
-    /// Sets the Build Profiles scene list so the Bootstrap scene is scene 0 (ADR-569).
+    /// Sets the Build Profiles scene list so the Bootstrap scene is scene 0 (ADR-569) and the start room scene 1 (ADR-601).
     /// Only the list changes: scene files that drop out of it (e.g. the template
     /// SampleScene) stay on disk.
     /// <para>Batchmode (Editor closed):
@@ -15,10 +15,14 @@ namespace PastFuture.Editor.Build
     {
         public const string BootstrapScenePath = "Assets/PastFuture/Scenes/Bootstrap.unity";
 
+        /// <summary>The start room (ADR-601), loaded by the GameBootstrapper after Bootstrap.</summary>
+        public const string StartRoomScenePath = "Assets/PastFuture/Scenes/StartRoom.unity";
+
         private const string LogPrefix = "[PastFuture.Editor.Build]";
 
-        /// <summary>Build scene order. Index 0 is loaded first in a player build.</summary>
-        private static readonly string[] ScenePaths = { BootstrapScenePath };
+        /// <summary>Build scene order. Index 0 is loaded first in a player build; it loads the start room.</summary>
+        private static readonly string[] ScenePaths = { BootstrapScenePath, StartRoomScenePath,
+            "Assets/PastFuture/Scenes/PersistentGameplay.unity", "Assets/PastFuture/Scenes/ResidentialLane.unity" };
 
         [UnityEditor.MenuItem("PastFuture/Build/Apply Build Scene List")]
         public static void Apply()

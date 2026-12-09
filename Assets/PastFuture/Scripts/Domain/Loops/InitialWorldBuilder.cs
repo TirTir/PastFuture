@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using PastFuture.Domain.Abilities;
 using PastFuture.Domain.Entities;
 using PastFuture.Domain.Items;
+using PastFuture.Domain.Player;
 using PastFuture.Domain.Npcs;
 using PastFuture.Domain.Perception;
 using PastFuture.Domain.Physics;
@@ -34,6 +35,7 @@ namespace PastFuture.Domain.Loops
             var change = world.BeginChange(LoopDefinition.StartTime)
                 .Add(EntityOperations.Register(loopDefinition.Protagonist, EntityKind.Actor))
                 .Add(LoopOperations.Initialize(loopDefinition.Protagonist));
+            if(loopDefinition.PlayerStart!=null)change.Add(PlayerPoseOperations.Initialize(loopDefinition.Protagonist,loopDefinition.PlayerStart));
             foreach (var actor in loopDefinition.InitialActors)
             {
                 change.Add(EntityOperations.Register(actor, EntityKind.Actor));
@@ -47,6 +49,12 @@ namespace PastFuture.Domain.Loops
                     {
                         change.Add(EntityOperations.Register(ability.SelectionItem, EntityKind.Item))
                             .Add(ItemOperations.PlaceInWorld(ability.SelectionItem));
+                        if (ability.SelectionItemMass.HasValue)
+                        {
+                            // The object's mass is content (ADR-601), not something a scene declares.
+                            change.Add(ItemOperations.DeclareMass(ability.SelectionItem, ability.SelectionItemMass.Value));
+                        }
+
                         options.Add(ability.ToOption());
                     }
 
@@ -60,6 +68,7 @@ namespace PastFuture.Domain.Loops
                     break;
             }
 
+            foreach(var item in loopDefinition.SpatialItems)change.Add(ItemSpatialOperations.Initialize(item.Item,item.Initial));
             foreach (var npc in loopDefinition.Npcs) change.Add(NpcOperations.Initialize(npc));
             foreach(var appointment in loopDefinition.Appointments)change.Add(AppointmentOperations.Initialize(appointment));
             if (loopDefinition.Perception != null) change.Add(PerceptionOperations.Initialize(loopDefinition.Perception));
@@ -157,9 +166,21 @@ namespace PastFuture.Domain.Loops
                 {
                     problems.Add($"{ability.Id} is not offered through {ability.SelectionItem}");
                 }
+
+                var hasMass = world.Items.TryGetMass(ability.SelectionItem, out var mass);
+                if (hasMass != ability.SelectionItemMass.HasValue || (hasMass && mass != ability.SelectionItemMass.Value))
+                {
+                    problems.Add($"selection object {ability.SelectionItem} of {ability.Id} has mass {(hasMass ? mass.ToString() : "unknown")}, expected {(ability.SelectionItemMass.HasValue ? ability.SelectionItemMass.Value.ToString() : "unknown")}");
+                }
             }
 
+            if((world.PlayerPose.Current==null)!=(loop.PlayerStart==null)
+                ||(world.PlayerPose.Current!=null&&(!world.PlayerPose.Current.Pose.Equals(loop.PlayerStart)||world.PlayerPose.Current.Sequence!=0)))
+                problems.Add("Player initial pose differs from the definition.");
             var expectedEntities = 1 + loop.InitialActors.Count + (offers ? loop.Abilities.Count : 0) + loop.FallingHazards.Count;
+            foreach(var item in loop.SpatialItems)
+                if(!world.Items.TryGetSpatial(item.Item,out var state)||!state.Pose.Equals(item.Initial)||state.Sequence!=0)
+                    problems.Add("Initial item spatial state differs from the definition.");
             if(world.FallingHazards.Count!=loop.FallingHazards.Count || world.Health.InjuryCount!=0) problems.Add("Invalid initial hazards/injuries.");
             if(!Equals(world.Perception.Profile,loop.Perception) || world.Perception.Stimuli.Count!=0) problems.Add("Invalid initial perception.");
             if (world.Npcs.Count != loop.Npcs.Count) problems.Add("NPC count differs from the definition.");

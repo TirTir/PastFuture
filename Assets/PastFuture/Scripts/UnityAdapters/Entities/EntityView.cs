@@ -22,6 +22,9 @@ namespace PastFuture.UnityAdapters.Entities
         public EntityId EntityId => entityId > 0 ? new EntityId(entityId) : EntityId.None;
 
         public string DebugName => name;
+        /// <summary>Runtime presentation creation before the first bind (ADR-603).</summary>
+        public void SetUnboundEntityId(EntityId id)
+        {if(IsBound||!id.IsValid)throw new System.InvalidOperationException("A valid unbound entity is required.");entityId=id.Value;}
 
         /// <summary>Current binding token; <c>default</c> when not bound.</summary>
         public EntityBinding Binding => IsBound ? _binding : default;
