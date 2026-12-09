@@ -168,6 +168,7 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 | Dynamic | 1,000,000 ~ | 회차 중 생긴 개체. 그 회차의 `IdAllocator`만 준다 |
 
 - 경계 값은 `EntityIdRanges` 한 곳에만 둔다. 다른 코드에 숫자를 다시 쓰지 않는다.
+- 예외(ADR-605): 정식 정의 `MainScenarioContent`의 테스트 미스터리(`TestMysteryContent`, 주민 900501·쪽지 900511)는 정식 ID와 섞이지 않도록 일부러 TestFixture 범위를 쓴다. 정식 미스터리 콘텐츠로 바꿀 때 이 개체들을 제거하거나 ContentFixed로 옮기고 콘텐츠 버전을 올린다. 다른 TestFixture ID를 정식 정의에 넣지 않는다.
 - 동적 ID는 회차 안에서만 유일하다. 회차를 넘는 기록은 `LoopEntityRef`를 쓴다.
 - EditMode 단위 테스트의 작은 ID(10, 20 등)는 ContentFixed 범위로 해석된다. 실제 콘텐츠 ID와 섞이지 않도록 테스트 안에서만 쓴다.
 - 정해진 콘텐츠 고정 ID (2026-12-05, ADR-581·582): 주인공 1, 시작 방 선택 물건 AB_001~009 = 101~109 (`MainScenarioContent`). 그 밖의 ContentFixed 값은 아직 예약하지 않았다. 콘텐츠 ID 문자열(AB_xxx 등)과 고정 EntityId의 대응은 콘텐츠 정의 한 곳에만 둔다.
@@ -394,6 +395,17 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 노트 열기는 `NotebookService.ProcessOpenRequest`가 frame checkpoint(PrepareSave) 뒤 safe point에서 활성화한다. 논리 시간은 전용 Pause token, 물리는 CompositionRoot 소유 `GameplayPauseAdapter`(Physics.simulationMode 이전 값 보존 → Script, 마지막 lease 해제 때 복구)로 멈춘다. Time.timeScale·fixedDeltaTime·GameClock 배율·Rigidbody kinematic/속도는 바꾸지 않는다. 새 물리 힘/관측/입력 adapter를 더하면 `IGameplayPauseState.IsPaused` 검사를 함께 추가한다.
 - 노트 pause는 선택 hold·Streaming restore hold·다른 Pause와 별개 token이다. 닫을 때 다른 억제 이유를 풀지 않고, Streaming 차단·포커스 손실 시 커서를 강제로 다시 잡지 않는다. 노트 중 게임 action(E/F/F3/F5/F8/F9/F10 등)을 억제한다. Session/Loop 교체·scope 해제 때 panel·초안·token을 정리하고 이전 binding 요청을 거부한다.
 - 세션 v3(journal 추가), 세계 v10, simulation module v2, file format v1이다. 세션 v1/v2는 Unsupported·마이그레이션 없음. journal은 새 회차에도 유지되고 다른 Session·prediction에는 공유하지 않는다. UI 상태·초안·탭·pause/물리 token은 저장하지 않는다.
+- 세션 v4·세계 v11의 현재 형식은 7.28절을 따른다.
+
+## 7.28 테스트 미스터리: 문서·증언·목격과 가설 (ADR-605)
+
+- 조사는 `InvestigationService`의 Player Command(`Investigation.Talk` E, `Investigation.Read` R)와 phase 3 state reaction(`Investigation.Sighting`)으로만 세계를 바꾼다. 정의는 `LoopDefinition.Investigation`(없으면 모두 no-op)이다.
+- 지식 출처: 문서는 작성자의 Historical claim을 주인공이 `Document`/`Reported`로, 증언은 NPC 자신의 `Unverified` 주장을 주인공이 `Communication`/`Reported`로, 목격은 주인공의 `Observation`/`DirectObservation`으로 얻는다. 메시지 없는 `Reported`는 조사 record(증언·문서)와 claim이 일치할 때만 유효하다(`KnowledgeSnapshots`). 이전 회차 지식도 같은 조건(남의 root claim, Communication/Document)만 허용한다(`PersistentClaimSnapshot`). 새 출처를 더하면 두 검증을 함께 고친다.
+- 진실·거짓말·정답·미발견 단서 수를 HUD/노트/세계 어디에도 계산하거나 표시하지 않는다. 노트 증거는 주인공이 읽은 문서만, 소지 여부와 회차 구분으로 표시한다(`JournalWorkspace.Evidence`).
+- 가설은 Session journal entry(Kind Hypothesis)다. 알고 있는 정보 2~4개 링크(생성 때 고정)와 플레이어 상태(검토 중/지지/기각)만 가진다. 세계·지식을 바꾸지 않는다. 메모↔가설 종류 변경은 Invalid다.
+- NPC view는 `SliceStreamingHost`가 활성 지역의 현재 논리 위치에서 만들고 지역 해제·Host 종료 때 binding 해제 후 제거한다. 말 걸 NPC를 조준하면 `PlayerItemInteraction`이 E를 양보한다.
+- 세계 v11(`InvestigationData`), 세션 v4(journal Kind/Status/Links), Main 콘텐츠 v5. 세계 v1~v10·세션 v1~v3 Unsupported·마이그레이션 없음. 새 버전을 올리면 SAVE_T047 사례(이전 버전 전부 + 다음 버전)를 갱신한다.
+- 위반 번호 `InvalidInvestigation 61`·`InvestigationOutOfReach 62`·`TestimonyUnavailable 63`, 이벤트 `InvestigationChanged 39`. 기존 번호는 바꾸지 않는다. 대화/읽기 거리 2.5 m·목격 15 m·답하는 시각 07:31은 잠정값이다.
 
 ## 8. Windows 빌드 (ADR-571)
 

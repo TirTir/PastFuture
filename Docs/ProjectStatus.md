@@ -194,6 +194,7 @@
 - 원래 프로젝트 Editor: 2026-11-26 새 코드 컴파일(오류·경고 0)과 `M1_TestRoom` Play(콘솔 오류 없음)를 확인했다 (ADR-572).
 - 위 표에 없는 Handover의 모든 Test ID는 NotRun이다.
 
+- 2026-12-10 M4 5단계(ADR-605, 2fc3521): 원래 프로젝트(Editor 꺼짐) batchmode. 수정 전 PlayMode에서 기존 `F8_PutsAnItemAtItsSavedRestingPlace…` 1건 간헐 실패(최종 두 번의 전체 실행에서는 통과). 최종 EditMode 717/717(`m4-step5-editmode-final.*`), PlayMode 100/100(`m4-step5-playmode-final.*`), headless 478/478(`m4-step5-headless-final.trx`), failed/inconclusive/skipped 0. 새 공유 `TestMysteryTests` 24개·PlayMode `TestMysteryPlayModeTests` 2개(Handover ID 없음). 음성 확인 scratchpad `neg605` headless 10종 모두 감지(보강 2), 원본과 `diff -rq` 일치. 직접 플레이 NotRun.
 - 2026-12-08 M3 7단계(ADR-599, 974f897): 원래 프로젝트(Editor 꺼짐) batchmode. 기준 EditMode 463/463·headless 238/238. 수정 후 EditMode 500/500(463 + 새 36 + SAVE_T047 사례 1, `world 7` → `world 6`·`world 8`), PlayMode 71/71(PastFuture 69 + Input System 2, 새 PlayMode 없음), headless 274/274, 모두 실패/건너뜀/inconclusive 0·C# 경고/오류 0·exit 0. Handover ID 없음: `ConditionalEventTests` 19개 메서드·32 케이스, `MainScenarioEventsTests` 4개(공유). 로그 `m3-step7-baseline-editmode.*`, `m3-step7-editmode.*`, `m3-step7-playmode.*`, headless `m3-step7-{baseline-,}headless.trx`. 음성 확인 상세 ADR-599.
 - 2026-12-09 M4 1단계(ADR-601, 8f77c1a): 원래 프로젝트(Editor 꺼짐) batchmode. 기준 EditMode 552/552·PlayMode 72/72·headless 325/325(`m4-step1-baseline-*`). 장면 생성·Build 목록 exit 0(`m4-step1-scene.log`, `m4-step1-buildscenes.log`). 수정 후 EditMode 561/561(`m4-step1-editmode2.*`), PlayMode 74/74(72 + 새 2, `m4-step1-playmode4.*`), headless 330/330, 모두 실패/건너뜀/inconclusive 0·C# 경고/오류 0·exit 0. 중간 실패: headless 2(Validate 메시지 형식, 기존 0.4 kg 선언과 콘텐츠 질량 충돌), PlayMode 8(테스트용 시작 정의 override가 M3 장면에도 적용 → Bootstrap 장면 한정으로 수정, Loop 002 들어 올리기를 프레임으로 기다림 → 실제 시간), 73/74(StartRoom 로드를 120프레임만 기다림 → 실제 시간 10초), 1회 중단(batchmode에서 `WaitForEndOfFrame` 스크린샷이 돌아오지 않음 → 스크린샷 제거, 해당 Unity 프로세스 종료). Handover ID 없음: `StartRoomContentTests` 5개(공유), `DevelopmentStartupTests` 새 3개·사례 변경, `StartRoomPlayModeTests` 2개. 음성 확인 headless(`/private/tmp/claude-501/s/382960849644/scratchpad/pf-neg`) 4종: N1 질량 선언 제거 8 Failed, N2 Validate 질량 검사 제거 1, N3 종이 6 g 2, N4 정의에서 질량 제거 4. Unity(scratchpad 사본, `StartRoomPlayModeTests`만) 2종: U1 선택 대기 중 줍기 차단 제거 2/2 Failed(책이 `HeldBy(Entity#1)`, Loop 002에서 E가 선택과 줍기를 함께 해 들어 올리기 0회), U2 모든 능력 선택 가능 1/2 Failed(미구현 대상이 playable). 복원 후 같은 사본 2/2 Passed. 사본 복원 후 원본과 `diff -rq` 소스 차이 없음(Unity가 만든 `.vscode/settings.json`·`.slnx` 제외), 사본 삭제.
 - 2026-12-08 M3 8단계(ADR-600, d6ed530): 원래 프로젝트(Editor 꺼짐) batchmode. 기준은 ADR-599 결과(0591d82 = 974f897 코드)이며 다시 실행하지 않았다. 수정 후 EditMode 552/552(첫 실행 551/552: `DevelopmentStartupTests` NPC 수 기대값, 테스트 수정 후 재실행), PlayMode 72/72(71 + 새 1), headless 325/325, 모두 실패/건너뜀/inconclusive 0·C# 경고/오류 0·exit 0. Handover ID 없음: `WitnessTests` 49 케이스(공유), `PlayContent_WhoSeesTheRescuer_DependsOnWhereThePlayerStands` 2, PlayMode `TelekinesisDuringTheFall_FromTheSpawn_IsSeenByTheBystanderOnly_AndCreditsTheRescue`. 로그 `m3-step8-editmode.*`, `m3-step8-playmode.*`, `m3-step8-scene.log`. 음성 확인 headless 11종·Unity 1종(ADR-600).
@@ -268,6 +269,7 @@
 | 2. 플레이어 위치·자세의 세계 상태와 저장·복원 | 자동 검증 완료 (8f77c1a). 직접 플레이 NotRun | ADR-602 Validated. EditMode 608/608, PlayMode 82/82, headless 373/373. 새 공유 43개·원본 장면 3개·PlayMode 8개, 음성 확인 headless 9종·Unity 2종. 세계 v9/세션 v2 |
 | 3. 시작 방↔테스트 골목 Additive Streaming·물건 상태 보존 | 자동 검증 완료 (8f77c1a). 직접 플레이 NotRun | ADR-603. EditMode 647/647, PlayMode 90/90, headless 411/411. 새 공유 38개·실제 장면 8개, 음성 확인 headless 10종·Unity 3종. 세계 v10/세션 v2·Main v4 |
 | 4. HUD·현재/과거 정보 노트·Session 개인 메모·노트 일시정지 | 자동 검증 완료 (8f77c1a). 직접 플레이 NotRun | ADR-604 Validated. EditMode 691/691, PlayMode 98/98(PastFuture 96 + Input System 2), headless 454/454. 새 공유 JournalTests 43개·실제 PlayMode 8개, 음성 확인 headless 7종·Unity 3종(테스트 공백 2개 보강). 세션 v3·세계 v10 |
+| 5. 테스트용 미스터리(TestFixture 주민·쪽지): R 읽기·E 대화·목격, 노트 증거 상태·가설, 골목 NPC view | 자동 검증 완료 (2fc3521). 직접 플레이 NotRun | ADR-605 Validated. EditMode 717/717, PlayMode 100/100, headless 478/478. 새 공유 TestMysteryTests 24개·PlayMode 2개, 음성 확인 headless 10종(테스트 공백 2개 보강). 세계 v11/세션 v4·Main v5 |
 
 - 프롤로그·Loop 000은 M4에서 제외한다(2026-12-09 확정). 방 밖 지역·나머지 8개 능력·효과음/연출은 1단계 범위 밖이다.
 - 임시 질량(g): 시계 300, 안경 30, 거울 2,000, 책 500, 모니터 4,000, 커튼 1,500, 종이 5, 선풍기 3,000, 연필꽂이 300. GDD 값이 아니다. 선택 거리 2.5 m·안내 4초·방 배치도 잠정이다.
@@ -335,6 +337,7 @@
 | 8f77c1a | M4 2단계: 플레이어 위치·자세/속도 세계 기록, 현재 프레임 저장 checkpoint·rig 복원, 세계 v9·콘텐츠 v3 (ADR-602) |
 | 8f77c1a | M4 3단계: 시작 방↔테스트 골목 Additive Streaming, 지속 rig/UI·물건 공간/물리 상태, 실패 재시도·세대 차단, 세계 v10·Main v4 (ADR-603) |
 | 8f77c1a | M4 4단계: HUD, J 노트(현재/과거 정보·개인 메모), Session journal 단일 writer, 노트 논리/물리/입력 일시정지, 세션 v3 (ADR-604) |
+| 2fc3521 | M4 5단계: 테스트 미스터리(TestFixture 주민·쪽지), R 읽기·E 대화·목격, 조사 출처 검증, 노트 증거 상태·가설, 골목 NPC view, 세계 v11·세션 v4·Main v5 (ADR-605) |
 
 ## 6. 이번 단계에서 정한 사항
 
@@ -342,7 +345,8 @@ ADR-563~571 ([ADR/README.md](ADR/README.md)).
 
 ## 7. 미결정 / 다음 작업
 
-- M4 다음 개발: 5단계 테스트용 미스터리(정식 ID와 분리)의 상세 범위를 제안하고 승인받는다(다음 ADR-605). 4단계([ADR-604](ADR/ADR-604.md))는 사용자 승인 확인 후 구현·자동 검증을 마쳤다. 현재 실제 형식은 세계 v10/세션 v3·simulation module 2·file format 1·Main 콘텐츠 v4이며 M4 1~4단계는 8f77c1a(코드)로 커밋했고 push는 하지 않았다. 세션 v1/v2 저장은 불러올 수 없다.
+- M4 다음 개발: 6단계 최소 도시 활동의 상세 범위를 제안하고 승인받는다(다음 ADR-606). 5단계([ADR-605](ADR/ADR-605.md))는 승인("이 범위로 구현해") 후 구현·자동 검증을 마쳤다(2fc3521). push는 하지 않았다. 현재 세계 v11·세션 v4·Main v5.
+- M4 5단계 직접 확인(사용자): Bootstrap Play → 연필꽂이 선택 → 골목으로 나가 벤치 쪽 쪽지 조준 시 `[R] 읽기` → R로 쪽지 내용 안내 → 07:10 이후 벤치의 테스트 주민 보기 → 07:31 이후 집 앞에서 `[E] 말 걸기` → J 노트에 자료(소지 여부)·세 정보·새 가설(2~4개 연결, 상태 선택) → F5/F8 후 유지 → F9 후 쪽지가 제자리·정보는 "이전 회차"로만 남는지. 골목 지역 해제에 따른 NPC view 제거는 현 배치에서 일어나지 않아 NotRun.
 - M4 4단계 직접 확인(사용자): Bootstrap Play → HUD에 `Day 1 07:00 · 회차 001`·능력 선택 전 → J로 노트(시계·물리 정지, 이동/E/F/F5 무반응) → 개인 메모 작성·적용/취소/미적용 닫기 선택 → Esc로 닫기 → 연필꽂이 선택 후 물건을 조준해 E/F 안내 → 염력 중 J로 정지·재개 → F5/F8로 메모 복원 → F9 후 이전 회차 메모 유지. 한글 표시와 IME 조합 입력(편집 중 J가 문자로 들어가는지) 확인.
 - M4 2단계 직접 확인(사용자): StartRoom에서 선택 전 이동/시점 변경 → F5 → 다른 곳으로 이동 → F8로 저장 위치·시선 복원 및 07:00 hold 유지 → 염력 선택 후 이동하며 F5/F8, F9로 새 회차 시작 자세와 재선택 확인. 일반 물건 회전·CharacterController 접촉 캐시는 저장하지 않는다.
 - M4 3단계 직접 확인(사용자): Bootstrap Play → 선택 전 출구 차단 → 연필꽂이 선택 → 남쪽 문으로 골목 왕복(방에서 16 m 이상 멀어지면 방 해제) → 물건을 들거나 염력으로 이동 → 골목 F5/F8로 위치·운반/염력 유지 → F9로 시작 방·재선택. 실제 한글/오류 버튼 클릭·Windows·차량·NPC streaming 재생성·장시간 성능/누수는 NotRun이다. 세 Scene·Build 목록은 생성기로만 고친다.
