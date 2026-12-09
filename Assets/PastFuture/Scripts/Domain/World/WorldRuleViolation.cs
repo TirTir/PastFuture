@@ -145,5 +145,14 @@ namespace PastFuture.Domain.World
         InvalidPerception = 58,
         InvalidPlayerPose = 59,
         InvalidItemSpatial = 60,
+
+        /// <summary>A document, testimony or sighting does not follow the investigation rules or definition (ADR-605).</summary>
+        InvalidInvestigation = 61,
+
+        /// <summary>The protagonist is not within reach of the NPC or document (ADR-605).</summary>
+        InvestigationOutOfReach = 62,
+
+        /// <summary>The NPC gives no answer yet, or cannot answer in its current state (ADR-605).</summary>
+        TestimonyUnavailable = 63,
     }
 }

@@ -100,8 +100,10 @@ namespace PastFuture.Tests.EditMode.Events
         {
             var loop = MainScenarioContent.CreateSessionDefinition().Loop;
             Assert.That(loop.InitialEvents, Is.Empty, "Unauthored formal events are never scheduled.");
-            Assert.That(loop.InitialActors, Is.Empty, "NPC ids are reserved, not yet actors of the loop.");
-            Assert.That(loop.Npcs, Is.Empty);
+            // ADR-605: the only actor besides the protagonist is the test-mystery resident (TestFixture id), never a formal NPC_0nn.
+            Assert.That(loop.InitialActors, Is.EqualTo(new[] { TestMysteryContent.Resident }), "NPC ids are reserved, not yet actors of the loop.");
+            Assert.That(loop.Npcs.Select(n => n.Actor), Is.EqualTo(new[] { TestMysteryContent.Resident }));
+            Assert.That(loop.InitialActors.All(a => a.Value >= 900000), Is.True);
         }
     }
 }

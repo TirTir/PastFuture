@@ -79,6 +79,7 @@ namespace PastFuture.Domain.World
             Appointments = new AppointmentStore();
             Perception = new PerceptionStore();
             PlayerPose = new PlayerPoseStore();
+            Investigation = new PastFuture.Domain.Investigation.InvestigationStore();
         }
 
         public SessionId Session { get; }
@@ -137,6 +138,9 @@ namespace PastFuture.Domain.World
         /// <summary>Stimuli, witnesses and perceived rescues (ADR-600).</summary>
         public PerceptionStore Perception { get; }
         public PlayerPoseStore PlayerPose { get; }
+
+        /// <summary>Documents, given testimonies and the protagonist's sightings of the test investigation (ADR-605).</summary>
+        public PastFuture.Domain.Investigation.InvestigationStore Investigation { get; }
 
         /// <summary>Sequence number of the last committed world event, 0 before the first.</summary>
         public long LastEventSequence => _lastEventSequence;

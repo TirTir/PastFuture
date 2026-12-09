@@ -60,7 +60,8 @@ namespace PastFuture.Domain.Loops
             IEnumerable<AppointmentDefinition> appointments = null,
             PerceptionProfile perception = null,
             PlayerPose playerStart = null,
-            IEnumerable<ItemSpatialDefinition> spatialItems = null)
+            IEnumerable<ItemSpatialDefinition> spatialItems = null,
+            PastFuture.Domain.Investigation.InvestigationDefinition investigation = null)
         {
             if (string.IsNullOrEmpty(id))
             {
@@ -183,12 +184,32 @@ namespace PastFuture.Domain.Loops
                 }
             }
 
+            // Investigation content (ADR-605): documents are new items written by initial actors; testimonies and
+            // sightings name NPCs with routines (a sighting names one of the routine's steps).
+            if (investigation != null)
+            {
+                foreach (var document in investigation.Documents)
+                    if (!items.Add(document.Item) || Array.IndexOf(_initialActors, document.Author) < 0)
+                        throw new ArgumentException("Documents must be distinct items written by initial actors.", nameof(investigation));
+                foreach (var testimony in investigation.Testimonies)
+                    if (!npcActors.Contains(testimony.Npc) || testimony.AvailableFrom <= StartTime)
+                        throw new ArgumentException("Testimonies must belong to NPCs and be available after the start.", nameof(investigation));
+                foreach (var sighting in investigation.Sightings)
+                {
+                    var routine = routines.Find(r => r.Actor == sighting.Npc);
+                    if (routine == null || sighting.Step >= routine.Steps.Count)
+                        throw new ArgumentException("Sightings must name a step of an NPC routine.", nameof(investigation));
+                }
+            }
+
+            Investigation = investigation;
             PlayerStart = playerStart;
             var spatial=new List<ItemSpatialDefinition>(spatialItems??Array.Empty<ItemSpatialDefinition>());
             var spatialIds=new HashSet<EntityId>();
             foreach(var item in spatial)
-                if(item==null||!spatialIds.Add(item.Item)||!Array.Exists(_abilities,a=>a.SelectionItem==item.Item&&a.SelectionItemMass.HasValue)
-                    ||selectionPolicy!=AbilitySelectionPolicy.ChooseOne)throw new ArgumentException("Spatial items must be distinct offered items.",nameof(spatialItems));
+                if(item==null||!spatialIds.Add(item.Item)||!(Array.Exists(_abilities,a=>a.SelectionItem==item.Item&&a.SelectionItemMass.HasValue)
+                        ||investigation?.FindDocument(item.Item)!=null)
+                    ||selectionPolicy!=AbilitySelectionPolicy.ChooseOne)throw new ArgumentException("Spatial items must be distinct offered items or documents.",nameof(spatialItems));
             spatial.Sort((a,b)=>a.Item.CompareTo(b.Item));
             SpatialItems=spatial.AsReadOnly();
             Id = id;
@@ -225,6 +246,9 @@ namespace PastFuture.Domain.Loops
         /// <summary>The loop's witness rule (ADR-600); null when nothing is perceived (all earlier fixtures).</summary>
         public PerceptionProfile Perception { get; }
         public PlayerPose PlayerStart { get; }
+
+        /// <summary>The loop's test investigation (ADR-605); null when the loop has none (every earlier fixture).</summary>
+        public PastFuture.Domain.Investigation.InvestigationDefinition Investigation { get; }
         public IReadOnlyList<ItemSpatialDefinition> SpatialItems { get; }
 
         public override string ToString() => $"LoopDefinition {Id}";

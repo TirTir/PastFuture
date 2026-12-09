@@ -28,7 +28,9 @@ namespace PastFuture.Domain.Knowledge
             var last = copy[copy.Count - 1];
             if (acquiredAt < last.AssertedAt
                 || (verification == KnowledgeVerification.DirectObservation && (last.ObservationId == 0 || last.Speaker != owner || channel != KnowledgeChannel.Observation))
-                || (verification == KnowledgeVerification.Reported && (last.ParentId == 0 || channel != KnowledgeChannel.Communication))
+                || (verification == KnowledgeVerification.Reported && !(last.ParentId > 0 ? channel == KnowledgeChannel.Communication
+                    // ADR-605: someone else's root claim heard face to face (testimony) or read (document), never one's own or observed.
+                    : last.ObservationId == 0 && last.Speaker != owner && (channel == KnowledgeChannel.Communication || channel == KnowledgeChannel.Document)))
                 || (verification == KnowledgeVerification.Unverified && (last.ObservationId > 0 || last.ParentId > 0 || last.Speaker != owner)))
                 throw new ArgumentException("Invalid persistent acquisition.");
             Owner = owner; Chain = copy.AsReadOnly(); Observation = observation; AcquiredAt = acquiredAt; Channel = channel; Verification = verification;

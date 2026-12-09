@@ -16,6 +16,17 @@ namespace PastFuture.Application.Knowledge
         private readonly TelekinesisService _telekinesis;
         public PlayerHudReader(LoopRuntime loop, ItemInteractionService items, TelekinesisService telekinesis)
         { _loop = loop; _items = items; _telekinesis = telekinesis; }
+
+        /// <summary>"[E] 말 걸기" for an NPC the protagonist can ask within reach (ADR-605). No answer or truth is shown.</summary>
+        public string TalkHint(EntityId npc, float distance) =>
+            IsActive && !IsChoosing && _loop.Investigation.CanTalkTo(npc) && distance <= _loop.Investigation.Reach ? "[E] 말 걸기" : null;
+
+        /// <summary>"[R] 읽기" for a held document, or for an aimed-at document within reach (ADR-605).</summary>
+        public string ReadHint(EntityId item, float distance, bool held)
+        {
+            if (!IsActive || IsChoosing || !_loop.Investigation.IsDocument(item)) return null;
+            return held || distance <= _loop.Investigation.Reach ? "[R] 읽기" : null;
+        }
         public GameTime Time => _loop.Simulation.Now;
         public int LoopSequence => _loop.Id.Sequence;
         public bool IsChoosing => _loop.Lifecycle == LoopLifecycleState.AwaitingAbilitySelection;

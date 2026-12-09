@@ -85,7 +85,7 @@ namespace PastFuture.Tests.PlayMode.Scenes
             yield return Wait(()=>Host.Policy.Get(SliceRegions.Room).Status==RegionStatus.Unloaded);
             Assert.That(SceneManager.GetSceneByName("StartRoom").isLoaded,Is.False);
             Assert.That(_root.Session,Is.SameAs(session));Assert.That(_root.Loop,Is.SameAs(loop));Assert.That(Rig,Is.SameAs(rig));
-            Assert.That(_root.EntityPresentations.IsCurrent(old),Is.False);Assert.That(_root.World.Entities.Count,Is.EqualTo(10));
+            Assert.That(_root.EntityPresentations.IsCurrent(old),Is.False);Assert.That(_root.World.Entities.Count,Is.EqualTo(12),"ADR-605: plus the test-mystery resident and note.");
             Face(0);Press(_keyboard.wKey);yield return Wait(()=>Rig.transform.position.z> -1.6f,15);Release(_keyboard.wKey);
             Assert.That(Host.Policy.Get(SliceRegions.Room).Status,Is.EqualTo(RegionStatus.Active));Assert.That(View(Book).Entity.Binding,Is.Not.EqualTo(old));
             Assert.That(UnityEngine.Object.FindObjectsByType<FirstPersonPlayerRig>(UnityEngine.FindObjectsSortMode.None).Length,Is.EqualTo(1));
@@ -104,7 +104,7 @@ namespace PastFuture.Tests.PlayMode.Scenes
             var session=_root.Session;var rig=Rig;
             PressAndRelease(_keyboard.f5Key);yield return Wait(()=>_root.LastSave!=null&&_root.LastSave.IsSaved);
             PressAndRelease(_keyboard.f8Key);yield return Wait(()=>_root.Session!=session&&Host.Ready&&Rig!=null&&Rig!=rig);
-            book=View(Book);Assert.That(book.IsShownHeld,Is.True);Assert.That(_root.EntityPresentations.Count,Is.EqualTo(2));
+            book=View(Book);Assert.That(book.IsShownHeld,Is.True);Assert.That(_root.EntityPresentations.Count,Is.EqualTo(4),"Player, book and the lane's note and resident (ADR-605).");
             PressAndRelease(_keyboard.eKey);yield return Wait(()=>!book.IsShownHeld&&State(Book).Pose.Sleeping);
             var outside=State(Book).Pose.Position;Assert.That(outside.Z,Is.LessThan(-20));
             Face(0);Press(_keyboard.wKey);yield return Wait(()=>Rig.transform.position.z> -1.6f,15);Release(_keyboard.wKey);
@@ -204,7 +204,7 @@ namespace PastFuture.Tests.PlayMode.Scenes
             _root.RequestLoad();Assert.That(_root.ProcessLoadRequest(),Is.True);Host.Rebuild();
             yield return Wait(()=>Host.Ready&&Rig!=null);
             Assert.That(backends[0].Closed,Is.True);Assert.That(_root.Loop.ExecutionGeneration,Is.EqualTo(loop.ExecutionGeneration+1));
-            Assert.That(_root.EntityPresentations.Count,Is.EqualTo(10));
+            Assert.That(_root.EntityPresentations.Count,Is.EqualTo(12));
             Assert.That(UnityEngine.Object.FindObjectsByType<FirstPersonPlayerRig>(UnityEngine.FindObjectsSortMode.None).Length,Is.EqualTo(1));
         }
         [UnityTest]public IEnumerator UNITY_T026_Reduced_ThreeRegionRoundTrips_KeepOneRigAndNoDuplicateSceneOrItemBindings()
@@ -213,9 +213,9 @@ namespace PastFuture.Tests.PlayMode.Scenes
             for(var i=0;i<3;i++)
             {
                 Place(0,-30);yield return Wait(()=>Host.Policy.Get(SliceRegions.Room).Status==RegionStatus.Unloaded);
-                Assert.That(_root.EntityPresentations.Count,Is.EqualTo(1));
+                Assert.That(_root.EntityPresentations.Count,Is.EqualTo(3),"Player and the lane's note and resident (ADR-605).");
                 Place(0,-0.6f);yield return Wait(()=>Host.Policy.Get(SliceRegions.Room).Status==RegionStatus.Active);
-                Assert.That(_root.EntityPresentations.Count,Is.EqualTo(10));
+                Assert.That(_root.EntityPresentations.Count,Is.EqualTo(12));
                 Assert.That(UnityEngine.Object.FindObjectsByType<FirstPersonPlayerRig>(UnityEngine.FindObjectsSortMode.None).Length,Is.EqualTo(1));
                 var count=0;for(var n=0;n<SceneManager.sceneCount;n++)if(SceneManager.GetSceneAt(n).name=="StartRoom")count++;
                 Assert.That(count,Is.EqualTo(1));yield return new UnityEngine.WaitForSeconds(2.1f);

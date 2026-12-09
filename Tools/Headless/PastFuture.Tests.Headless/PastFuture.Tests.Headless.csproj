@@ -25,6 +25,7 @@
     <Compile Include="../../../Assets/Tests/EditMode/Events/MainScenarioEventsTests.cs" Link="MainScenarioEventsTests.cs" />
     <Compile Include="../../../Assets/Tests/EditMode/Causality/WitnessTests.cs" Link="WitnessTests.cs" />
     <Compile Include="../../../Assets/Tests/EditMode/Abilities/StartRoomContentTests.cs" Link="StartRoomContentTests.cs" />
+    <Compile Include="../../../Assets/Tests/EditMode/Investigation/TestMysteryTests.cs" Link="TestMysteryTests.cs" />
     <ProjectReference Include="../PastFuture.Domain.Headless/PastFuture.Domain.Headless.csproj" />
     <ProjectReference Include="../PastFuture.Application.Headless/PastFuture.Application.Headless.csproj" />
     <ProjectReference Include="../PastFuture.Infrastructure.Headless/PastFuture.Infrastructure.Headless.csproj" />

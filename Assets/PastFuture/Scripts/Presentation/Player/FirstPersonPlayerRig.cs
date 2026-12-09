@@ -39,6 +39,7 @@ namespace PastFuture.Presentation.Player
         private UnityEngine.InputSystem.InputAction _sprint;
         private UnityEngine.InputSystem.InputAction _interact;
         private UnityEngine.InputSystem.InputAction _telekinesis;
+        private UnityEngine.InputSystem.InputAction _read;
         private UnityEngine.InputSystem.InputAction _releaseCursor;
         private UnityEngine.InputSystem.InputAction _captureCursor;
         private UnityEngine.InputSystem.InputAction _restart;
@@ -95,6 +96,9 @@ namespace PastFuture.Presentation.Player
         /// </summary>
         public bool TelekinesisPressedThisFrame => _ready && IsInputCaptured && _telekinesis.WasPressedThisFrame();
 
+        /// <summary>The Read key (R, provisional) went down this frame: read the held or aimed-at document (ADR-605).</summary>
+        public bool ReadPressedThisFrame => _ready && IsInputCaptured && _read.WasPressedThisFrame();
+
         /// <summary>The Restart key (F10) went down this frame: asks for a voluntary restart, still to be confirmed (ADR-585).</summary>
         public bool RestartPressedThisFrame => _ready && IsInputCaptured && _restart.WasPressedThisFrame();
 
@@ -136,6 +140,7 @@ namespace PastFuture.Presentation.Player
             _sprint = _gameplay.FindAction("Sprint", throwIfNotFound: true);
             _interact = _interaction.FindAction("Interact", throwIfNotFound: true);
             _telekinesis = _interaction.FindAction("Telekinesis", throwIfNotFound: true);
+            _read = _interaction.FindAction("Read", throwIfNotFound: true);
             _releaseCursor = _ui.FindAction("ReleaseCursor", throwIfNotFound: true);
             _captureCursor = _ui.FindAction("CaptureCursor", throwIfNotFound: true);
             _notebook = _ui.FindAction("Notebook", throwIfNotFound: true);

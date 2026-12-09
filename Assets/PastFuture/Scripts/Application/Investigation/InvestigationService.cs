@@ -1,0 +1,136 @@
+using System;
+using PastFuture.Application.Commands;
+using PastFuture.Application.Simulation;
+using PastFuture.Domain.Commands;
+using PastFuture.Domain.Entities;
+using PastFuture.Domain.Investigation;
+using PastFuture.Domain.Time;
+using PastFuture.Domain.World;
+
+namespace PastFuture.Application.Investigation
+{
+    /// <summary>The protagonist asks an NPC (ADR-605, <c>Investigation.Talk</c>).</summary>
+    public sealed class TalkCommand : ICommandPayload, IEquatable<TalkCommand>
+    {
+        public const string TypeName = "Investigation.Talk";
+        public TalkCommand(EntityId npc) => Npc = npc;
+        public string CommandType => TypeName;
+        public EntityId Npc { get; }
+        public bool Equals(TalkCommand other) => other != null && Npc == other.Npc;
+        public override bool Equals(object obj) => Equals(obj as TalkCommand);
+        public override int GetHashCode() => Npc.GetHashCode();
+    }
+
+    /// <summary>The protagonist reads a document item (ADR-605, <c>Investigation.Read</c>).</summary>
+    public sealed class ReadDocumentCommand : ICommandPayload, IEquatable<ReadDocumentCommand>
+    {
+        public const string TypeName = "Investigation.Read";
+        public ReadDocumentCommand(EntityId item) => Item = item;
+        public string CommandType => TypeName;
+        public EntityId Item { get; }
+        public bool Equals(ReadDocumentCommand other) => other != null && Item == other.Item;
+        public override bool Equals(object obj) => Equals(obj as ReadDocumentCommand);
+        public override int GetHashCode() => Item.GetHashCode();
+    }
+
+    /// <summary>
+    /// Loop rules of the test investigation (ADR-605). Created by <see cref="Loops.LoopRuntime"/> so a prediction sandbox
+    /// runs the same rules (its sightings stay in the sandbox world). Talking and reading are Player Commands checked
+    /// again when processed; sightings are phase 3 state reactions. A loop without an investigation registers nothing.
+    /// </summary>
+    public sealed class InvestigationService : ICommandHandler, IStateReactionWork
+    {
+        private readonly SimulationCoordinator _simulation;
+        private readonly EntityId _protagonist;
+
+        public InvestigationService(SimulationCoordinator simulation, EntityId protagonist, InvestigationDefinition definition)
+        {
+            _simulation = simulation ?? throw new ArgumentNullException(nameof(simulation));
+            _protagonist = protagonist;
+            Definition = definition;
+            var store = simulation.World.Investigation;
+            if (definition == null)
+            {
+                if (store.Documents.Count != 0 || store.Testimonies.Count != 0 || store.Sightings.Count != 0)
+                    throw new ArgumentException("The saved world has an investigation that its definition does not.");
+                return;
+            }
+
+            if (store.Documents.Count != definition.Documents.Count) throw new ArgumentException("Saved documents differ from the definition.");
+            foreach (var document in definition.Documents)
+                if (!store.TryGetDocument(document.Item, out var record) || record.EvidenceId != document.EvidenceId)
+                    throw new ArgumentException("Saved documents differ from the definition.");
+            foreach (var testimony in store.Testimonies)
+                if (definition.FindTestimony(testimony.Npc) == null) throw new ArgumentException("Saved testimony is not defined.");
+            foreach (var sighting in store.Sightings)
+                if (Find(sighting.Npc, sighting.Step) == null) throw new ArgumentException("Saved sighting is not defined.");
+
+            simulation.RegisterHandler(TalkCommand.TypeName, this);
+            simulation.RegisterHandler(ReadDocumentCommand.TypeName, this);
+            if (definition.Sightings.Count > 0) simulation.RegisterStateReactionWork(this);
+        }
+
+        /// <summary>The loop's investigation content, or null. Content, not what the player knows.</summary>
+        public InvestigationDefinition Definition { get; }
+        public float Reach => Definition?.Reach ?? 0f;
+        public bool CanTalkTo(EntityId npc) => Definition?.FindTestimony(npc) != null;
+        public bool IsDocument(EntityId item) => Definition?.FindDocument(item) != null;
+
+        public CommandSubmission Talk(EntityId npc) => _simulation.Submit(CommandSource.Player, _protagonist, new TalkCommand(npc));
+        public CommandSubmission Read(EntityId item) => _simulation.Submit(CommandSource.Player, _protagonist, new ReadDocumentCommand(item));
+        public bool TryGetReceipt(CommandId command, out CommandReceipt receipt) => _simulation.TryGetReceipt(command, out receipt);
+
+        public CommandHandlerResult Handle(CommandContext context)
+        {
+            if (context.Command.Source != CommandSource.Player) return CommandHandlerResult.Rejected(CommandRejection.SourceNotAllowed);
+            if (context.Command.Actor != _protagonist || Definition == null) return CommandHandlerResult.Rejected(CommandRejection.InvalidPayload);
+            WorldOperation operation;
+            switch (context.Command.Payload)
+            {
+                case TalkCommand talk:
+                    var testimony = Definition.FindTestimony(talk.Npc);
+                    if (testimony == null) return CommandHandlerResult.Rejected(CommandRejection.InvalidPayload);
+                    operation = InvestigationOperations.Talk(_protagonist, testimony, Definition.Reach);
+                    break;
+                case ReadDocumentCommand read:
+                    var document = Definition.FindDocument(read.Item);
+                    if (document == null) return CommandHandlerResult.Rejected(CommandRejection.InvalidPayload);
+                    operation = InvestigationOperations.Read(_protagonist, document, Definition.Reach);
+                    break;
+                default:
+                    return CommandHandlerResult.Rejected(CommandRejection.InvalidPayload);
+            }
+
+            return CommandHandlerResult.FromCommit(context.Commit(context.BeginChange().Add(operation).Build()));
+        }
+
+        public string Name => "Investigation.Sighting";
+
+        public bool HasWork(RuntimeWorldState world, GameTime time)
+        {
+            if (Definition == null) return false;
+            foreach (var sighting in Definition.Sightings)
+                if (!world.Investigation.TryGetSighting(sighting.Npc, sighting.Step, out _) && InvestigationOperations.CanSee(world, _protagonist, sighting, time))
+                    return true;
+            return false;
+        }
+
+        public void React(StateReactionContext context)
+        {
+            var change = context.BeginChange();
+            foreach (var sighting in Definition.Sightings)
+                if (!context.World.Investigation.TryGetSighting(sighting.Npc, sighting.Step, out _)
+                    && InvestigationOperations.CanSee(context.World, _protagonist, sighting, context.Now))
+                    change.Add(InvestigationOperations.RecordSighting(_protagonist, sighting));
+            var result = context.Commit(change.Build());
+            if (!result.IsCommitted && result.Status != WorldCommitStatus.NoChange)
+                throw new InvalidOperationException("Sighting reaction failed: " + result);
+        }
+
+        private SightingDefinition Find(EntityId npc, int step)
+        {
+            foreach (var sighting in Definition.Sightings) if (sighting.Npc == npc && sighting.Step == step) return sighting;
+            return null;
+        }
+    }
+}

@@ -27,6 +27,9 @@ namespace PastFuture.Application.Persistence
         public int UpdatedLoop { get; set; }
         public long UpdatedAt { get; set; }
         public JournalSourceData Source { get; set; }
+        public int Kind { get; set; }
+        public int Status { get; set; }
+        public JournalSourceData[] Links { get; set; }
     }
     public sealed class JournalSourceData
     {
@@ -54,8 +57,25 @@ namespace PastFuture.Application.Persistence
                     CreatedLoop = entry.CreatedLoop.Sequence, CreatedAt = entry.CreatedAt.Milliseconds,
                     UpdatedLoop = entry.UpdatedLoop.Sequence, UpdatedAt = entry.UpdatedAt.Milliseconds,
                     Source = entry.Source == null ? null : Source(entry.Source),
+                    Kind = (int)entry.Kind, Status = (int)entry.Status, Links = Links(entry.Links),
                 });
             return new JournalData { NextId = state.NextId, Revision = state.Revision, Entries = entries.ToArray() };
+        }
+        private static JournalSourceData[] Links(IReadOnlyList<JournalSource> links)
+        {
+            var result = new JournalSourceData[links.Count];
+            for (var i = 0; i < links.Count; i++) result[i] = Source(links[i]);
+            return result;
+        }
+        private static JournalSource Source(JournalSourceData s, List<JournalSource> acquired)
+        {
+            WorldSnapshot.Require(s, "journal source");
+            var source = new JournalSource(SessionRecordsSnapshot.SessionFromData(s.Session), new LoopId(s.Loop),
+                new EntityId(s.Owner), new KnowledgeKey(s.Key), s.Value,
+                s.Speaker == 0 ? EntityId.None : new EntityId(s.Speaker), new GameTime(s.AcquiredAt),
+                (KnowledgeVerification)s.Verification, s.Scope.HasValue ? (KnowledgeTemporalScope?)s.Scope.Value : null, s.OccurrenceTime);
+            foreach (var info in acquired) if (info.Equals(source)) return source;
+            throw new SnapshotException("Journal source was not acquired by the protagonist.");
         }
         private static JournalSourceData Source(JournalSource s) => new JournalSourceData
         {
@@ -82,21 +102,14 @@ namespace PastFuture.Application.Persistence
                     foreach (var d in WorldSnapshot.Require(data.Entries, "journal entries"))
                     {
                         WorldSnapshot.Require(d, "journal entry");
-                        JournalSource source = null;
-                        if (d.Source != null)
-                        {
-                            var s = d.Source;
-                            source = new JournalSource(SessionRecordsSnapshot.SessionFromData(s.Session), new LoopId(s.Loop),
-                                new EntityId(s.Owner), new KnowledgeKey(s.Key), s.Value,
-                                s.Speaker == 0 ? EntityId.None : new EntityId(s.Speaker), new GameTime(s.AcquiredAt),
-                                (KnowledgeVerification)s.Verification, s.Scope.HasValue ? (KnowledgeTemporalScope?)s.Scope.Value : null, s.OccurrenceTime);
-                            var known = false;
-                            foreach (var info in acquired)
-                                if (info.Equals(source)) { known = true; break; }
-                            if (!known) throw new SnapshotException("Journal source was not acquired by the protagonist.");
-                        }
+                        var source = d.Source == null ? null : Source(d.Source, acquired);
+                        var links = new List<JournalSource>();
+                        foreach (var link in WorldSnapshot.Require(d.Links, "journal links")) links.Add(Source(link, acquired));
+                        if (!Enum.IsDefined(typeof(JournalEntryKind), d.Kind) || !Enum.IsDefined(typeof(HypothesisStatus), d.Status))
+                            throw new SnapshotException("Unknown journal entry kind or status.");
                         var entry = new JournalEntry(d.Id, d.Revision, new EntityId(d.Owner), d.Title, d.Body,
-                            new LoopId(d.CreatedLoop), new GameTime(d.CreatedAt), new LoopId(d.UpdatedLoop), new GameTime(d.UpdatedAt), source);
+                            new LoopId(d.CreatedLoop), new GameTime(d.CreatedAt), new LoopId(d.UpdatedLoop), new GameTime(d.UpdatedAt), source,
+                            (JournalEntryKind)d.Kind, (HypothesisStatus)d.Status, links);
                         if (entry.Owner != session.ActiveLoop.Protagonist || !WithinSession(session, entry.CreatedLoop, entry.CreatedAt)
                             || !WithinSession(session, entry.UpdatedLoop, entry.UpdatedAt))
                             throw new SnapshotException("Journal owner or timestamp does not belong to this Session.");

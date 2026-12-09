@@ -62,6 +62,7 @@ namespace PastFuture.Domain.World
         PerceptionChanged = 36,
         PlayerPoseRecorded = 37,
         ItemSpatialRecorded = 38,
+        InvestigationChanged = 39,
     }
 
     /// <summary>

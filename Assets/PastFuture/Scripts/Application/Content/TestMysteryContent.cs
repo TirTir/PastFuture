@@ -1,0 +1,69 @@
+using PastFuture.Domain.Entities;
+using PastFuture.Domain.Investigation;
+using PastFuture.Domain.Items;
+using PastFuture.Domain.Knowledge;
+using PastFuture.Domain.Npcs;
+using PastFuture.Domain.Perception;
+using PastFuture.Domain.Spatial;
+using PastFuture.Domain.Time;
+
+namespace PastFuture.Application.Content
+{
+    /// <summary>
+    /// The M4 vertical slice's test mystery (ADR-605, 2026-12-10 user approval). Not story content: no GDD person, event,
+    /// evidence or mystery id; the ids are in the TestFixture range and every name says "테스트". It lives in the residential
+    /// lane of <see cref="MainScenarioContent"/> so the slice has a clue, a testimony, a sighting and a contradiction:
+    /// the note (written the evening before) says the resident would wait at the middle bench at 07:15; the resident's
+    /// routine actually stands there 07:11~07:30; asked after 07:31, the resident says they stayed home 07:10~07:30.
+    /// Nothing marks which statement is true. Every value here (times, positions, reach, radius) is provisional.
+    /// </summary>
+    public static class TestMysteryContent
+    {
+        public static readonly EntityId Resident = new EntityId(900501);
+        public static readonly EntityId Note = new EntityId(900511);
+        public const string NoteEvidenceId = "TEST_EV_001";
+        public const string ResidentName = "테스트 주민";
+        public const string NoteName = "테스트 쪽지";
+        public static readonly KnowledgeKey NoteKey = new KnowledgeKey("TestMystery.Note");
+        public static readonly KnowledgeKey TestimonyKey = new KnowledgeKey("TestMystery.Testimony.Morning");
+        public static readonly KnowledgeKey SightingKey = new KnowledgeKey("TestMystery.Sighting.Bench");
+        public const string NoteText = "07:15, 골목 가운데 벤치에서 기다릴게. — 테스트 주민";
+        public const string TestimonyText = "테스트 주민: \"07:10부터 07:30까지 집 밖으로 나가지 않았어요.\"";
+        public const string SightingText = "테스트 주민이 골목 가운데 벤치 옆에 서 있었다.";
+
+        /// <summary>The resident's door at the lane's south end, and the spot next to the middle bench (lane builder geometry).</summary>
+        public static readonly WorldPosition Home = new WorldPosition(0, 0, -33.5f);
+        public static readonly WorldPosition BenchSpot = new WorldPosition(1.7f, 0, -17f);
+        public static readonly WorldPosition NotePosition = new WorldPosition(2.5f, 0.51f, -26f);
+        public static readonly WorldPosition NoteSize = new WorldPosition(0.15f, 0.01f, 0.1f);
+        public static readonly ItemMass NoteMass = new ItemMass(10);
+
+        public static readonly GameTime LeavesHome = GameTime.At(1, 7, 10);
+        public static readonly GameTime LeavesBench = GameTime.At(1, 7, 30);
+        public static readonly GameTime AnswersFrom = GameTime.At(1, 7, 31);
+
+        /// <summary>The lane's north walls beside the door (StartRoomSceneBuilder lane geometry): the room cannot see the lane.</summary>
+        public static readonly OccluderBox[] Occluders =
+        {
+            new OccluderBox(new WorldPosition(-3, 0, -2.2f), new WorldPosition(0, 2.8f, -2.0f)),
+            new OccluderBox(new WorldPosition(1, 0, -2.2f), new WorldPosition(3, 2.8f, -2.0f)),
+        };
+
+        /// <summary>Sighting rule: the ADR-600 radius/eye/body values; no rescue credit is involved.</summary>
+        public static PerceptionProfile SightingProfile => new PerceptionProfile(15f, 1.6f, 1.0f, Occluders, 0);
+
+        public static NpcRoutineDefinition CreateRoutine() => new NpcRoutineDefinition("TestMystery.Resident", Resident, Home, new[]
+        {
+            new NpcRoutineStep("TestMystery.WaitAtBench", LeavesHome, BenchSpot, new GameDuration(60_000), LeavesBench - (LeavesHome + new GameDuration(60_000))),
+            new NpcRoutineStep("TestMystery.ReturnHome", LeavesBench, Home, new GameDuration(60_000), new GameDuration(36L * 60 * 60 * 1000)),
+        });
+
+        public static InvestigationDefinition CreateInvestigation() => new InvestigationDefinition(
+            new[] { new DocumentDefinition(NoteEvidenceId, NoteName, Note, NoteMass, Resident, NoteKey, NoteText, -10L * 60 * 60 * 1000) },
+            new[] { new TestimonyDefinition(Resident, TestimonyKey, TestimonyText, KnowledgeTemporalScope.CurrentLoop, LeavesHome.Milliseconds, AnswersFrom) },
+            new[] { new SightingDefinition(Resident, 0, SightingKey, SightingText, SightingProfile) });
+
+        public static ItemSpatialDefinition CreateNoteSpatial() =>
+            new ItemSpatialDefinition(Note, ItemSpatialPose.At(NotePosition), NoteSize);
+    }
+}

@@ -17,7 +17,7 @@ namespace PastFuture.Application.Persistence
     public static class SessionSnapshots
     {
         /// <summary>Schema of <see cref="SessionSnapshotData"/> and <see cref="LoopSnapshotData"/> apart from the world.</summary>
-        public const int SchemaVersion = 3;
+        public const int SchemaVersion = 4;
         public const int SimulationSchemaVersion = 2;
 
         public static SessionSnapshotData Capture(SessionRuntime session, IScheduledEventPayloadCodec payloads)

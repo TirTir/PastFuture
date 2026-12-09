@@ -53,6 +53,7 @@ namespace PastFuture.Domain.Persistence
         public AppointmentData[] Appointments { get; set; }
         public PerceptionData Perception { get; set; }
         public PlayerPoseData PlayerPose { get; set; }
+        public InvestigationData Investigation { get; set; }
     }
 
     public sealed class NpcData

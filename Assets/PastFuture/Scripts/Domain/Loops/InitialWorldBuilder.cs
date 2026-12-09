@@ -68,6 +68,16 @@ namespace PastFuture.Domain.Loops
                     break;
             }
 
+            if (loopDefinition.Investigation != null)
+            {
+                // Documents are actual items with authored content (ADR-605); their spatial state follows below.
+                foreach (var document in loopDefinition.Investigation.Documents)
+                    change.Add(EntityOperations.Register(document.Item, EntityKind.Item))
+                        .Add(ItemOperations.PlaceInWorld(document.Item))
+                        .Add(ItemOperations.DeclareMass(document.Item, document.Mass))
+                        .Add(PastFuture.Domain.Investigation.InvestigationOperations.InitializeDocument(document));
+            }
+
             foreach(var item in loopDefinition.SpatialItems)change.Add(ItemSpatialOperations.Initialize(item.Item,item.Initial));
             foreach (var npc in loopDefinition.Npcs) change.Add(NpcOperations.Initialize(npc));
             foreach(var appointment in loopDefinition.Appointments)change.Add(AppointmentOperations.Initialize(appointment));
@@ -177,7 +187,22 @@ namespace PastFuture.Domain.Loops
             if((world.PlayerPose.Current==null)!=(loop.PlayerStart==null)
                 ||(world.PlayerPose.Current!=null&&(!world.PlayerPose.Current.Pose.Equals(loop.PlayerStart)||world.PlayerPose.Current.Sequence!=0)))
                 problems.Add("Player initial pose differs from the definition.");
-            var expectedEntities = 1 + loop.InitialActors.Count + (offers ? loop.Abilities.Count : 0) + loop.FallingHazards.Count;
+            var documents = loop.Investigation?.Documents ?? (IReadOnlyList<PastFuture.Domain.Investigation.DocumentDefinition>)Array.Empty<PastFuture.Domain.Investigation.DocumentDefinition>();
+            var expectedEntities = 1 + loop.InitialActors.Count + (offers ? loop.Abilities.Count : 0) + loop.FallingHazards.Count + documents.Count;
+            var investigation = world.Investigation;
+            if (investigation.Documents.Count != documents.Count || investigation.Testimonies.Count != 0 || investigation.Sightings.Count != 0
+                || world.KnowledgeSources.Claims.Count != documents.Count || world.KnowledgeSources.Observations.Count != 0)
+                problems.Add("Invalid initial investigation state.");
+            foreach (var document in documents)
+            {
+                if (!investigation.TryGetDocument(document.Item, out var record) || record.EvidenceId != document.EvidenceId
+                    || !world.KnowledgeSources.TryGetClaim(record.Claim, out var claim) || claim.Key != document.Key || claim.Value != document.Text
+                    || claim.Speaker != document.Author || claim.Scope != PastFuture.Domain.Knowledge.KnowledgeTemporalScope.Historical
+                    || claim.OccurrenceTime != document.WrittenAt || claim.ObservationId != 0 || claim.ParentId != 0
+                    || !world.Items.TryGetPlacement(document.Item, out var placement) || placement.Kind != ItemPlacementKind.InWorld
+                    || !world.Items.TryGetMass(document.Item, out var mass) || mass != document.Mass)
+                    problems.Add($"Document {document.Item} is not in its defined initial state.");
+            }
             foreach(var item in loop.SpatialItems)
                 if(!world.Items.TryGetSpatial(item.Item,out var state)||!state.Pose.Equals(item.Initial)||state.Sequence!=0)
                     problems.Add("Initial item spatial state differs from the definition.");

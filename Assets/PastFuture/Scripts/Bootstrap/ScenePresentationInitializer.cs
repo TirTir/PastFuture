@@ -156,6 +156,9 @@ namespace PastFuture.Bootstrap
                 {
                     var entity = panel.GetComponent<PastFuture.UnityAdapters.Entities.EntityView>();
                     if (entity == null || !entity.IsBound || entity.EntityId != _root.Loop.Protagonist) continue;
+                    // ADR-605: talking/reading of the loop's investigation, with the protagonist's own reader (inert without one).
+                    var investigation = panel.GetComponent<PlayerInvestigation>() ?? panel.gameObject.AddComponent<PlayerInvestigation>();
+                    investigation.Initialize(_root.Loop.Investigation, _root.Items, _root.Loop.Knowledge.ForActor(_root.Loop.Protagonist).Reader);
                     panel.Initialize(_root.Notebook, new PastFuture.Application.Knowledge.PlayerHudReader(_root.Loop, _root.Items, _root.Telekinesis));
                 }
 

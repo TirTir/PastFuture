@@ -60,6 +60,13 @@ namespace PastFuture.Presentation.Player
                 return;
             }
 
+            // E on an NPC that can be asked is a talk request (ADR-605), not a drop or pick-up.
+            var investigation = GetComponent<PlayerInvestigation>();
+            if (investigation != null && investigation.ClaimsInteract)
+            {
+                return;
+            }
+
             var held = _items.GetHeldItems(actor.EntityId);
             if (held.Count > 0)
             {

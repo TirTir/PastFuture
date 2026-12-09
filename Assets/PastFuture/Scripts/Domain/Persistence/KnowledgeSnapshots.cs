@@ -127,6 +127,7 @@ namespace PastFuture.Domain.Persistence
                         if (c.ObservationId > 0 || c.ParentId > 0 || c.Speaker != k.Owner) errors.Add($"Invalid own assertion {k.Id}.");
                         break;
                     case KnowledgeVerification.Reported:
+                        if (InvestigationSource(world, k, c)) break;
                         if (!world.Communication.TryGet(c.MessageId, out var m) || m.Recipient != k.Owner || m.ReadAt != k.AcquiredTime || k.Channel != KnowledgeChannel.Communication) errors.Add($"Knowledge {k.Id} was not read by its owner.");
                         break;
                 }
@@ -154,5 +155,19 @@ namespace PastFuture.Domain.Persistence
                     || !world.Communication.TryGet(payload.MessageId, out _) || scheduled.OccurrenceIdentity != MessageDelivery.Occurrence(payload.MessageId)))
                     errors.Add($"Delivery {scheduled.Id} has no matching message.");
         }
-    }
+    
+        /// <summary>
+        /// ADR-605: the protagonist hears an NPC's testimony face to face (Communication) or reads a document (Document).
+        /// Both are someone else's claim, so Reported, but with no message: they must match the investigation record.
+        /// </summary>
+        private static bool InvestigationSource(RuntimeWorldState world, KnowledgeRecord k, ClaimRecord c)
+        {
+            if (k.Owner != world.LoopState.Protagonist || c.Speaker == k.Owner || c.ParentId > 0 || c.ObservationId > 0) return false;
+            if (k.Channel == KnowledgeChannel.Communication)
+                return world.Investigation.TryGetTestimony(c.Speaker, out var testimony) && testimony.Claim == c.Id;
+            if (k.Channel == KnowledgeChannel.Document)
+                foreach (var document in world.Investigation.Documents) if (document.Claim == c.Id) return true;
+            return false;
+        }
+}
 }

@@ -42,21 +42,50 @@ namespace PastFuture.Domain.Knowledge
         public override int GetHashCode() => Key.GetHashCode() ^ Loop.GetHashCode() ^ AcquiredAt.GetHashCode();
     }
 
+    /// <summary>Kind of a Session journal entry (saved values, ADR-605).</summary>
+    public enum JournalEntryKind { Memo = 1, Hypothesis = 2 }
+
+    /// <summary>The player's own judgement of a hypothesis. Never computed or checked against the truth (ADR-605).</summary>
+    public enum HypothesisStatus { None = 0, Considering = 1, Supported = 2, Rejected = 3 }
+
     public sealed class JournalEntry
     {
+        /// <summary>A hypothesis links this many known pieces of information (ADR-605, provisional).</summary>
+        public const int MinHypothesisLinks = 2, MaxHypothesisLinks = 4;
+
         public JournalEntry(long id, long revision, EntityId owner, string title, string body,
-            LoopId createdLoop, GameTime createdAt, LoopId updatedLoop, GameTime updatedAt, JournalSource source = null)
+            LoopId createdLoop, GameTime createdAt, LoopId updatedLoop, GameTime updatedAt, JournalSource source = null,
+            JournalEntryKind kind = JournalEntryKind.Memo, HypothesisStatus status = HypothesisStatus.None, IEnumerable<JournalSource> links = null)
         {
+            var copy = new List<JournalSource>(links ?? Array.Empty<JournalSource>());
             if (id < 1 || revision < 1 || !owner.IsValid || title == null || title.Length > JournalState.MaxTitleLength
                 || string.IsNullOrWhiteSpace(body) || body.Length > JournalState.MaxBodyLength
                 || !createdLoop.IsValid || updatedLoop.Sequence < createdLoop.Sequence
                 || (updatedLoop == createdLoop && updatedAt < createdAt)
-                || (source != null && (source.Owner != owner || source.Loop.Sequence > createdLoop.Sequence
-                    || (source.Loop == createdLoop && source.AcquiredAt > createdAt))))
+                || (source != null && !Precedes(source, owner, createdLoop, createdAt)))
                 throw new ArgumentException("Invalid journal entry.");
+            if (kind == JournalEntryKind.Memo ? status != HypothesisStatus.None || copy.Count != 0
+                : kind != JournalEntryKind.Hypothesis || source != null || status == HypothesisStatus.None || !Enum.IsDefined(typeof(HypothesisStatus), status)
+                  || copy.Count < MinHypothesisLinks || copy.Count > MaxHypothesisLinks)
+                throw new ArgumentException("Invalid journal entry kind, status or links.");
+            for (var i = 0; i < copy.Count; i++)
+            {
+                if (copy[i] == null || !Precedes(copy[i], owner, createdLoop, createdAt)) throw new ArgumentException("Invalid hypothesis link.");
+                for (var j = 0; j < i; j++) if (copy[j].Equals(copy[i])) throw new ArgumentException("A hypothesis links the same information twice.");
+            }
             Id = id; Revision = revision; Owner = owner; Title = title; Body = body;
             CreatedLoop = createdLoop; CreatedAt = createdAt; UpdatedLoop = updatedLoop; UpdatedAt = updatedAt; Source = source;
+            Kind = kind; Status = status; Links = copy.AsReadOnly();
         }
+
+        private static bool Precedes(JournalSource source, EntityId owner, LoopId loop, GameTime time) =>
+            source.Owner == owner && source.Loop.Sequence <= loop.Sequence && (source.Loop != loop || source.AcquiredAt <= time);
+
+        public JournalEntryKind Kind { get; }
+        public HypothesisStatus Status { get; }
+
+        /// <summary>Value copies of the known information a hypothesis connects (empty for a memo).</summary>
+        public IReadOnlyList<JournalSource> Links { get; }
         public long Id { get; }
         public long Revision { get; }
         public EntityId Owner { get; }

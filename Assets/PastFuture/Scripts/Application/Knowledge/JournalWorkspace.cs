@@ -16,12 +16,27 @@ namespace PastFuture.Application.Knowledge
         public JournalSource Source { get; }
     }
 
+    public enum NotebookEvidenceStatus { HeldNow = 1, ReadNotHeld = 2, RememberedOnly = 3 }
+
+    /// <summary>A document as its reader knows it: its name and whether the actual item is held now (ADR-605).</summary>
+    public sealed class NotebookEvidence
+    {
+        internal NotebookEvidence(string name, NotebookEvidenceStatus status) { Name = name; Status = status; }
+        public string Name { get; }
+        public NotebookEvidenceStatus Status { get; }
+    }
+
     /// <summary>Opaque, immutable operation. A workspace consumes each issued request at most once.</summary>
     public sealed class JournalEditRequest
     {
         internal JournalEditRequest(JournalWorkspace workspace, long sequence, long id, long revision,
-            string title, string body, bool delete, NotebookInformation information)
-        { Workspace = workspace; Sequence = sequence; Id = id; Revision = revision; Title = title; Body = body; Delete = delete; Information = information; }
+            string title, string body, bool delete, NotebookInformation information,
+            JournalEntryKind kind = JournalEntryKind.Memo, HypothesisStatus status = HypothesisStatus.None, IReadOnlyList<NotebookInformation> links = null)
+        { Workspace = workspace; Sequence = sequence; Id = id; Revision = revision; Title = title; Body = body; Delete = delete; Information = information;
+          Kind = kind; Status = status; Links = links; }
+        internal JournalEntryKind Kind { get; }
+        internal HypothesisStatus Status { get; }
+        internal IReadOnlyList<NotebookInformation> Links { get; }
         internal JournalWorkspace Workspace { get; }
         internal long Sequence { get; }
         internal long Id { get; }
@@ -65,6 +80,33 @@ namespace PastFuture.Application.Knowledge
             && ReferenceEquals(_session.ActiveLoop, _loop) && _loop.IsActive && !_loop.IsTerminationRequested;
         public IReadOnlyList<JournalEntry> Entries => IsActive ? _session.Journal.Entries : Array.Empty<JournalEntry>();
         public IReadOnlyList<NotebookInformation> Current => Information(false);
+
+        /// <summary>
+        /// Documents this owner has read, now or in an earlier loop (ADR-605): whether it holds the actual item now, has read
+        /// it this loop without holding it, or only remembers it from an earlier loop. Unread documents are never listed.
+        /// </summary>
+        public IReadOnlyList<NotebookEvidence> Evidence
+        {
+            get
+            {
+                var result = new List<NotebookEvidence>();
+                var definition = _loop.Definition.Investigation;
+                if (!IsActive || definition == null) return result.AsReadOnly();
+                foreach (var document in definition.Documents)
+                {
+                    var current = false;
+                    foreach (var view in _knowledge.Reader.GetAll()) if (view.Key == document.Key) current = true;
+                    var remembered = false;
+                    foreach (var view in _knowledge.Past.GetAll()) if (view.Key == document.Key) remembered = true;
+                    if (!current && !remembered) continue;
+                    var held = current && _loop.World.Items.TryGetPlacement(document.Item, out var placement)
+                        && placement.Kind == PastFuture.Domain.Items.ItemPlacementKind.HeldBy && placement.Holder == Owner;
+                    result.Add(new NotebookEvidence(document.Name, held ? NotebookEvidenceStatus.HeldNow
+                        : current ? NotebookEvidenceStatus.ReadNotHeld : NotebookEvidenceStatus.RememberedOnly));
+                }
+                return result.AsReadOnly();
+            }
+        }
         public IReadOnlyList<NotebookInformation> Past => Information(true);
 
         private IReadOnlyList<NotebookInformation> Information(bool past)
@@ -89,10 +131,21 @@ namespace PastFuture.Application.Knowledge
         public JournalEditRequest Update(long id, long expectedRevision, string title, string body) =>
             Request(id, expectedRevision, title, body, false, null);
         public JournalEditRequest Delete(long id, long expectedRevision) => Request(id, expectedRevision, null, null, true, null);
-        private JournalEditRequest Request(long id, long revision, string title, string body, bool delete, NotebookInformation information)
+
+        /// <summary>A hypothesis connecting 2~4 pieces of information this owner knows (ADR-605). Its status is the player's own.</summary>
+        public JournalEditRequest CreateHypothesis(string title, string body, IEnumerable<NotebookInformation> links, HypothesisStatus status) =>
+            Request(0, 0, title, body, false, null, JournalEntryKind.Hypothesis, status,
+                new List<NotebookInformation>(links ?? Array.Empty<NotebookInformation>()).AsReadOnly());
+
+        /// <summary>Changes a hypothesis's text and status; its links stay as created.</summary>
+        public JournalEditRequest UpdateHypothesis(long id, long expectedRevision, string title, string body, HypothesisStatus status) =>
+            Request(id, expectedRevision, title, body, false, null, JournalEntryKind.Hypothesis, status);
+
+        private JournalEditRequest Request(long id, long revision, string title, string body, bool delete, NotebookInformation information,
+            JournalEntryKind kind = JournalEntryKind.Memo, HypothesisStatus status = HypothesisStatus.None, IReadOnlyList<NotebookInformation> links = null)
         {
             if (!IsActive) throw new InvalidOperationException("Journal workspace is no longer active.");
-            return new JournalEditRequest(this, checked(++_issued), id, revision, title, body, delete, information);
+            return new JournalEditRequest(this, checked(++_issued), id, revision, title, body, delete, information, kind, status, links);
         }
 
         public JournalEditResult Apply(JournalEditRequest request)
@@ -114,11 +167,21 @@ namespace PastFuture.Application.Knowledge
             if (old == null && state.Entries.Count >= JournalState.MaxEntries) return Result(JournalEditOutcome.Limit);
             if (request.Information != null && (!ReferenceEquals(request.Information.Workspace, this)
                 || !Knows(request.Information.Source))) return Result(JournalEditOutcome.Stale);
+            if (old != null && old.Kind != request.Kind) return Result(JournalEditOutcome.Invalid);
+            var links = new List<JournalSource>();
+            if (old == null && request.Links != null)
+                foreach (var link in request.Links)
+                {
+                    if (link == null) return Result(JournalEditOutcome.Invalid);
+                    if (!ReferenceEquals(link.Workspace, this) || !Knows(link.Source)) return Result(JournalEditOutcome.Stale);
+                    links.Add(link.Source);
+                }
             try
             {
                 var entry = new JournalEntry(old?.Id ?? state.NextId, checked(state.Revision + 1), Owner, request.Title, request.Body,
                     old?.CreatedLoop ?? _loop.Id, old?.CreatedAt ?? _loop.Simulation.Now, _loop.Id, _loop.Simulation.Now,
-                    old?.Source ?? request.Information?.Source);
+                    old?.Source ?? request.Information?.Source, request.Kind, request.Status,
+                    old != null ? old.Links : links);
                 _session.ReplaceJournal(state.WithEntry(entry));
                 return new JournalEditResult(JournalEditOutcome.Applied, entry);
             }

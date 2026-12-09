@@ -25,6 +25,8 @@ namespace PastFuture.Application.Content
     /// Selection-object masses (M4 step 1, ADR-601, 2026-12-09 user approval): provisional grams, not GDD values; they
     /// exist so the objects are real telekinesis targets (5 kg limit, ADR-583). The initial world declares them; the start
     /// room scene's rigidbodies use the same values. Version 2 added masses; version 3 also authors the player start pose (ADR-602).
+    /// Version 5 adds the test mystery of the lane (<see cref="TestMysteryContent"/>, ADR-605): one test resident (TestFixture
+    /// id 900501, approved exception), its routine, the note item 900511 and the investigation rules.
     /// </para>
     /// </summary>
     public static class MainScenarioContent
@@ -32,14 +34,17 @@ namespace PastFuture.Application.Content
         public const string ScenarioId = "PastFuture.Main";
         public const string LoopDefinitionId = "Loop.Main";
 
-        public static readonly ContentVersion Version = new ContentVersion(ScenarioId, 4);
+        public static readonly ContentVersion Version = new ContentVersion(ScenarioId, 5);
 
         public static readonly EntityId Protagonist = new EntityId(1);
 
         public static SessionDefinition CreateSessionDefinition() =>
             new SessionDefinition(
                 Version,
-                new LoopDefinition(LoopDefinitionId, Protagonist, AbilitySelectionPolicy.ChooseOne, CreateAbilities(), Array.Empty<ScheduledEventDefinition>(), playerStart:PlayerPose.At(new WorldPosition(0,0.05f,-0.6f)), spatialItems:CreateSpatialItems()));
+                new LoopDefinition(LoopDefinitionId, Protagonist, AbilitySelectionPolicy.ChooseOne, CreateAbilities(), Array.Empty<ScheduledEventDefinition>(),
+                    new[] { TestMysteryContent.Resident }, new[] { TestMysteryContent.CreateRoutine() },
+                    playerStart:PlayerPose.At(new WorldPosition(0,0.05f,-0.6f)), spatialItems:CreateSpatialItems(),
+                    investigation:TestMysteryContent.CreateInvestigation()));
 
         // Greybox initial body centres and sizes, ADR-603. These values seed the world and create the current views.
         public static ItemSpatialDefinition[] CreateSpatialItems()=>new[]
@@ -52,7 +57,8 @@ namespace PastFuture.Application.Content
             Spatial(106,2.2f,0.445f,-1.3f,0.4f,0.08f,0.5f),
             Spatial(107,-0.15f,0.76f,1.45f,0.21f,0.01f,0.297f),
             Spatial(108,1.3f,0.205f,1.5f,0.3f,0.4f,0.25f),
-            Spatial(109,-0.55f,0.815f,1.5f,0.08f,0.12f,0.08f)
+            Spatial(109,-0.55f,0.815f,1.5f,0.08f,0.12f,0.08f),
+            TestMysteryContent.CreateNoteSpatial()
         };
         private static ItemSpatialDefinition Spatial(long id,float x,float y,float z,float sx,float sy,float sz)=>
             new ItemSpatialDefinition(new EntityId(id),ItemSpatialPose.At(new WorldPosition(x,y,z)),new WorldPosition(sx,sy,sz));

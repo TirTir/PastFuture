@@ -190,9 +190,9 @@ namespace PastFuture.Tests.EditMode.Knowledge
             Assert.That(restored.Journal.NextId, Is.EqualTo(_session.Journal.NextId));
             Assert.That(restored.ActiveLoop.ExecutionGeneration, Is.EqualTo(2));
             var modules = SaveModules.Split(SessionSnapshots.Capture(restored, _codec));
-            Assert.That(modules.Single(m => m.Module == "session").SchemaVersion, Is.EqualTo(3));
+            Assert.That(modules.Single(m => m.Module == "session").SchemaVersion, Is.EqualTo(4));
             Assert.That(modules.Single(m => m.Module == "simulation").SchemaVersion, Is.EqualTo(2));
-            Assert.That(modules.Single(m => m.Module == "world").SchemaVersion, Is.EqualTo(10));
+            Assert.That(modules.Single(m => m.Module == "world").SchemaVersion, Is.EqualTo(11));
         }
         [Test] public void Journal_EndedASnapshotAndStartedC_KeepTheSameNotesExactlyOnce()
         {

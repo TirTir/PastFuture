@@ -1,0 +1,68 @@
+using System;
+using System.Collections.Generic;
+using PastFuture.Domain.Entities;
+
+namespace PastFuture.Domain.Investigation
+{
+    /// <summary>The loop's actual document instance: the item and the claim of its written content (EvidenceInstance subset).</summary>
+    public sealed class DocumentRecord
+    {
+        public DocumentRecord(EntityId item, string evidenceId, long claim)
+        {
+            if (!item.IsValid || string.IsNullOrEmpty(evidenceId) || claim <= 0) throw new ArgumentException("Invalid document record.");
+            Item = item; EvidenceId = evidenceId; Claim = claim;
+        }
+        public EntityId Item { get; }
+        public string EvidenceId { get; }
+        public long Claim { get; }
+    }
+
+    /// <summary>The testimony an NPC actually gave this loop (first answer); later answers repeat the same claim.</summary>
+    public sealed class TestimonyRecord
+    {
+        public TestimonyRecord(EntityId npc, long claim)
+        {
+            if (!npc.IsValid || claim <= 0) throw new ArgumentException("Invalid testimony record.");
+            Npc = npc; Claim = claim;
+        }
+        public EntityId Npc { get; }
+        public long Claim { get; }
+    }
+
+    /// <summary>The protagonist's actual sighting of an NPC's routine activity (one per definition per loop).</summary>
+    public sealed class SightingRecord
+    {
+        public SightingRecord(EntityId npc, int step, long observation, long claim)
+        {
+            if (!npc.IsValid || step < 0 || observation <= 0 || claim <= 0) throw new ArgumentException("Invalid sighting record.");
+            Npc = npc; Step = step; Observation = observation; Claim = claim;
+        }
+        public EntityId Npc { get; }
+        public int Step { get; }
+        public long Observation { get; }
+        public long Claim { get; }
+    }
+
+    /// <summary>Loop-scoped investigation state (ADR-605). Changes only through <see cref="InvestigationOperations"/>.</summary>
+    public sealed class InvestigationStore
+    {
+        private readonly SortedDictionary<EntityId, DocumentRecord> _documents = new SortedDictionary<EntityId, DocumentRecord>();
+        private readonly SortedDictionary<EntityId, TestimonyRecord> _testimonies = new SortedDictionary<EntityId, TestimonyRecord>();
+        private readonly SortedDictionary<(long, int), SightingRecord> _sightings = new SortedDictionary<(long, int), SightingRecord>();
+        internal InvestigationStore() { }
+
+        public IReadOnlyList<DocumentRecord> Documents => new List<DocumentRecord>(_documents.Values).AsReadOnly();
+        public IReadOnlyList<TestimonyRecord> Testimonies => new List<TestimonyRecord>(_testimonies.Values).AsReadOnly();
+        public IReadOnlyList<SightingRecord> Sightings => new List<SightingRecord>(_sightings.Values).AsReadOnly();
+        public bool TryGetDocument(EntityId item, out DocumentRecord record) => _documents.TryGetValue(item, out record);
+        public bool TryGetTestimony(EntityId npc, out TestimonyRecord record) => _testimonies.TryGetValue(npc, out record);
+        public bool TryGetSighting(EntityId npc, int step, out SightingRecord record) => _sightings.TryGetValue((npc.Value, step), out record);
+
+        internal void Add(DocumentRecord record) => _documents.Add(record.Item, record);
+        internal void Remove(DocumentRecord record) => _documents.Remove(record.Item);
+        internal void Add(TestimonyRecord record) => _testimonies.Add(record.Npc, record);
+        internal void Remove(TestimonyRecord record) => _testimonies.Remove(record.Npc);
+        internal void Add(SightingRecord record) => _sightings.Add((record.Npc.Value, record.Step), record);
+        internal void Remove(SightingRecord record) => _sightings.Remove((record.Npc.Value, record.Step));
+    }
+}

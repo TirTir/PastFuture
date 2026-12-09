@@ -1,0 +1,118 @@
+using System;
+using System.Collections.Generic;
+using PastFuture.Domain.Entities;
+using PastFuture.Domain.Items;
+using PastFuture.Domain.Knowledge;
+using PastFuture.Domain.Perception;
+using PastFuture.Domain.Time;
+
+namespace PastFuture.Domain.Investigation
+{
+    /// <summary>
+    /// A readable physical record (Handover 16-10 EvidenceDefinition subset, ADR-605): an item whose written content is a
+    /// claim its author made before the loop. The definition alone gives nobody the content; reading the actual item does.
+    /// </summary>
+    public sealed class DocumentDefinition
+    {
+        public DocumentDefinition(string evidenceId, string name, EntityId item, ItemMass mass, EntityId author, KnowledgeKey key, string text, long writtenAt)
+        {
+            if (string.IsNullOrEmpty(evidenceId) || string.IsNullOrEmpty(name) || !item.IsValid || !author.IsValid || item == author
+                || !key.IsValid || string.IsNullOrEmpty(text) || writtenAt > 0)
+                throw new ArgumentException("Invalid document definition.");
+            EvidenceId = evidenceId; Name = name; Item = item; Mass = mass; Author = author; Key = key; Text = text; WrittenAt = writtenAt;
+        }
+
+        /// <summary>Content id of the evidence (test ids only so far, never the formal E_001~035).</summary>
+        public string EvidenceId { get; }
+        public string Name { get; }
+        public EntityId Item { get; }
+        public ItemMass Mass { get; }
+        public EntityId Author { get; }
+        public KnowledgeKey Key { get; }
+        public string Text { get; }
+
+        /// <summary>Signed milliseconds relative to loop start (Historical: not after the start).</summary>
+        public long WrittenAt { get; }
+    }
+
+    /// <summary>What an NPC says when the protagonist asks (ADR-605). It is a claim, true or not; nothing marks it as a lie.</summary>
+    public sealed class TestimonyDefinition
+    {
+        public TestimonyDefinition(EntityId npc, KnowledgeKey key, string text, KnowledgeTemporalScope scope, long occurrenceTime, GameTime availableFrom)
+        {
+            if (!npc.IsValid || !key.IsValid || string.IsNullOrEmpty(text) || !Enum.IsDefined(typeof(KnowledgeTemporalScope), scope)
+                || scope == KnowledgeTemporalScope.Predictive
+                || (scope == KnowledgeTemporalScope.Historical ? occurrenceTime > 0 : occurrenceTime < 0 || occurrenceTime > availableFrom.Milliseconds))
+                throw new ArgumentException("Invalid testimony definition.");
+            Npc = npc; Key = key; Text = text; Scope = scope; OccurrenceTime = occurrenceTime; AvailableFrom = availableFrom;
+        }
+
+        public EntityId Npc { get; }
+        public KnowledgeKey Key { get; }
+        public string Text { get; }
+        public KnowledgeTemporalScope Scope { get; }
+        public long OccurrenceTime { get; }
+
+        /// <summary>Before this game time the NPC gives no answer (TestimonyUnavailable).</summary>
+        public GameTime AvailableFrom { get; }
+    }
+
+    /// <summary>
+    /// A moment the protagonist can actually see (ADR-605): an NPC doing the activity of one routine step, within the
+    /// profile's radius and line of sight of the protagonist's recorded position. Recorded at most once per loop.
+    /// </summary>
+    public sealed class SightingDefinition
+    {
+        public SightingDefinition(EntityId npc, int step, KnowledgeKey key, string text, PerceptionProfile profile)
+        {
+            if (!npc.IsValid || step < 0 || !key.IsValid || string.IsNullOrEmpty(text) || profile == null)
+                throw new ArgumentException("Invalid sighting definition.");
+            Npc = npc; Step = step; Key = key; Text = text; Profile = profile;
+        }
+
+        public EntityId Npc { get; }
+        public int Step { get; }
+        public KnowledgeKey Key { get; }
+        public string Text { get; }
+        public PerceptionProfile Profile { get; }
+    }
+
+    /// <summary>The loop's investigation content (ADR-605): documents, testimonies, sightings and the provisional reach.</summary>
+    public sealed class InvestigationDefinition
+    {
+        /// <summary>Provisional reach of talking and reading, metres (same as the start-room choice distance, ADR-601).</summary>
+        public const float DefaultReach = 2.5f;
+
+        public InvestigationDefinition(IEnumerable<DocumentDefinition> documents, IEnumerable<TestimonyDefinition> testimonies,
+            IEnumerable<SightingDefinition> sightings, float reach = DefaultReach)
+        {
+            var docs = Copy(documents); var talks = Copy(testimonies); var seen = Copy(sightings);
+            if (!(reach > 0) || float.IsInfinity(reach)) throw new ArgumentException("Invalid reach.");
+            var items = new HashSet<EntityId>(); var keys = new HashSet<KnowledgeKey>(); var evidence = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var d in docs) if (!items.Add(d.Item) || !keys.Add(d.Key) || !evidence.Add(d.EvidenceId)) throw new ArgumentException("Duplicate document.");
+            var npcs = new HashSet<EntityId>();
+            foreach (var t in talks) if (!npcs.Add(t.Npc) || !keys.Add(t.Key)) throw new ArgumentException("Duplicate testimony.");
+            var steps = new HashSet<(EntityId, int)>();
+            foreach (var s in seen) if (!steps.Add((s.Npc, s.Step)) || !keys.Add(s.Key)) throw new ArgumentException("Duplicate sighting.");
+            docs.Sort((a, b) => a.Item.CompareTo(b.Item)); talks.Sort((a, b) => a.Npc.CompareTo(b.Npc));
+            seen.Sort((a, b) => a.Npc != b.Npc ? a.Npc.CompareTo(b.Npc) : a.Step.CompareTo(b.Step));
+            Documents = docs.AsReadOnly(); Testimonies = talks.AsReadOnly(); Sightings = seen.AsReadOnly(); Reach = reach;
+        }
+
+        public IReadOnlyList<DocumentDefinition> Documents { get; }
+        public IReadOnlyList<TestimonyDefinition> Testimonies { get; }
+        public IReadOnlyList<SightingDefinition> Sightings { get; }
+        public float Reach { get; }
+
+        public DocumentDefinition FindDocument(EntityId item) { foreach (var d in Documents) if (d.Item == item) return d; return null; }
+        public DocumentDefinition FindDocument(KnowledgeKey key) { foreach (var d in Documents) if (d.Key == key) return d; return null; }
+        public TestimonyDefinition FindTestimony(EntityId npc) { foreach (var t in Testimonies) if (t.Npc == npc) return t; return null; }
+
+        private static List<T> Copy<T>(IEnumerable<T> source) where T : class
+        {
+            var list = new List<T>(source ?? Array.Empty<T>());
+            if (list.Contains(null)) throw new ArgumentException("Definitions must not contain null.");
+            return list;
+        }
+    }
+}
