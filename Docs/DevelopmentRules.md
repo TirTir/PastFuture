@@ -213,7 +213,7 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 ## 7.11 Session·Loop와 능력 선택 (ADR-581, ADR-582)
 
 - 세션은 `SessionRuntime`, 회차는 `LoopRuntime`(세계·simulation·능력 선택 서비스)이다. 회차는 `StartFirstLoop()`처럼 세션이 만든다. `LoopRuntime`을 직접 조립하지 않는다.
-- 정식 정의는 `MainScenarioContent`, 테스트 방 정의는 Bootstrap의 `DevelopmentContent`(TestFixture, `AbilitySelectionPolicy.PreselectedTestOnly`로 AB_009를 미리 고름, 초기 효과 실행 안 함, ADR-583)이다. 테스트 전용 정책을 정식 콘텐츠에 쓰지 않는다.
+- 정식 정의는 `MainScenarioContent`(2026-12-09부터 Bootstrap·StartRoom의 시작 정의, 7.24절), 테스트 방 정의는 `DevelopmentContent.TestRoomStartup`(TestFixture, `AbilitySelectionPolicy.PreselectedTestOnly`로 AB_009를 미리 고름, 초기 효과 실행 안 함, ADR-583)이다. 테스트 전용 정책을 정식 콘텐츠에 쓰지 않는다.
 - 능력 선택은 `Ability.Select` Command(payload: 선택 물건 EntityId)로만 한다. 회차마다 한 번이며, 고른 뒤에는 `AbilityAlreadySelected`로 거부된다.
 - 능력 초기 효과는 `AbilitySelectionService.RegisterInitialEffect`로 능력마다 하나 등록한다. handler(`IInitialAbilityEffectHandler`)는 `context.Change`에 실제 물건·공간·정보 operation을 더하기만 한다. 완료 표시와 commit은 서비스가 하며 효과와 완료가 한 transaction이다. 효과가 없는 능력은 NoEffectDefined로 완료된다. 9개 능력 정의가 있다고 능력이 구현된 것으로 표시하지 않는다(Handover 3.1).
 
@@ -320,12 +320,12 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 
 ## 7.21 전용 플레이 장면과 장면별 시작 정의 (ADR-598)
 
-- 실행 중인 게임의 시작 정의는 `DevelopmentContent.StartupFor(활성 장면 이름)`이 정한다. `M3_CausalChain`만 `CausalChainPlayContent`(회차 시작 배율 1)이고 그 밖은 M1 테스트 방이다. 새 테스트 장면에 다른 정의가 필요하면 여기에 장면 이름을 더하고 EditMode `DevelopmentStartupTests`도 갱신한다.
+- 실행 중인 게임의 시작 정의는 `DevelopmentContent.StartupFor(활성 장면 이름)`이 정한다. `M3_CausalChain`은 `CausalChainPlayContent`(회차 시작 배율 1), Bootstrap·StartRoom은 정식 정의(7.24절), 그 밖은 M1 테스트 방이다. 새 테스트 장면에 다른 정의가 필요하면 여기에 장면 이름을 더하고 EditMode `DevelopmentStartupTests`도 갱신한다.
 - 시작 배율은 새 회차를 시작할 때만 적용한다(`CompositionRoot.StartClock`). 불러온 회차는 저장된 배율을 유지한다. 게임 시간 배율에 `Time.timeScale`을 쓰지 않는다.
 - 테스트 장면은 builder(`M1TestSceneBuilder`, `M3CausalChainSceneBuilder`)가 만든다. 손으로 고치지 말고 builder를 고친 뒤 Unity로 다시 생성한다. 장면의 Entity ID·위치는 해당 fixture 정의와 맞아야 한다. Build 목록에는 넣지 않는다.
 - 화분처럼 `FallingHazardAdapter`가 있는 물체에는 `PhysicsObservationReporter`를 붙이지 않는다(물리 권한은 하나).
 - `DebugWorldOverlay`/`DebugWorldReport`는 실제 세계를 읽기만 하는 Editor/Development 개발 도구다(F3, `Debug.isDebugBuild`). 게임 UI나 NPC·플레이어 지식 경로로 쓰지 않는다.
-- PlayMode에서 장면을 Editor Play처럼 열 때는 장면을 Single로 연 뒤 `EditorPlayBootstrap.EnsureBootstrapper(testRunActive: false)`를 부른다(Bootstrap 장면을 먼저 열면 테스트 방 정의가 된다). 게임 시간은 물리 낙하 구간 밖에서만 빨리 돌린다.
+- PlayMode에서 장면을 Editor Play처럼 열 때는 장면을 Single로 연 뒤 `EditorPlayBootstrap.EnsureBootstrapper(testRunActive: false)`를 부른다(Bootstrap 장면을 먼저 열면 다른 정의가 된다). 게임 시간은 물리 낙하 구간 밖에서만 빨리 돌린다.
 
 ## 7.22 조건부 예정 사건과 정식 사건 정의 (ADR-599)
 
@@ -345,10 +345,55 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 자극(`StimulusRecord`)은 그 사실을 쓰는 operation이 같은 change에서 기록한다(`FallingHazardOperations` 낙하·부상, `TelekinesisOperations.Begin` 이상 현상). 새로 볼 수 있는 현상을 추가하면 그 상태를 가진 operation에 자극 기록을 더하고, `PerceptionSnapshots` 검증과 테스트를 함께 고친다. MonoBehaviour나 Presentation이 자극·목격을 직접 쓰지 않는다.
 - 목격 결과는 ADR-594 관찰 경로(DirectObservation)로만 남긴다. 관찰 값에 능력 이름·TruthCatalog를 넣지 않는다. 목격자는 현상과 "근처에 있던 행위자"만 안다.
 - 구조 신뢰는 실제 결과(부상 없이 Settled)가 확정된 뒤, 낙하 중 이상 현상과 행위자를 모두 본 목격자마다 한 번만 준다. 기억 `RescueWitnessed`·신뢰·`RescuePerceived` trace는 한 change이며 복원 검증이 서로를 대조한다.
-- 플레이어 위치는 염력 Command의 `ObservedActorPosition`으로만 들어온다(세계에 플레이어 위치는 없다). 다른 Command에서 행위자 위치가 필요하면 같은 방식으로 Command에 싣고 검증 범위를 ADR에 적는다.
+- 목격 판정의 행위자 위치는 염력 Command의 `ObservedActorPosition`을 쓴다(ADR-600 당시 세계 pose 미구현). 현재 플레이어 위치·자세의 세계 기록은 7.25절을 따른다. 다른 Command에서 행위자 위치가 필요하면 시점과 검증 범위를 ADR에 적는다.
 - 장면의 가림막(`Witness_Wall`)은 builder가 만들고 content의 `OccluderBox`와 bounds가 같아야 한다(PlayMode 확인). 하나를 바꾸면 둘 다 바꾼다.
-- 현재 세계 스키마 8(`PerceptionData`), 세계 1~7 Unsupported, 마이그레이션 없음. `WorldEvent`·`WorldRuleViolation`·`NpcMemoryKind` 추가 번호: `PerceptionChanged` 36, `InvalidPerception` 58, `NpcMemoryKind.RescueWitnessed` 5. 기존 번호는 바꾸지 않는다.
+- ADR-600에서 세계 스키마 8(`PerceptionData`), 세계 1~7 Unsupported, 마이그레이션 없음으로 바꿨다. 현재 저장 형식은 7.25절을 따른다. `WorldEvent`·`WorldRuleViolation`·`NpcMemoryKind` 추가 번호: `PerceptionChanged` 36, `InvalidPerception` 58, `NpcMemoryKind.RescueWitnessed` 5. 기존 번호는 바꾸지 않는다.
 - `WitnessTests`도 headless에 같은 소스로 링크한다.
+
+## 7.24 시작 방과 능력 선택 (ADR-601)
+
+- 실행 중인 게임의 시작 정의(`DevelopmentContent.StartupFor`): `Bootstrap` → 정식 정의(`MainScenarioContent`) + 다음 장면 `StartRoom`, `StartRoom` → 정식 정의, `M3_CausalChain` → `CausalChainPlayContent`, 그 밖 → M1 테스트 방. 장면 이름은 대소문자를 구분한다.
+- 1단계 Build 목록은 0 Bootstrap, 1 StartRoom이었다(`BuildSceneList`). 현재 목록과 Additive 시작 흐름은 7.26절을 따른다. 테스트 장면은 넣지 않는다.
+- 선택 물건 101~109의 질량은 콘텐츠 정의(`AbilityDefinition.SelectionItemMass`)가 초기 세계에서 선언한다. 1단계는 `StartRoomSceneBuilder`가 장면 Rigidbody 질량을 다시 적었고 3단계부터 동적 view가 세계 질량을 읽는다(7.26절). PlayMode 테스트가 view와 세계 질량의 일치를 확인한다. 질량을 바꾸면 `MainScenarioContent.Version`도 올린다.
+- 이 빌드에서 고를 수 있는 능력은 `AbilityAvailability.IsPlayable`(Presentation)이 정한다. 지금은 AB_009뿐이다. 능력이 구현되면 여기에 더한다. 미구현 능력을 Domain 선택 규칙에서 막지 않는다(9개 선택 계약).
+- 선택 대기 중에는 선택 물건을 줍지 않는다(`PlayerAbilitySelection.BlocksPickUp`). 선택 뒤에는 일반 물건이다.
+- PlayMode 테스트의 Bootstrap 장면 시작 정의는 SetUpFixture `PlayModeStartup`이 `GameBootstrapper.BootstrapSceneStartupOverride`로 테스트 방에 둔다. 정식 시작 흐름을 확인하는 테스트(`StartRoomPlayModeTests`)만 SetUp에서 지우고 TearDown에서 되돌린다. override는 Bootstrap 장면에서만 적용된다.
+- batchmode PlayMode에서 비동기 장면 로드와 물리(FixedUpdate) 결과는 프레임 수가 아니라 실제 시간으로 기다린다.
+- 한글 UI는 OS 동적 글꼴(`AbilitySelectionPanel`)을 잠정으로 쓴다. 프로젝트 글꼴 에셋은 라이선스와 함께 정한다.
+- 시작 방은 `StartRoomSceneBuilder`(메뉴 PastFuture/Scenes/Generate Start Room Scene)가 만든다. 손으로 고치지 말고 builder를 고친 뒤 다시 생성한다.
+
+## 7.25 플레이어 위치·자세와 이동 관측 (ADR-602)
+
+- `LoopDefinition.PlayerStart`는 명시적인 시작 자세이며 null인 논리 fixture에 장면 위치를 지어내지 않는다. ADR-602에서 MainScenarioContent·M1 테스트 방·CausalChainPlayContent가 각각 콘텐츠 v3이 됐다. 현재 버전은 7.26절을 따른다. 정의와 생성 장면의 시작 위치/방향을 함께 검증한다.
+- `RuntimeWorldState.PlayerPose`는 현재 주인공의 초기/현재 위치·몸 yaw·시선 pitch·motor 속도와 관측 순번/확정 시각을 소유한다. NPC 위치는 기존 NpcState에 두며 복제하지 않는다. 입력·감도/FOV·Camera GameObject는 저장하지 않는다.
+- `LoopRuntime.PlayerPoses`의 관측은 world/session/loop/execution generation·actor/binding·시각·순번·유한 값을 접수/실행 때 확인한 뒤 PhysicsAdapter Command로 phase 1에서 commit한다. 같은 binding의 대기 관측은 최신 값으로 병합한다. payload는 고정 batch id이며 이미 제출한 payload를 바꾸지 않는다.
+- idle 동일 자세는 세계 revision을 바꾸지 않는다. callback 수신 순번/provider/대기 batch는 scoped service 상태이며 snapshot에 넣지 않는다. 새 실행 세대는 이전 관측을 거부한다. 사망/종료 뒤 실제 세계 위치를 더 갱신하지 않는다.
+- `PlayerPoseReporter`는 현재 bound 주인공 rig에만 연결해 binding 때 한 번 복원하고 실제 이동/시점 결과를 보고한다. WorldState를 직접 쓰지 않는다. 속도·중력에 게임 배율을 곱하지 않는다. 새 회차는 정의의 시작 자세이다.
+- 저장은 모든 Update의 이동·시점 입력 뒤 GameBootstrapper.LateUpdate에서 처리하고, 현재 pose provider를 다시 읽어 Command를 확정한 다음 capture한다. 불러오기는 Tick 전이다. 오래된 provider/해제가 현재 view를 덮어쓰지 않게 하고 capture 실패로 이전 저장을 덮어쓰지 않는다.
+- CharacterController 재배치와 motor 속도·rig look state를 함께 복원한다. 다음 LateUpdate가 저장된 방향을 덮어쓰면 안 된다. Controller 내부 접촉·입력은 다음 실제 프레임에서 다시 계산한다.
+- ADR-602에서 세계 스키마 9·세션 2로 바꿨다. 현재 형식은 7.26절을 따른다. 새 pose DTO의 Capture/Restore/Validate와 정의 일치 검증을 함께 유지한다.
+- prediction은 pose 값 사본만 사용하고 실제 rig/provider에 접근하지 않는다. NoPlayerCommands/NoPhysics를 유지하며 pose 기록만으로 지식·목격·신뢰를 만들지 않는다. 지역 전환·streaming은 후속이다.
+
+## 7.26 두 지역 Streaming과 물건 공간 상태 (ADR-603)
+
+- Main은 PersistentGameplay(rig/light/UI)와 StartRoom/ResidentialLane 환경을 Additive로 구성한다. M1/M3는 기존 Single 흐름이다. Build 목록은 0 Bootstrap, 1 StartRoom, 2 PersistentGameplay, 3 ResidentialLane이며 생성기·BuildSceneList로만 바꾼다. 환경 root는 inactive로 저작하고 coordinator가 준비 후 활성화한다.
+- Region 키/정의와 District·논리 위치·Scene handle을 구분한다. residency/handle/pin/request/임시 guard는 저장하지 않는다. 복원된 player/item 위치에서 필요한 표현을 다시 계산한다. 지역 unload가 Entity 사망/삭제/초기화나 원거리 논리 중단이 되면 안 된다.
+- `RegionStreamingPolicy`: critical region 우선, Scene 작업 동시 1개, preload 8 m/해제 16 m/최소 2 실제초는 잠정값이다. 상태 전이와 현재 request capability를 검사한다. Faulted는 명시적 retry 전 자동 반복하지 않는다. 새로운 물리 대상/지역을 더하면 관심·pin·콜라이더 준비·관측·실패 검사를 함께 추가한다.
+- CompositionRoot가 scoped host와 backend factory를 만든다. 이전 host runtime의 취소 불가능한 로드까지 해제한 뒤 다음 것을 구성한다. 첫 진입/F8/F9는 별도 restore hold를 사용하며 준비되거나 scope가 닫히면 반환한다. 선택 hold와 혼동하거나 token/handle을 snapshot에 넣지 않는다.
+- Main 9개 선택 물건의 초기 공간/크기와 현재 pose·회전·선형/각속도·sleep은 기존 ItemPlacementStore에 통합한다. resting-position API는 같은 값의 projection이다. 중복 위치 DTO는 거부한다. 초기 공간 정의를 바꾸면 Main 콘텐츠 버전을 올리고 생성/표현/복원 테스트를 갱신한다. 다른 fixture에 임의 pose를 추가하지 않는다.
+- 공간 관측은 ItemSpatialService의 phase 1 Command 경로로 world/세대/binding/시각/순번/placement를 재검증하고 병합한다. 저장/해제 전 provider checkpoint를 확정한다. actor가 든 물건/염력/움직이는 body는 필요한 실제 물리 지역을 pin하고, 정지 확인 전 추정으로 해제하지 않는다.
+- 물건 view는 세계의 현재 위치/placement로 생성한다. 환경 Scene에 원래 위치 view를 다시 만들지 않는다. held body는 보간을 끄고 실제 손 Transform pose를 보고하며 놓을 때 보간 설정을 복구한다. 해제는 checkpoint→권한 해제/비활성화→view 제거→환경 해제 순서이다.
+- 세계 v10, 세션 v2, simulation/file format v1이다. 세계 v1~v9·세션 v1은 Unsupported·마이그레이션 없음이다. Main 콘텐츠 v4, M1/CausalChainPlay 콘텐츠 v3이다. ItemData.Spatial의 Capture/Restore/Validate와 초기 정의 일치 검사를 유지한다. 일반 M1/M3 물건의 회전/속도 저장은 별도 승인 범위이다.
+- prediction은 동일한 값 사본/규칙만 쓰고 scene backend·provider·pin·UI·실제 물리를 호출하지 않는다. NoPlayerCommands/NoPhysics와 관찰자 정보 경계를 유지한다.
+
+## 7.27 HUD·노트·Session 메모와 노트 일시정지 (ADR-604)
+
+- HUD·노트는 `PlayerHudReader`(주인공 시각·회차·능력·조작 여부·조준 대상 안내)와 `JournalWorkspace`(주인공 Reader/Past 열거·메모)만 읽는다. DebugWorldReport·CausalTraceStore·타인 지식·미열람 메시지 body·private provenance를 HUD/노트 공급원으로 쓰지 않는다. 정답 표시·자동 추리·남은 단서 수를 추가하지 않는다.
+- 노트 정보는 `JournalSource` 값 사본(Session/Loop/owner/공개 값/발언자/획득 시각/검증/시간 범위)이다. 이전 회차 기록은 항상 "이전 회차의 기억 · 현재 회차 확인 아님"으로 표시한다. 메모는 "개인 메모 · 사실 확인 아님"이며 지식·claim·NPC 판단·관계·증거를 바꾸지 않는다.
+- 메모는 Session 기록(`SessionRuntime.Journal`, 불변 `JournalState`)이다. 쓰기는 `JournalWorkspace.Apply` 하나로, owner thread·safe point·Session/Loop·UI 수명·예상 revision·요청 1회 소비를 검사한다. World Command·SimulationCoordinator.Tick·Knowledge.Assert로 처리하지 않는다. 상한 200개·제목 80·본문 2,000 UTF-16(잠정), 자동 절단 없음, ID 재사용 없음.
+- 노트 열기는 `NotebookService.ProcessOpenRequest`가 frame checkpoint(PrepareSave) 뒤 safe point에서 활성화한다. 논리 시간은 전용 Pause token, 물리는 CompositionRoot 소유 `GameplayPauseAdapter`(Physics.simulationMode 이전 값 보존 → Script, 마지막 lease 해제 때 복구)로 멈춘다. Time.timeScale·fixedDeltaTime·GameClock 배율·Rigidbody kinematic/속도는 바꾸지 않는다. 새 물리 힘/관측/입력 adapter를 더하면 `IGameplayPauseState.IsPaused` 검사를 함께 추가한다.
+- 노트 pause는 선택 hold·Streaming restore hold·다른 Pause와 별개 token이다. 닫을 때 다른 억제 이유를 풀지 않고, Streaming 차단·포커스 손실 시 커서를 강제로 다시 잡지 않는다. 노트 중 게임 action(E/F/F3/F5/F8/F9/F10 등)을 억제한다. Session/Loop 교체·scope 해제 때 panel·초안·token을 정리하고 이전 binding 요청을 거부한다.
+- 세션 v3(journal 추가), 세계 v10, simulation module v2, file format v1이다. 세션 v1/v2는 Unsupported·마이그레이션 없음. journal은 새 회차에도 유지되고 다른 Session·prediction에는 공유하지 않는다. UI 상태·초안·탭·pause/물리 token은 저장하지 않는다.
 
 ## 8. Windows 빌드 (ADR-571)
 
