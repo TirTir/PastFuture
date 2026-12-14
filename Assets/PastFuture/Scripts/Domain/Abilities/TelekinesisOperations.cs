@@ -137,6 +137,12 @@ namespace PastFuture.Domain.Abilities
                     return WorldRuleViolation.NotInWorld;
                 }
 
+                // An unsold product of the test shop cannot be moved away (ADR-606).
+                if (world.Commerce.IsForSale(_target))
+                {
+                    return WorldRuleViolation.ItemNotOwned;
+                }
+
                 var store = world.Activations;
                 if (store.TryGetActiveOnTarget(_target, out _))
                 {

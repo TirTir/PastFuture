@@ -27,6 +27,8 @@ namespace PastFuture.Application.Content
     /// room scene's rigidbodies use the same values. Version 2 added masses; version 3 also authors the player start pose (ADR-602).
     /// Version 5 adds the test mystery of the lane (<see cref="TestMysteryContent"/>, ADR-605): one test resident (TestFixture
     /// id 900501, approved exception), its routine, the note item 900511 and the investigation rules.
+    /// Version 6 adds the test shop of the lane (<see cref="TestShopContent"/>, ADR-606): keeper 900502, passerby 900503
+    /// and product 900512, the same approved TestFixture exception.
     /// </para>
     /// </summary>
     public static class MainScenarioContent
@@ -34,7 +36,7 @@ namespace PastFuture.Application.Content
         public const string ScenarioId = "PastFuture.Main";
         public const string LoopDefinitionId = "Loop.Main";
 
-        public static readonly ContentVersion Version = new ContentVersion(ScenarioId, 5);
+        public static readonly ContentVersion Version = new ContentVersion(ScenarioId, 6);
 
         public static readonly EntityId Protagonist = new EntityId(1);
 
@@ -42,9 +44,10 @@ namespace PastFuture.Application.Content
             new SessionDefinition(
                 Version,
                 new LoopDefinition(LoopDefinitionId, Protagonist, AbilitySelectionPolicy.ChooseOne, CreateAbilities(), Array.Empty<ScheduledEventDefinition>(),
-                    new[] { TestMysteryContent.Resident }, new[] { TestMysteryContent.CreateRoutine() },
+                    new[] { TestMysteryContent.Resident, TestShopContent.Keeper, TestShopContent.Passerby },
+                    new[] { TestMysteryContent.CreateRoutine(), TestShopContent.CreateKeeperRoutine(), TestShopContent.CreatePasserbyRoutine() },
                     playerStart:PlayerPose.At(new WorldPosition(0,0.05f,-0.6f)), spatialItems:CreateSpatialItems(),
-                    investigation:TestMysteryContent.CreateInvestigation()));
+                    investigation:TestMysteryContent.CreateInvestigation(), commerce:TestShopContent.CreateCommerce()));
 
         // Greybox initial body centres and sizes, ADR-603. These values seed the world and create the current views.
         public static ItemSpatialDefinition[] CreateSpatialItems()=>new[]
@@ -58,7 +61,8 @@ namespace PastFuture.Application.Content
             Spatial(107,-0.15f,0.76f,1.45f,0.21f,0.01f,0.297f),
             Spatial(108,1.3f,0.205f,1.5f,0.3f,0.4f,0.25f),
             Spatial(109,-0.55f,0.815f,1.5f,0.08f,0.12f,0.08f),
-            TestMysteryContent.CreateNoteSpatial()
+            TestMysteryContent.CreateNoteSpatial(),
+            TestShopContent.CreateProductSpatial()
         };
         private static ItemSpatialDefinition Spatial(long id,float x,float y,float z,float sx,float sy,float sz)=>
             new ItemSpatialDefinition(new EntityId(id),ItemSpatialPose.At(new WorldPosition(x,y,z)),new WorldPosition(sx,sy,sz));

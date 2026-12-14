@@ -63,6 +63,7 @@ namespace PastFuture.Domain.World
         PlayerPoseRecorded = 37,
         ItemSpatialRecorded = 38,
         InvestigationChanged = 39,
+        CommerceChanged = 40,
     }
 
     /// <summary>

@@ -99,6 +99,7 @@ namespace PastFuture.Application.Loops
             PlayerPoses = new PlayerPoseService(this);
             ItemSpatial = new ItemSpatialService(this);
             Investigation = new PastFuture.Application.Investigation.InvestigationService(Simulation, Definition.Protagonist, Definition.Investigation);
+            Commerce = new PastFuture.Application.Commerce.CommerceService(Simulation, Definition.Protagonist, Definition.Commerce);
         }
 
         public SessionId Session { get; }
@@ -140,6 +141,9 @@ namespace PastFuture.Application.Loops
 
         /// <summary>Talking, reading and sightings of the test investigation (ADR-605); registers nothing without one.</summary>
         public PastFuture.Application.Investigation.InvestigationService Investigation { get; }
+
+        /// <summary>The test shop's job and purchases (ADR-606); registers nothing without one.</summary>
+        public PastFuture.Application.Commerce.CommerceService Commerce { get; }
 
         /// <summary>
         /// The session's inherited knowledge as it was when this loop started (ADR-586). What was learned in earlier

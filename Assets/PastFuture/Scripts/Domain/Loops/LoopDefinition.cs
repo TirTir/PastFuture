@@ -61,7 +61,8 @@ namespace PastFuture.Domain.Loops
             PerceptionProfile perception = null,
             PlayerPose playerStart = null,
             IEnumerable<ItemSpatialDefinition> spatialItems = null,
-            PastFuture.Domain.Investigation.InvestigationDefinition investigation = null)
+            PastFuture.Domain.Investigation.InvestigationDefinition investigation = null,
+            PastFuture.Domain.Commerce.CommerceDefinition commerce = null)
         {
             if (string.IsNullOrEmpty(id))
             {
@@ -202,14 +203,25 @@ namespace PastFuture.Domain.Loops
                 }
             }
 
+            // The test shop (ADR-606): its keeper is an NPC attending a step of its routine; products are new items.
+            if (commerce != null)
+            {
+                var keeper = routines.Find(r => r.Actor == commerce.Keeper);
+                if (keeper == null || commerce.PostStep >= keeper.Steps.Count || playerStart == null)
+                    throw new ArgumentException("The shopkeeper must be an NPC with the post step, and the player needs a pose.", nameof(commerce));
+                foreach (var product in commerce.Products)
+                    if (!items.Add(product.Item)) throw new ArgumentException("Products must be distinct items.", nameof(commerce));
+            }
+
+            Commerce = commerce;
             Investigation = investigation;
             PlayerStart = playerStart;
             var spatial=new List<ItemSpatialDefinition>(spatialItems??Array.Empty<ItemSpatialDefinition>());
             var spatialIds=new HashSet<EntityId>();
             foreach(var item in spatial)
                 if(item==null||!spatialIds.Add(item.Item)||!(Array.Exists(_abilities,a=>a.SelectionItem==item.Item&&a.SelectionItemMass.HasValue)
-                        ||investigation?.FindDocument(item.Item)!=null)
-                    ||selectionPolicy!=AbilitySelectionPolicy.ChooseOne)throw new ArgumentException("Spatial items must be distinct offered items or documents.",nameof(spatialItems));
+                        ||investigation?.FindDocument(item.Item)!=null||commerce?.FindProduct(item.Item)!=null)
+                    ||selectionPolicy!=AbilitySelectionPolicy.ChooseOne)throw new ArgumentException("Spatial items must be distinct offered items, documents or products.",nameof(spatialItems));
             spatial.Sort((a,b)=>a.Item.CompareTo(b.Item));
             SpatialItems=spatial.AsReadOnly();
             Id = id;
@@ -250,6 +262,9 @@ namespace PastFuture.Domain.Loops
         /// <summary>The loop's test investigation (ADR-605); null when the loop has none (every earlier fixture).</summary>
         public PastFuture.Domain.Investigation.InvestigationDefinition Investigation { get; }
         public IReadOnlyList<ItemSpatialDefinition> SpatialItems { get; }
+
+        /// <summary>The loop's test shop and job (ADR-606); null when the loop has none.</summary>
+        public PastFuture.Domain.Commerce.CommerceDefinition Commerce { get; }
 
         public override string ToString() => $"LoopDefinition {Id}";
 

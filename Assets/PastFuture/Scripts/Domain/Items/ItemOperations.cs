@@ -137,6 +137,12 @@ namespace PastFuture.Domain.Items
                     return WorldRuleViolation.AlreadyHeld;
                 }
 
+                // An unsold product of the test shop cannot be taken (ADR-606).
+                if (world.Commerce.IsForSale(_item))
+                {
+                    return WorldRuleViolation.ItemNotOwned;
+                }
+
                 if (world.Items.CountHeldBy(_actor) >= ItemPlacementStore.MaxHeldPerActor)
                 {
                     return WorldRuleViolation.HandsFull;

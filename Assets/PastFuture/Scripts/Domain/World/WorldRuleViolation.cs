@@ -154,5 +154,24 @@ namespace PastFuture.Domain.World
 
         /// <summary>The NPC gives no answer yet, or cannot answer in its current state (ADR-605).</summary>
         TestimonyUnavailable = 63,
+
+        /// <summary>A money movement, product or job does not follow the shop rules or definition (ADR-606).</summary>
+        InvalidCommerce = 64,
+
+        /// <summary>The protagonist is not within reach of the workplace or product (ADR-606).</summary>
+        CommerceOutOfReach = 65,
+
+        /// <summary>The shopkeeper is not attending the shop (ADR-606).</summary>
+        ShopUnattended = 66,
+
+        InsufficientFunds = 67,
+
+        /// <summary>An unsold product cannot be taken (ADR-606).</summary>
+        ItemNotOwned = 68,
+
+        /// <summary>The job is already being done or was paid this loop (ADR-606).</summary>
+        WorkUnavailable = 69,
+
+        AlreadySold = 70,
     }
 }

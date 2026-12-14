@@ -80,6 +80,7 @@ namespace PastFuture.Domain.World
             Perception = new PerceptionStore();
             PlayerPose = new PlayerPoseStore();
             Investigation = new PastFuture.Domain.Investigation.InvestigationStore();
+            Commerce = new PastFuture.Domain.Commerce.CommerceStore();
         }
 
         public SessionId Session { get; }
@@ -141,6 +142,9 @@ namespace PastFuture.Domain.World
 
         /// <summary>Documents, given testimonies and the protagonist's sightings of the test investigation (ADR-605).</summary>
         public PastFuture.Domain.Investigation.InvestigationStore Investigation { get; }
+
+        /// <summary>Money, the test shop's products and the protagonist's job (ADR-606).</summary>
+        public PastFuture.Domain.Commerce.CommerceStore Commerce { get; }
 
         /// <summary>Sequence number of the last committed world event, 0 before the first.</summary>
         public long LastEventSequence => _lastEventSequence;

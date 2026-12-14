@@ -23,6 +23,7 @@ namespace PastFuture.Presentation.Player
         private PlayerTelekinesis _telekinesis;
         private PlayerInvestigation _investigation;
         private int _lastInvestigationNotice;
+        private int _lastShopNotice;
         private UnityEngine.Transform _camera;
         private UIDocument _document;
         private PanelSettings _settings;
@@ -157,6 +158,7 @@ namespace PastFuture.Presentation.Player
         private void RefreshHud()
         {
             var time = _hud.Time; _clock.text = $"Day {time.Day} {time.Hour:00}:{time.Minute:00} · 회차 {_hud.LoopSequence:000}";
+            if (_hud.MoneyText != null) _clock.text += " · " + _hud.MoneyText;
             _ability.text = _hud.IsChoosing ? "능력 선택 전" : $"능력: {_hud.AbilityName ?? "없음"}{(_hud.IsControlling ? " · 조작 중" : "")}";
             var selectionShown = _selection != null && !string.IsNullOrEmpty(_selection.Headline);
             var target = EntityId.None; var distance = 0f;
@@ -175,6 +177,13 @@ namespace PastFuture.Presentation.Player
                     if (read != null) hint = string.IsNullOrEmpty(hint) ? read : hint + "   " + read;
                 }
             }
+            var shop = GetComponent<PlayerCommerce>();
+            if (_rig.IsInputCaptured && shop != null && shop.IsInitialized)
+            {
+                // ADR-606: work/buy hints for what the probe actually hit.
+                if (shop.TryGetWorkTarget(out var keeper, out var keeperDistance)) hint = _hud.WorkHint(keeper, keeperDistance) ?? hint;
+                if (shop.TryGetProductTarget(out var product, out var productDistance)) hint = _hud.BuyHint(product, productDistance) ?? hint;
+            }
             _hint.text = selectionShown ? "" : notice ?? hint ?? "";
             _dot.style.display = !selectionShown && !string.IsNullOrEmpty(hint) ? DisplayStyle.Flex : DisplayStyle.None;
         }
@@ -186,6 +195,9 @@ namespace PastFuture.Presentation.Player
             { _lastTelekinesisReceipt = _telekinesis.LastReceipt; Notice(_telekinesis.LastReceipt.IsCompleted ? "염력 조작 변경 완료" : "현재 염력을 사용할 수 없습니다."); }
             if (_investigation != null && _investigation.NoticeSequence != _lastInvestigationNotice)
             { _lastInvestigationNotice = _investigation.NoticeSequence; Notice(_investigation.LastNotice); _noticeUntil += 3; }
+            var shop = GetComponent<PlayerCommerce>();
+            if (shop != null && shop.NoticeSequence != _lastShopNotice)
+            { _lastShopNotice = shop.NoticeSequence; Notice(shop.LastNotice); _noticeUntil += 3; }
             if (_selection?.LastReceipt != null && !ReferenceEquals(_lastSelectionReceipt, _selection.LastReceipt))
             { _lastSelectionReceipt = _selection.LastReceipt; Notice(_selection.LastReceipt.IsCompleted ? "능력을 선택했습니다." : "능력을 선택하지 못했습니다."); }
         }

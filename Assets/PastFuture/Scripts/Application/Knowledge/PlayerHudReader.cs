@@ -27,6 +27,24 @@ namespace PastFuture.Application.Knowledge
             if (!IsActive || IsChoosing || !_loop.Investigation.IsDocument(item)) return null;
             return held || distance <= _loop.Investigation.Reach ? "[R] 읽기" : null;
         }
+        /// <summary>The protagonist's money line (ADR-606), or null in a loop without a shop.</summary>
+        public string MoneyText => _loop.Commerce.Definition == null ? null
+            : "잔액 " + _loop.Commerce.Balance.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + "원"
+              + (_loop.Commerce.Work == Domain.Commerce.WorkStatus.Working ? " · 근무 중" : "");
+
+        /// <summary>"[E] 일 시작" for the keeper within reach while the job is open. Attendance is judged by the loop.</summary>
+        public string WorkHint(EntityId npc, float distance) =>
+            IsActive && !IsChoosing && _loop.Commerce.IsKeeper(npc) && _loop.Commerce.Work == Domain.Commerce.WorkStatus.Idle
+                && distance <= _loop.Commerce.Definition.Reach ? "[E] 일 시작" : null;
+
+        /// <summary>"[E] 사기" for an unsold product within reach; its price is shown on the shelf.</summary>
+        public string BuyHint(EntityId item, float distance)
+        {
+            if (!IsActive || IsChoosing || !_loop.Commerce.IsForSale(item) || distance > _loop.Commerce.Definition.Reach) return null;
+            var product = _loop.Commerce.Definition.FindProduct(item);
+            return "[E] 사기 · " + product.Name + " " + product.Price.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + "원";
+        }
+
         public GameTime Time => _loop.Simulation.Now;
         public int LoopSequence => _loop.Id.Sequence;
         public bool IsChoosing => _loop.Lifecycle == LoopLifecycleState.AwaitingAbilitySelection;
@@ -38,7 +56,7 @@ namespace PastFuture.Application.Knowledge
         {
             if (!IsActive || IsChoosing) return null;
             var hint = _items.GetHeldItems(_loop.Protagonist).Count > 0 ? "[E] 놓기" : null;
-            if (target.IsValid && _items.TryGetPlacement(target, out var placement) && placement.Kind == ItemPlacementKind.InWorld)
+            if (target.IsValid && !_loop.Commerce.IsForSale(target) && _items.TryGetPlacement(target, out var placement) && placement.Kind == ItemPlacementKind.InWorld)
             {
                 if (distance <= _items.MaxReach && hint == null) hint = "[E] 줍기";
                 if (!IsControlling && _telekinesis.IsAvailableTo(_loop.Protagonist) && distance <= _telekinesis.Range

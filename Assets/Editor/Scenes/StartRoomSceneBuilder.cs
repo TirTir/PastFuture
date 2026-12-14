@@ -113,6 +113,8 @@ namespace PastFuture.Editor.Scenes
             M1TestSceneBuilder.Box(root,"Lane_NorthLeft",new UnityEngine.Vector3(-1.5f,1.4f,-2.1f),new UnityEngine.Vector3(3,2.8f,0.2f));
             M1TestSceneBuilder.Box(root,"Lane_NorthRight",new UnityEngine.Vector3(2,1.4f,-2.1f),new UnityEngine.Vector3(2,2.8f,0.2f));
             for(var i=0;i<3;i++)M1TestSceneBuilder.Box(root,"Lane_Bench_"+i,new UnityEngine.Vector3(2.5f,0.25f,-8-i*9),new UnityEngine.Vector3(0.5f,0.5f,1.5f));
+            // Test shop counter (ADR-606); matches TestShopContent.CounterCentre/CounterSize.
+            M1TestSceneBuilder.Box(root,"Shop_Counter",new UnityEngine.Vector3(-2.5f,0.45f,-11.8f),new UnityEngine.Vector3(0.8f,0.9f,1.6f));
             root.gameObject.SetActive(false);
             if(!UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene,LaneScenePath))throw new InvalidOperationException("Could not save lane scene.");
             UnityEditor.AssetDatabase.SaveAssets();

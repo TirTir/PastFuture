@@ -67,6 +67,13 @@ namespace PastFuture.Presentation.Player
                 return;
             }
 
+            // E on the shopkeeper or an unsold product belongs to the shop (ADR-606).
+            var commerce = GetComponent<PlayerCommerce>();
+            if (commerce != null && commerce.IsInitialized && commerce.ClaimsInteract)
+            {
+                return;
+            }
+
             var held = _items.GetHeldItems(actor.EntityId);
             if (held.Count > 0)
             {
