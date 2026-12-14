@@ -1,0 +1,364 @@
+using System;
+using System.Collections;
+using System.Linq;
+using NUnit.Framework;
+using PastFuture.Application.Abilities;
+using PastFuture.Application.Content;
+using PastFuture.Application.Simulation;
+using PastFuture.Application.Streaming;
+using PastFuture.Bootstrap;
+using PastFuture.Domain.Commerce;
+using PastFuture.Domain.Endings;
+using PastFuture.Domain.Knowledge;
+using PastFuture.Domain.Loops;
+using PastFuture.Domain.Player;
+using PastFuture.Domain.Spatial;
+using PastFuture.Domain.Time;
+using PastFuture.Presentation.Player;
+using PastFuture.UnityAdapters.Entities;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEngine.UIElements;
+using EntityId = PastFuture.Domain.Entities.EntityId;
+using Object = UnityEngine.Object;
+
+namespace PastFuture.Tests.PlayMode.Scenes
+{
+    // ADR-608. Virtual keyboard and UI Toolkit events. Position the rig for aiming, walk through the actual
+    // doorway, and speed up only the game clock. No edits to the world, knowledge, journal or save files.
+    public sealed class VerticalSlicePlayModeTests : InputTestFixture
+    {
+        private static readonly EntityId Player = MainScenarioContent.Protagonist;
+        private static readonly string[] Discoveries =
+            { TestMysteryContent.NoteText, TestMysteryContent.SightingText, TestMysteryContent.TestimonyText };
+        private DevelopmentStartup _previous;
+        private Keyboard _keys;
+        private GameBootstrapper _bootstrap;
+        private CompositionRoot Root => _bootstrap.Root;
+        private FirstPersonPlayerRig Rig => Object.FindFirstObjectByType<FirstPersonPlayerRig>();
+        private PlayerNotebookPanel Panel => Rig.GetComponent<PlayerNotebookPanel>();
+        private VisualElement Ui => Rig.GetComponentInChildren<UIDocument>().rootVisualElement;
+        private bool Ready => _bootstrap.Streaming.Ready && Rig != null && Panel != null && Rig.IsInputCaptured;
+
+        [SetUp]
+        public void Configure()
+        {
+            _previous = GameBootstrapper.BootstrapSceneStartupOverride;
+            GameBootstrapper.BootstrapSceneStartupOverride = null;
+            _keys = InputSystem.AddDevice<Keyboard>();
+        }
+
+        [UnityTearDown]
+        public IEnumerator CleanUp()
+        {
+            GameBootstrapper.BootstrapSceneStartupOverride = _previous;
+            foreach (var boot in Object.FindObjectsByType<GameBootstrapper>(FindObjectsSortMode.None))
+                Object.Destroy(boot.gameObject);
+            yield return null;
+            yield return Wait(() => Object.FindFirstObjectByType<StreamingCleanup>() == null, "streaming cleanup");
+            var empty = SceneManager.GetSceneByName("SliceTestsEmpty");
+            if (!empty.isLoaded) empty = SceneManager.CreateScene("SliceTestsEmpty");
+            SceneManager.SetActiveScene(empty);
+            for (var i = SceneManager.sceneCount - 1; i >= 0; i--)
+            {
+                var scene = SceneManager.GetSceneAt(i);
+                if (scene != empty && scene.isLoaded) yield return SceneManager.UnloadSceneAsync(scene);
+            }
+        }
+
+        private IEnumerator Wait(Func<bool> ready, string step, float seconds = 12)
+        {
+            var deadline = Time.realtimeSinceStartupAsDouble + seconds;
+            while (!ready() && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
+            if (!ready()) Assert.Fail($"Timed out at {step}. " + (_bootstrap == null ? "" :
+                $"{Root.Loop.Id} {Root.Simulation.Now} {_bootstrap.Streaming.Error} {Root.LastSave} {Root.LastLoad}"));
+        }
+
+        private IEnumerator StartMain()
+        {
+            yield return SceneManager.LoadSceneAsync("Bootstrap", LoadSceneMode.Single);
+            _bootstrap = Object.FindFirstObjectByType<GameBootstrapper>();
+            yield return Wait(() => Ready, "start room");
+            Assert.That(Root.Session.Definition.Content, Is.EqualTo(MainScenarioContent.Version));
+        }
+
+        private IEnumerator Aim(float x, float z, EntityId id, float height = 0)
+        {
+            yield return Wait(() => Root.EntityPresentations.TryGetPresentation(id, out _), "bind " + id);
+            Root.EntityPresentations.TryGetPresentation(id, out var view);
+            // A fast game tick can finish a walk before NpcBodyAdapter's next physics step.
+            var target = ((EntityView)view).transform;
+            if (Root.World.Npcs.TryGet(id, out var npc))
+            {
+                var at = npc.PositionAt(Root.Simulation.Now);
+                yield return Wait(() => Vector3.Distance(target.position, new Vector3(at.X, at.Y, at.Z)) < 0.01f,
+                    "NPC arrival " + id);
+            }
+            var feet = new WorldPosition(x, 0.05f, z);
+            Rig.RestoreWorldPose(PlayerPose.At(feet));
+            var eye = Rig.GetComponentInChildren<Camera>().transform.position;
+            var direction = target.position + height * Vector3.up - eye;
+            var yaw = Mathf.Repeat(Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg, 360);
+            var pitch = -Mathf.Atan2(direction.y, new Vector2(direction.x, direction.z).magnitude) * Mathf.Rad2Deg;
+            Rig.RestoreWorldPose(PlayerPose.At(feet, yaw, pitch));
+            yield return null;
+            yield return null;
+        }
+
+        private IEnumerator Choose()
+        {
+            Assert.That(Root.Loop.Lifecycle, Is.EqualTo(LoopLifecycleState.AwaitingAbilitySelection));
+            Assert.That(Root.Simulation.Now, Is.EqualTo(LoopDefinition.StartTime));
+            yield return Aim(-0.55f, 0.7f, new EntityId(109));
+            yield return Wait(() => Rig.GetComponent<PlayerAbilitySelection>().IsTargetPlayable, "aim at pencil holder");
+            PressAndRelease(_keys.eKey);
+            yield return Wait(() => Root.Loop.Lifecycle == LoopLifecycleState.Running
+                && !Root.Simulation.Clock.IsHeld && Root.PhysicalEffectApplier.AppliedCount == 1, "choose and lift");
+            Assert.That(Root.World.Abilities.Selected, Is.EqualTo(TelekinesisAbility.Id));
+            Root.Simulation.SetTimeScale(1);
+        }
+
+        private IEnumerator WalkOut()
+        {
+            var rig = Rig;
+            rig.RestoreWorldPose(PlayerPose.At(new WorldPosition(0.5f, 0.05f, -0.8f), 180));
+            Press(_keys.wKey);
+            yield return Wait(() => rig.transform.position.z < -6, "walk out");
+            Release(_keys.wKey);
+            yield return Wait(() => _bootstrap.Streaming.Policy.Get(SliceRegions.Lane).Status == RegionStatus.Active,
+                "activate lane");
+            Assert.That(Rig, Is.SameAs(rig));
+        }
+
+        private IEnumerator Advance(GameTime target)
+        {
+            Root.Simulation.SetTimeScale(20000);
+            yield return Wait(() => Root.Simulation.Now >= target, "reach " + target, 60);
+            Root.Simulation.SetTimeScale(1);
+        }
+
+        private IEnumerator Work()
+        {
+            yield return Aim(-1.4f, -12.6f, TestShopContent.Keeper, 1);
+            yield return Wait(() => Rig.GetComponent<PlayerCommerce>().ClaimsInteract, "aim at shopkeeper");
+            PressAndRelease(_keys.eKey);
+            yield return Wait(() => Root.Loop.Commerce.Work == WorkStatus.Working, "start work");
+            Root.Simulation.SetTimeScale(600);
+            yield return Wait(() => Root.Loop.Commerce.Work == WorkStatus.Paid, "get paid");
+            Root.Simulation.SetTimeScale(1);
+            yield return Wait(() => Panel.HudText.Contains("잔액 11,000원"), "wage HUD");
+        }
+
+        private IEnumerator Read()
+        {
+            yield return Aim(2.5f, -24.6f, TestMysteryContent.Note);
+            var investigation = Rig.GetComponent<PlayerInvestigation>();
+            Assert.That(investigation.TryGetReadTarget(out var item, out _, out _) && item == TestMysteryContent.Note, Is.True);
+            PressAndRelease(_keys.rKey);
+            yield return Wait(() => investigation.LastNotice?.Contains(TestMysteryContent.NoteText) == true, "read note");
+        }
+
+        private IEnumerator OpenNotebook()
+        {
+            PressAndRelease(_keys.jKey);
+            yield return Wait(() => Panel.IsOpen, "open notebook");
+            yield return null;
+            Assert.That(Root.Simulation.Clock.IsPaused, Is.True);
+        }
+
+        private IEnumerator CloseNotebook()
+        {
+            PressAndRelease(_keys.escapeKey);
+            yield return Wait(() => Ready && !Panel.IsOpen, "close notebook");
+        }
+
+        private void Click(string name)
+        {
+            var button = Ui.Q<Button>(name);
+            Assert.That(button, Is.Not.Null, name);
+            button.Focus();
+            using var submit = NavigationSubmitEvent.GetPooled();
+            submit.target = button;
+            button.SendEvent(submit);
+        }
+
+        private string[] Labels(string name) => Ui.Query<Label>(name).ToList().Select(l => l.text).ToArray();
+
+        private IEnumerator Checkpoint()
+        {
+            var previous = Root.LastSave;
+            var oldRig = Rig;
+            var session = Root.Session;
+            PressAndRelease(_keys.f5Key);
+            yield return Wait(() => Root.LastSave != previous && Root.LastSave != null, "F5");
+            Assert.That(Root.LastSave.IsSaved, Is.True, Root.LastSave.ToString());
+            var generation = Root.LastSave.Commit.Generation;
+            PressAndRelease(_keys.f8Key);
+            yield return Wait(() => Root.Session != session && Ready && Rig != oldRig, "F8 rebuild");
+            Assert.That(Root.LastLoad.Read.Generation, Is.EqualTo(generation));
+            Assert.That(Root.Session.Id, Is.EqualTo(session.Id));
+            Assert.That(Object.FindObjectsByType<FirstPersonPlayerRig>(FindObjectsSortMode.None).Length, Is.EqualTo(1));
+        }
+
+        private IEnumerator FastForward()
+        {
+            Root.FastForward.MaxScale = 1000000;
+            PressAndRelease(_keys.f4Key);
+            yield return Wait(() => Root.IsFastForwarding, "start F4");
+            yield return Wait(() => !Root.IsFastForwarding, "stop F4", 120);
+            Assert.That(Root.FastForward.LastStopReason, Does.StartWith("reached"));
+            // At this test scale F4 can stop with time still queued behind the heartbeat limit.
+            yield return Wait(() => Root.Simulation.Now >= DebugFastForward.StopAt, "commit Day 2 18:55", 120);
+            Assert.That(Root.Simulation.Now < GameTime.At(2, 19, 0), Is.True);
+            Assert.That(Root.World.Endings.Records, Is.Empty);
+            Root.Simulation.SetTimeScale(300);
+        }
+
+        [UnityTest]
+        public IEnumerator T_007_Reduced_ReadingAfterTheResidentLeft_NoUnseenSightingOrCurrentEvidenceAfterReset()
+        {
+            yield return StartMain();
+            yield return OpenNotebook();
+            Assert.That(Labels("information-value"), Is.Empty);
+            Assert.That(Labels("evidence-item"), Is.Empty);
+            Click("tab-endings");
+            yield return null;
+            Assert.That(Labels("ending-item"), Is.Empty);
+            Assert.That(Labels("notebook-empty").Single(), Does.Contain("기록이 없습니다"));
+            yield return CloseNotebook();
+
+            yield return Choose();
+            yield return Advance(GameTime.At(1, 7, 32));
+            yield return WalkOut();
+            yield return Read();
+            yield return OpenNotebook();
+            Assert.That(Labels("information-value"), Is.EqualTo(new[] { TestMysteryContent.NoteText }));
+            Assert.That(Labels("evidence-item").Single(), Does.Contain("현재 소지하지 않음"));
+            yield return CloseNotebook();
+
+            var rig = Rig;
+            PressAndRelease(_keys.f9Key);
+            yield return Wait(() => Root.Loop.Id.Sequence == 2 && Ready && Rig != rig, "F9");
+            yield return OpenNotebook();
+            Assert.That(Labels("information-value"), Is.Empty);
+            Assert.That(Labels("evidence-item").Single(), Does.Contain("현재 회차에서 확보하지 않음"));
+            Click("tab-past");
+            yield return null;
+            Assert.That(Labels("information-value"), Is.EqualTo(new[] { TestMysteryContent.NoteText }));
+            Assert.That(Labels("information-source").Single(), Does.Contain("현재 회차 확인 아님"));
+            Click("tab-endings");
+            yield return null;
+            Assert.That(Labels("ending-item"), Is.Empty, "Debug death is not the test accident.");
+            yield return CloseNotebook();
+        }
+
+        private IEnumerator InvestigateAndLink()
+        {
+            yield return Read();
+            yield return Advance(GameTime.At(1, 7, 32));
+            yield return Aim(0.3f, -31.8f, TestMysteryContent.Resident, 1);
+            var investigation = Rig.GetComponent<PlayerInvestigation>();
+            Assert.That(investigation.ClaimsInteract, Is.True);
+            PressAndRelease(_keys.eKey);
+            yield return Wait(() => investigation.LastNotice == TestMysteryContent.TestimonyText, "talk");
+            yield return OpenNotebook();
+            Assert.That(Labels("information-value"), Is.EquivalentTo(Discoveries));
+            Assert.That(Labels("information-source").Count(text => text.Contains("직접 관찰")), Is.EqualTo(1));
+            Click("tab-notes");
+            yield return Wait(() => Ui.Q<Button>("hypothesis-new") != null, "hypothesis tab");
+            Click("hypothesis-new");
+            var options = Ui.Query<Toggle>("hypothesis-link-option").ToList();
+            Assert.That(options.Count, Is.EqualTo(3));
+            foreach (var toggle in options) toggle.value = true;
+            Click("hypothesis-status-" + (int)HypothesisStatus.Supported);
+            Ui.Q<TextField>("note-title").value = "아침의 행적";
+            Ui.Q<TextField>("note-body").value = "같은 시간에 어디에 있었을까?";
+            Click("note-apply");
+            Assert.That(Panel.HasUnappliedDraft, Is.False, Panel.StatusText);
+            yield return null;
+            Assert.That(Labels("hypothesis-link").Length, Is.EqualTo(3));
+            yield return CloseNotebook();
+        }
+
+        private IEnumerator CheckHistory(bool survived)
+        {
+            yield return OpenNotebook();
+            Assert.That(Labels("information-value"), Is.Empty);
+            Assert.That(Labels("evidence-item").Single(), Does.Contain("이전 회차에 읽음"));
+            Click("tab-past");
+            yield return null;
+            Assert.That(Labels("information-value"), Is.EquivalentTo(Discoveries));
+            Click("tab-notes");
+            yield return null;
+            Assert.That(Labels("note-list-body").Single(), Is.EqualTo("같은 시간에 어디에 있었을까?"));
+            Assert.That(Labels("hypothesis-status-label").Single(), Does.Contain("사실 확인 아님 · 내 판단: 지지"));
+            var links = Labels("hypothesis-link");
+            Assert.That(links.Length, Is.EqualTo(3));
+            foreach (var value in Discoveries)
+                Assert.That(links.Single(text => text.Contains(value)), Does.Contain("현재 회차 확인 아님 · 회차 001"));
+            Click("tab-endings");
+            yield return null;
+            const string first = "테스트 사고로 사망 · 회차 001 · Day 2 19:00";
+            const string second = "테스트 사고 시각을 살아서 넘김 · 회차 002 · Day 2 19:00 · 이번 회차";
+            Assert.That(Labels("ending-item"), Is.EqualTo(survived ? new[] { first, second } : new[] { first }));
+            yield return CloseNotebook();
+        }
+
+        [UnityTest]
+        public IEnumerator T_016_SameSession_InvestigationAndShopThroughDeathThenSurvivalAndDayThree()
+        {
+            yield return StartMain();
+            yield return Choose();
+            var book = new EntityId(104);
+            yield return Aim(0.65f, 0.7f, book);
+            var power = Rig.GetComponent<PlayerTelekinesis>();
+            PressAndRelease(_keys.fKey);
+            yield return Wait(() => power.Controlled != null, "lift book");
+            Assert.That(power.Controlled.Entity.EntityId, Is.EqualTo(book));
+            PressAndRelease(_keys.fKey);
+            yield return Wait(() => power.Controlled == null && !Root.Telekinesis.TryGetActive(Player, out _), "release book");
+            yield return WalkOut();
+            yield return Advance(GameTime.At(1, 7, 6));
+            yield return Work();
+            yield return Aim(-1.4f, -12.6f, TestShopContent.Product);
+            PressAndRelease(_keys.eKey);
+            yield return Wait(() => !Root.Loop.Commerce.IsForSale(TestShopContent.Product), "buy");
+            yield return null;
+            PressAndRelease(_keys.eKey);
+            yield return Wait(() => Root.World.Items.GetHeldItems(Player).Contains(TestShopContent.Product), "pick up");
+            yield return InvestigateAndLink();
+            yield return Checkpoint();
+            Assert.That(Root.World.Items.GetHeldItems(Player).Single(), Is.EqualTo(TestShopContent.Product));
+            Assert.That(Root.Loop.Commerce.Balance, Is.EqualTo(6000));
+            Assert.That(Root.Session.Journal.Entries.Single().Links.Count, Is.EqualTo(3));
+            Assert.That(Rig.transform.position.z, Is.LessThan(-30));
+            var firstRig = Rig;
+            var firstSession = Root.Session;
+            yield return FastForward();
+            yield return Wait(() => Root.Loop.Id.Sequence == 2 && Ready && Rig != firstRig, "death and rebind", 20);
+            Assert.That(Root.Session, Is.SameAs(firstSession));
+            Assert.That(Root.LastEndedSave?.IsSaved, Is.True, Root.LastEndedSave?.ToString());
+            Assert.That(Root.LastStartedSave?.IsSaved, Is.True, Root.LastStartedSave?.ToString());
+            Assert.That(Rig.transform.position.z, Is.GreaterThan(-2));
+            Assert.That(Root.World.Items.GetHeldItems(Player), Is.Empty);
+            Assert.That(Root.Loop.Commerce.IsForSale(TestShopContent.Product), Is.True);
+            Assert.That(Root.Loop.Commerce.Balance, Is.EqualTo(1000));
+            yield return CheckHistory(false);
+
+            yield return Choose();
+            yield return FastForward();
+            yield return Wait(() => Panel.HudText.Contains(TestEndings.DisplayName(TestEndings.SurvivedAccident)), "survival");
+            yield return Advance(GameTime.At(3, 7, 6));
+            yield return WalkOut();
+            yield return Work();
+            yield return Checkpoint();
+            Assert.That(Root.Loop.Id.Sequence, Is.EqualTo(2));
+            Assert.That(Root.Simulation.Now.Day, Is.EqualTo(3));
+            Assert.That(Root.Loop.Commerce.Balance, Is.EqualTo(11000));
+            Assert.That(Root.Loop.Commerce.CanStartWork, Is.False);
+            yield return CheckHistory(true);
+        }
+    }
+}
