@@ -407,6 +407,16 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 세계 v11(`InvestigationData`), 세션 v4(journal Kind/Status/Links), Main 콘텐츠 v5. 세계 v1~v10·세션 v1~v3 Unsupported·마이그레이션 없음. 새 버전을 올리면 SAVE_T047 사례(이전 버전 전부 + 다음 버전)를 갱신한다.
 - 위반 번호 `InvalidInvestigation 61`·`InvestigationOutOfReach 62`·`TestimonyUnavailable 63`, 이벤트 `InvestigationChanged 39`. 기존 번호는 바꾸지 않는다. 대화/읽기 거리 2.5 m·목격 15 m·답하는 시각 07:31은 잠정값이다.
 
+## 7.29 테스트 가게: 돈·근무·구매 (ADR-606)
+
+- 돈은 원 단위 정수(`long`)이며 `RuntimeWorldState.Commerce`만 소유한다. 잔액 = 시작 잔액 + 원장 합이다. 돈을 옮길 때는 두 잔액·원장·(구매면) 소유자를 한 change에서 바꾼다. float를 쓰지 않는다.
+- 세계를 바꾸는 경로는 `CommerceService`의 Player Command(`Commerce.StartWork`, `Commerce.Buy`)와 phase 3 state reaction `Commerce.Work`(급여·중단)뿐이다. 정의는 `LoopDefinition.Commerce`(없으면 모두 no-op)이다.
+- 점원은 일과의 지정 step을 `Acting`하는 동안에만 가게에 있다. 팔리지 않은 상품은 줍기·염력 대상이 아니다(`ItemNotOwned`). 새 획득 경로를 만들면 같은 검사를 넣는다.
+- HUD에는 주인공 잔액만 표시한다. 다른 계좌와 원장을 view에 노출하지 않는다.
+- 세계 v12(`CommerceData`), 세션 v4, Main 콘텐츠 v6. 세계 v1~v11 Unsupported·마이그레이션 없음. 위반 번호 64~70, 이벤트 `CommerceChanged 40`. 시간·금액·가격·거리는 모두 잠정값이다.
+- Main의 TestFixture ID 예외(7.7절)에 점원 900502·행인 900503·상품 900512를 더했다.
+- 골목의 `Shop_Counter`는 `StartRoomSceneBuilder`가 만들고 `TestShopContent.CounterCentre/CounterSize`와 같아야 한다.
+
 ## 8. Windows 빌드 (ADR-571)
 
 - Mac에서는 Windows **Mono** Development Build만 만든다. Windows IL2CPP는 Windows 호스트가 필요하다.
