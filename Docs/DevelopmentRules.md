@@ -416,6 +416,17 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 세계 v12(`CommerceData`), 세션 v4, Main 콘텐츠 v6. 세계 v1~v11 Unsupported·마이그레이션 없음. 위반 번호 64~70, 이벤트 `CommerceChanged 40`. 시간·금액·가격·거리는 모두 잠정값이다.
 - Main의 TestFixture ID 예외(7.7절)에 점원 900502·행인 900503·상품 900512를 더했다.
 - 골목의 `Shop_Counter`는 `StartRoomSceneBuilder`가 만들고 `TestShopContent.CounterCentre/CounterSize`와 같아야 한다.
+- (ADR-607 변경) 점원은 `CommerceDefinition.PostSteps`의 여러 step에 근무하고(Main은 Day 1~7), 급여는 게임일당 한 번이다. 하루 두 번 급여·급여 뒤 시작은 저장 검증에서 거부한다.
+
+## 7.30 테스트 사고·엔딩 기록·개발용 빠른 진행 (ADR-607)
+
+- `Test.Accident`와 `TestEnding.*`는 테스트 내용이다. EVT_010·END_001~012에 섞거나 그 ID로 바꾸지 않는다. 정식 사고·엔딩은 원문 조건이 정해진 뒤 새 ADR로 만든다.
+- 엔딩 기록은 `EndingOperations.Record`로만 만든다(주인공·알려진 id·회차당 id 1회). 기록은 회차를 끝내지 않는다. 회차 종료는 기존 사망·재시작 경로뿐이다. 사망 엔딩은 그 사망과 같은 change에 넣는다.
+- 이번 회차 기록은 세계(`RuntimeWorldState.Endings`, v13), 끝난 회차 기록은 세션(`SessionRuntime.ExperiencedEndings`, v5)이 가진다. 전환 commit에서만 옮긴다. 예측 sandbox의 기록은 실제 세계·세션에 합치지 않는다.
+- 조건부 예정 사건이 취소·만료 때 세계를 바꿔야 하면 `IGatedEventFinishEffect`를 쓰고, 그 효과는 gate의 같은 commit에 들어간다. 서비스는 `LoopRuntime` 생성자에서 등록한다.
+- 플레이어 위치 조건은 `ProtagonistWithin`처럼 기록된 `PlayerPose`만 읽는다. Presentation transform을 직접 읽지 않는다.
+- 개발용 빠른 진행(F4)은 `GameClock` 배율만 바꾼다. `Time.timeScale`·경계 생략·직접 시각 설정을 쓰지 않는다. 멈춤 시각(Day 2 18:55)을 넘지 않고, 멈출 때 원래 배율로 돌린다. 저장 요청 전에 반드시 멈춘다. 정식 수면·시간 건너뛰기로 쓰지 않는다.
+- 세계 v13·세션 v5·Main 콘텐츠 v7. 세계 v1~v12·세션 v1~v4 Unsupported·마이그레이션 없음. 위반 `InvalidEnding 71`·`EndingAlreadyRecorded 72`, 이벤트 `EndingRecorded 41`, 조건 `ProtagonistWithin 5`. 사고 지점 (0,0,-32)·반경 3 m·빠른 진행 1,200배·멈춤 18:55는 잠정값이다.
 
 ## 8. Windows 빌드 (ADR-571)
 
