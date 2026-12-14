@@ -50,7 +50,10 @@ namespace PastFuture.Domain.Commerce
         public bool ForSale => Owner == Seller;
     }
 
-    /// <summary>The protagonist's job of this loop. StartedAt is meaningful only while Working or Paid.</summary>
+    /// <summary>
+    /// The protagonist's latest job attempt of this loop. StartedAt is meaningful only while Working or Paid. Paid means
+    /// the latest attempt was paid; the job opens again on a later game day (ADR-607).
+    /// </summary>
     public sealed class WorkState
     {
         public WorkState(WorkStatus status, GameTime startedAt) { Status = status; StartedAt = startedAt; }

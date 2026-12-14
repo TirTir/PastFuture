@@ -42,7 +42,7 @@ namespace PastFuture.Bootstrap
     /// in its play scene, the M1 test room (AB_009 preselected) otherwise and for the parameterless constructor. Scene work
     /// starts only when <see cref="StartSceneBindings"/> is called from the running game.
     /// </summary>
-    public sealed class CompositionRoot : IDisposable, ISaveLoadRequests
+    public sealed class CompositionRoot : IDisposable, ISaveLoadRequests, IDebugTimeRequests
     {
         private readonly EntityPresentationRegistry _presentations;
         private readonly ScheduledEventPayloadCodecs _payloads = ScheduledEventPayloadCodecs.CreateDefault();
@@ -162,12 +162,31 @@ namespace PastFuture.Bootstrap
             _saves = new SessionSaveService(Store(), _payloads);
         }
 
+        /// <summary>The development fast-forward (F4, ADR-607). Ticked by the bootstrapper before each simulation Tick.</summary>
+        public DebugFastForward FastForward { get; } = new DebugFastForward();
+
+        public bool IsFastForwarding => FastForward.IsActive;
+
+        public bool ToggleFastForward()
+        {
+            if (FastForward.IsActive)
+            {
+                FastForward.Stop("stopped by the player");
+                return false;
+            }
+
+            return FastForward.Start(Loop);
+        }
+
         public bool RequestSave()
         {
             if (_saves == null)
             {
                 return false;
             }
+
+            // A save keeps the normal clock scale (ADR-607).
+            FastForward.Stop("save requested");
 
             _saveRequested = true;
             return true;

@@ -44,7 +44,7 @@ namespace PastFuture.Presentation.Player
         public bool TryGetWorkTarget(out EntityId keeper, out float distance)
         {
             keeper = EntityId.None; distance = 0;
-            if (!IsInitialized || _camera == null || _commerce.Work != WorkStatus.Idle) return false;
+            if (!IsInitialized || _camera == null || !_commerce.CanStartWork) return false;
             if (!UnityEngine.Physics.Raycast(_camera.position, _camera.forward, out var hit, InteractionProbe.ProbeDistance,
                     UnityEngine.Physics.DefaultRaycastLayers, UnityEngine.QueryTriggerInteraction.Ignore)) return false;
             var view = hit.collider.GetComponentInParent<EntityView>();

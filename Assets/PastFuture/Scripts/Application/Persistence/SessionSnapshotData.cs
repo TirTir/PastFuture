@@ -20,6 +20,9 @@ namespace PastFuture.Application.Persistence
         public PersistentKnowledgeData[] PersistentKnowledge { get; set; }
         public JournalData Journal { get; set; }
 
+        /// <summary>Session schema 5 (ADR-607): endings of the finished loops; empty when none.</summary>
+        public EndingData[] Endings { get; set; }
+
         /// <summary>A transition fixed or started and not yet activated (16-16 전환 복구 A/B), or null.</summary>
         public TransitionData PendingTransition { get; set; }
 

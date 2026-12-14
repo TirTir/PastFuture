@@ -18,7 +18,7 @@ namespace PastFuture.Application.Content
     /// Fixed EntityIds (ContentFixed range, 2026-12-05 user decision): the protagonist is 1, the start-room objects of
     /// AB_001~009 are 101~109. Ability IDs, objects and names are GDD 5.1; the bed is not a choice. NPC_002~016 are 2~16
     /// (2026-12-08 user decision, ADR-599, <see cref="MainScenarioCast"/>); they are reserved, not yet actors of this loop.
-    /// Initial events: none yet (EVT_001 is the lifecycle; EVT_002~010 are unauthored source rows in
+    /// Initial events: only the test accident (version 7). Formal events: none yet (EVT_001 is the lifecycle; EVT_002~010 are unauthored source rows in
     /// <see cref="MainScenarioEvents"/>, not scheduled, see <see cref="ScheduledEventDefinition"/>).
     /// </para>
     /// <para>
@@ -29,6 +29,8 @@ namespace PastFuture.Application.Content
     /// id 900501, approved exception), its routine, the note item 900511 and the investigation rules.
     /// Version 6 adds the test shop of the lane (<see cref="TestShopContent"/>, ADR-606): keeper 900502, passerby 900503
     /// and product 900512, the same approved TestFixture exception.
+    /// Version 7 (ADR-607) schedules the test accident at Day 2 19:00 (<see cref="TestAccidentContent"/>, not EVT_010) and
+    /// lets the keeper attend on Days 1~7 with one wage per game day.
     /// </para>
     /// </summary>
     public static class MainScenarioContent
@@ -36,14 +38,14 @@ namespace PastFuture.Application.Content
         public const string ScenarioId = "PastFuture.Main";
         public const string LoopDefinitionId = "Loop.Main";
 
-        public static readonly ContentVersion Version = new ContentVersion(ScenarioId, 6);
+        public static readonly ContentVersion Version = new ContentVersion(ScenarioId, 7);
 
         public static readonly EntityId Protagonist = new EntityId(1);
 
         public static SessionDefinition CreateSessionDefinition() =>
             new SessionDefinition(
                 Version,
-                new LoopDefinition(LoopDefinitionId, Protagonist, AbilitySelectionPolicy.ChooseOne, CreateAbilities(), Array.Empty<ScheduledEventDefinition>(),
+                new LoopDefinition(LoopDefinitionId, Protagonist, AbilitySelectionPolicy.ChooseOne, CreateAbilities(), new[] { TestAccidentContent.Create(Protagonist) },
                     new[] { TestMysteryContent.Resident, TestShopContent.Keeper, TestShopContent.Passerby },
                     new[] { TestMysteryContent.CreateRoutine(), TestShopContent.CreateKeeperRoutine(), TestShopContent.CreatePasserbyRoutine() },
                     playerStart:PlayerPose.At(new WorldPosition(0,0.05f,-0.6f)), spatialItems:CreateSpatialItems(),

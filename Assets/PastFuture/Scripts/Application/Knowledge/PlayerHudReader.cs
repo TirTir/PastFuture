@@ -34,7 +34,7 @@ namespace PastFuture.Application.Knowledge
 
         /// <summary>"[E] 일 시작" for the keeper within reach while the job is open. Attendance is judged by the loop.</summary>
         public string WorkHint(EntityId npc, float distance) =>
-            IsActive && !IsChoosing && _loop.Commerce.IsKeeper(npc) && _loop.Commerce.Work == Domain.Commerce.WorkStatus.Idle
+            IsActive && !IsChoosing && _loop.Commerce.IsKeeper(npc) && _loop.Commerce.CanStartWork
                 && distance <= _loop.Commerce.Definition.Reach ? "[E] 일 시작" : null;
 
         /// <summary>"[E] 사기" for an unsold product within reach; its price is shown on the shelf.</summary>
@@ -43,6 +43,19 @@ namespace PastFuture.Application.Knowledge
             if (!IsActive || IsChoosing || !_loop.Commerce.IsForSale(item) || distance > _loop.Commerce.Definition.Reach) return null;
             var product = _loop.Commerce.Definition.FindProduct(item);
             return "[E] 사기 · " + product.Name + " " + product.Price.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + "원";
+        }
+
+        /// <summary>How many endings this loop has recorded (ADR-607); a view shows a notice when it grows.</summary>
+        public int EndingCount => _loop.World.Endings.Records.Count;
+
+        /// <summary>The display name of this loop's latest ending, or null.</summary>
+        public string LatestEnding
+        {
+            get
+            {
+                var records = _loop.World.Endings.Records;
+                return records.Count == 0 ? null : Domain.Endings.TestEndings.DisplayName(records[records.Count - 1].Id);
+            }
         }
 
         public GameTime Time => _loop.Simulation.Now;

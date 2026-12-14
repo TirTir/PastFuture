@@ -34,6 +34,12 @@ namespace PastFuture.Domain.Scheduling
 
         /// <summary>The participant's logical NPC position (<c>NpcState.PositionAt</c>) is within the radius of a point.</summary>
         ParticipantWithin = 4,
+
+        /// <summary>
+        /// The protagonist's last recorded pose (<c>PlayerPoseStore</c>, ADR-602) is within the radius of a point (ADR-607).
+        /// Unavailable without a recorded pose; an Error when the role is bound to anyone but the protagonist.
+        /// </summary>
+        ProtagonistWithin = 5,
     }
 
     /// <summary>A role of an event bound to one actor (16-4 Bindings). Immutable.</summary>
@@ -60,7 +66,7 @@ namespace PastFuture.Domain.Scheduling
             if (string.IsNullOrWhiteSpace(id)) throw new ArgumentException("Condition id must not be empty.", nameof(id));
             if (string.IsNullOrWhiteSpace(role)) throw new ArgumentException("Condition role must not be empty.", nameof(role));
             if (!Enum.IsDefined(typeof(EventConditionKind), kind)) throw new ArgumentOutOfRangeException(nameof(kind));
-            if (kind == EventConditionKind.ParticipantWithin && !(radius > 0f && !float.IsInfinity(radius)))
+            if ((kind == EventConditionKind.ParticipantWithin || kind == EventConditionKind.ProtagonistWithin) && !(radius > 0f && !float.IsInfinity(radius)))
                 throw new ArgumentOutOfRangeException(nameof(radius), radius, "A radius must be positive and finite.");
             Id = id;
             Kind = kind;
@@ -83,6 +89,8 @@ namespace PastFuture.Domain.Scheduling
         public static EventConditionDefinition Capable(string id, string role) => new EventConditionDefinition(id, EventConditionKind.ParticipantCapable, role, default, 0f);
         public static EventConditionDefinition Within(string id, string role, WorldPosition position, float radius) =>
             new EventConditionDefinition(id, EventConditionKind.ParticipantWithin, role, position, radius);
+        public static EventConditionDefinition ProtagonistWithin(string id, string role, WorldPosition position, float radius) =>
+            new EventConditionDefinition(id, EventConditionKind.ProtagonistWithin, role, position, radius);
 
         /// <summary>Reads the world at <paramref name="time"/>; changes nothing.</summary>
         public EventConditionCheck Evaluate(RuntimeWorldState world, IReadOnlyList<EventParticipant> participants, GameTime time)
@@ -111,15 +119,26 @@ namespace PastFuture.Domain.Scheduling
                 case EventConditionKind.ParticipantWithin:
                     if (!world.Npcs.TryGet(actor, out var npc))
                         return new EventConditionCheck(Id, EventConditionResult.Unavailable, "NoLogicalPosition", actor);
-                    var at = npc.PositionAt(time);
-                    var dx = at.X - Position.X;
-                    var dy = at.Y - Position.Y;
-                    var dz = at.Z - Position.Z;
-                    var inside = dx * dx + dy * dy + dz * dz <= Radius * Radius;
-                    return Check(actor, inside, inside ? "Inside" : "Outside");
+                    return Inside(actor, npc.PositionAt(time));
+                case EventConditionKind.ProtagonistWithin:
+                    if (actor != world.LoopState.Protagonist)
+                        return new EventConditionCheck(Id, EventConditionResult.Error, "NotProtagonist", actor);
+                    var pose = world.PlayerPose.Current;
+                    if (pose == null || pose.Actor != actor)
+                        return new EventConditionCheck(Id, EventConditionResult.Unavailable, "NoPlayerPose", actor);
+                    return Inside(actor, pose.Pose.Position);
                 default:
                     return new EventConditionCheck(Id, EventConditionResult.Error, "UnknownKind", actor);
             }
+        }
+
+        private EventConditionCheck Inside(EntityId actor, WorldPosition at)
+        {
+            var dx = at.X - Position.X;
+            var dy = at.Y - Position.Y;
+            var dz = at.Z - Position.Z;
+            var inside = dx * dx + dy * dy + dz * dz <= Radius * Radius;
+            return Check(actor, inside, inside ? "Inside" : "Outside");
         }
 
         private EventConditionCheck Check(EntityId actor, bool satisfied, string reason) =>

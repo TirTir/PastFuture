@@ -109,6 +109,13 @@ namespace PastFuture.Application.Knowledge
         }
         public IReadOnlyList<NotebookInformation> Past => Information(true);
 
+        /// <summary>
+        /// The session's ending records, oldest first (ADR-607): those of finished loops and of this one. Only outcomes the
+        /// protagonist actually had; nothing about endings not reached.
+        /// </summary>
+        public IReadOnlyList<PastFuture.Domain.Endings.EndingRecord> Endings =>
+            IsActive ? _session.AllEndings : Array.Empty<PastFuture.Domain.Endings.EndingRecord>();
+
         private IReadOnlyList<NotebookInformation> Information(bool past)
         {
             var result = new List<NotebookInformation>();

@@ -17,7 +17,7 @@ namespace PastFuture.Application.Persistence
     public static class SessionSnapshots
     {
         /// <summary>Schema of <see cref="SessionSnapshotData"/> and <see cref="LoopSnapshotData"/> apart from the world.</summary>
-        public const int SchemaVersion = 4;
+        public const int SchemaVersion = 5;
         public const int SimulationSchemaVersion = 2;
 
         public static SessionSnapshotData Capture(SessionRuntime session, IScheduledEventPayloadCodec payloads)
@@ -48,6 +48,7 @@ namespace PastFuture.Application.Persistence
                 Archive = archive.ToArray(),
                 PersistentKnowledge = SessionRecordsSnapshot.ToData(session.PersistentKnowledge),
                 Journal = JournalSnapshots.Capture(session.Journal),
+                Endings = Endings(session),
                 PendingTransition = SessionRecordsSnapshot.ToData(session.PendingTransition),
                 LastTransition = SessionRecordsSnapshot.ToData(session.LastTransition),
                 ActiveLoop = new LoopSnapshotData
@@ -62,6 +63,13 @@ namespace PastFuture.Application.Persistence
                     World = WorldSnapshot.Capture(loop.World, payloads),
                 },
             };
+        }
+
+        private static EndingData[] Endings(SessionRuntime session)
+        {
+            var list = new List<EndingData>();
+            foreach (var record in session.ExperiencedEndings) list.Add(EndingSnapshots.ToData(record));
+            return list.ToArray();
         }
 
         /// <summary>
@@ -95,6 +103,8 @@ namespace PastFuture.Application.Persistence
             }
 
             var knowledge = SessionRecordsSnapshot.FromData(data.PersistentKnowledge);
+            var endings = new List<Domain.Endings.EndingRecord>();
+            foreach (var ending in WorldSnapshot.Require(data.Endings, "endings")) endings.Add(EndingSnapshots.FromData(ending));
             var loopData = WorldSnapshot.Require(data.ActiveLoop, "active loop");
             foreach (var record in knowledge.Records)
                 foreach (var claim in record.Claims)
@@ -129,6 +139,7 @@ namespace PastFuture.Application.Persistence
                     data.NextTransitionId,
                     archive,
                     knowledge,
+                    endings,
                     pending,
                     last,
                     session =>

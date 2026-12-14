@@ -94,7 +94,8 @@ namespace PastFuture.Application.Loops
             Npcs = new NpcRoutineService(Simulation, Definition.Npcs,SocialDecisions);
             FallingHazards = new FallingHazardService(this);
             Appointments = new AppointmentService(Simulation,Knowledge,Definition.Appointments);
-            ConditionalEvents = new ConditionalEventService(Simulation, Definition.InitialEvents);
+            TestAccident = new PastFuture.Application.Endings.TestAccidentService(Simulation, Definition.Protagonist, Definition.InitialEvents);
+            ConditionalEvents = new ConditionalEventService(Simulation, Definition.InitialEvents, TestAccident.FinishEffects);
             Witnesses = new WitnessService(Simulation, Definition.Perception);
             PlayerPoses = new PlayerPoseService(this);
             ItemSpatial = new ItemSpatialService(this);
@@ -133,6 +134,9 @@ namespace PastFuture.Application.Loops
 
         /// <summary>Gates of the loop's condition-gated initial events (ADR-599).</summary>
         public ConditionalEventService ConditionalEvents { get; }
+
+        /// <summary>The test accident and its test endings (ADR-607); registers nothing when the loop has none.</summary>
+        public PastFuture.Application.Endings.TestAccidentService TestAccident { get; }
 
         /// <summary>Witnessing and perceived rescue (ADR-600); registers nothing when the loop defines no perception.</summary>
         public WitnessService Witnesses { get; }

@@ -218,6 +218,7 @@ namespace PastFuture.Domain.Loops
             if (commerce.Ledger.Count != 0 || commerce.Work.Status != PastFuture.Domain.Commerce.WorkStatus.Idle
                 || commerce.Accounts.Count != (shop == null ? 0 : 2) || commerce.Products.Count != (shop?.Products.Count ?? 0))
                 problems.Add("Invalid initial commerce state.");
+            if (world.Endings.Records.Count != 0) problems.Add("A new loop has no ending records yet.");
             if (shop != null)
             {
                 if (!commerce.TryGetAccount(loop.Protagonist, out var wallet) || wallet.Balance != shop.OpeningPlayerBalance

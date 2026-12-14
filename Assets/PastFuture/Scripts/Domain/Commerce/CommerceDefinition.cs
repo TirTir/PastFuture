@@ -23,15 +23,19 @@ namespace PastFuture.Domain.Commerce
     }
 
     /// <summary>
-    /// Immutable definition of a loop's one test shop (ADR-606): its keeper (an NPC, attending only while doing the post
-    /// step of its routine), the one job and the products. Money is whole won. Every value is content, not a game rule.
+    /// Immutable definition of a loop's one test shop (ADR-606): its keeper (an NPC, attending only while doing one of the
+    /// post steps of its routine; one per day since ADR-607), the one job and the products. Money is whole won. Every
+    /// value is content, not a game rule.
     /// </summary>
     public sealed class CommerceDefinition
     {
-        public CommerceDefinition(EntityId keeper, int postStep, WorldPosition workplace, float workRadius, float reach,
+        private readonly HashSet<int> _postSteps;
+
+        public CommerceDefinition(EntityId keeper, IEnumerable<int> postSteps, WorldPosition workplace, float workRadius, float reach,
             GameDuration workDuration, long wage, long openingPlayerBalance, long openingShopBalance, IEnumerable<ProductDefinition> products)
         {
-            if (!keeper.IsValid || postStep < 0 || !(workRadius > 0) || !(reach > 0) || workDuration == GameDuration.Zero
+            _postSteps = new HashSet<int>(postSteps ?? Array.Empty<int>());
+            if (!keeper.IsValid || _postSteps.Count == 0 || Min(_postSteps) < 0 || !(workRadius > 0) || !(reach > 0) || workDuration == GameDuration.Zero
                 || wage <= 0 || openingPlayerBalance < 0 || openingShopBalance < 0)
                 throw new ArgumentException("Invalid shop definition.");
             var list = new List<ProductDefinition>(products ?? Array.Empty<ProductDefinition>());
@@ -39,12 +43,25 @@ namespace PastFuture.Domain.Commerce
             foreach (var product in list)
                 if (product == null || !items.Add(product.Item)) throw new ArgumentException("Products must be distinct items.", nameof(products));
             list.Sort((a, b) => a.Item.CompareTo(b.Item));
-            Keeper = keeper; PostStep = postStep; Workplace = workplace; WorkRadius = workRadius; Reach = reach;
+            Keeper = keeper; Workplace = workplace; WorkRadius = workRadius; Reach = reach;
             WorkDuration = workDuration; Wage = wage; OpeningPlayerBalance = openingPlayerBalance;
             OpeningShopBalance = openingShopBalance; Products = list.AsReadOnly();
         }
         public EntityId Keeper { get; }
-        public int PostStep { get; }
+        /// <summary>The keeper's routine steps during which it attends the shop, ascending.</summary>
+        public IReadOnlyList<int> PostSteps
+        {
+            get { var list = new List<int>(_postSteps); list.Sort(); return list.AsReadOnly(); }
+        }
+
+        public bool IsPostStep(int step) => _postSteps.Contains(step);
+
+        private static int Min(IEnumerable<int> values)
+        {
+            var min = int.MaxValue;
+            foreach (var value in values) if (value < min) min = value;
+            return min;
+        }
         public WorldPosition Workplace { get; }
         public float WorkRadius { get; }
         public float Reach { get; }

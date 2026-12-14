@@ -25,13 +25,19 @@ namespace PastFuture.Application.Events
     {
         public const string TraceRule = "Event.Conditions";
 
-        public ConditionalEventService(SimulationCoordinator simulation, IEnumerable<ScheduledEventDefinition> definitions)
+        /// <param name="finishEffects">
+        /// Optional effects of a cancel or expiry by event type (ADR-607), committed with that outcome in the same change.
+        /// </param>
+        public ConditionalEventService(SimulationCoordinator simulation, IEnumerable<ScheduledEventDefinition> definitions,
+            IReadOnlyDictionary<string, IGatedEventFinishEffect> finishEffects = null)
         {
             if (simulation == null) throw new ArgumentNullException(nameof(simulation));
             foreach (var definition in definitions ?? Array.Empty<ScheduledEventDefinition>())
             {
                 if (definition?.Conditions == null) continue;
-                simulation.RegisterEventGate(definition.EventType, new Gate(definition.Conditions));
+                IGatedEventFinishEffect finish = null;
+                finishEffects?.TryGetValue(definition.EventType, out finish);
+                simulation.RegisterEventGate(definition.EventType, new Gate(definition.Conditions, finish));
                 if (definition.Conditions.TestTraceOnlyEffect)
                     simulation.RegisterEventHandler(definition.EventType, new TraceOnlyHandler(definition.Conditions));
             }
@@ -69,8 +75,20 @@ namespace PastFuture.Application.Events
         private sealed class Gate : IScheduledEventGate
         {
             private readonly EventConditionPolicy _policy;
+            private readonly IGatedEventFinishEffect _finish;
 
-            public Gate(EventConditionPolicy policy) => _policy = policy;
+            public Gate(EventConditionPolicy policy, IGatedEventFinishEffect finish)
+            {
+                _policy = policy;
+                _finish = finish;
+            }
+
+            private IEnumerable<WorldOperation> With(ScheduledEventGateContext context, EventEvaluationDecision decision, WorldOperation trace)
+            {
+                var operations = new List<WorldOperation> { trace };
+                if (_finish != null) operations.AddRange(_finish.OnFinish(context, decision) ?? Array.Empty<WorldOperation>());
+                return operations;
+            }
 
             public EventGateDecision Evaluate(ScheduledEventGateContext context)
             {
@@ -101,7 +119,8 @@ namespace PastFuture.Application.Events
                 {
                     if (check.Result != EventConditionResult.Satisfied) continue;
                     var evaluation = new EventEvaluation(now, EventEvaluationDecision.Cancelled, checks);
-                    return EventGateDecision.Finish(evaluation, new[] { Trace(context, "cancelled", "EventCancelled", check.Actor) });
+                    return EventGateDecision.Finish(evaluation,
+                        With(context, EventEvaluationDecision.Cancelled, Trace(context, "cancelled", "EventCancelled", check.Actor)));
                 }
 
                 EventConditionCheck blocking = null;
@@ -119,7 +138,7 @@ namespace PastFuture.Application.Events
                 }
 
                 return EventGateDecision.Finish(new EventEvaluation(now, EventEvaluationDecision.Expired, checks),
-                    new[] { Trace(context, "expired", "EventExpired", blocking.Actor) });
+                    With(context, EventEvaluationDecision.Expired, Trace(context, "expired", "EventExpired", blocking.Actor)));
             }
 
             private WorldOperation Trace(ScheduledEventGateContext context, string stage, string kind, EntityId actor)
@@ -155,5 +174,14 @@ namespace PastFuture.Application.Events
                     Parents(context.World, waitedFor, context.Now, context.ExecutionSequence)));
             }
         }
+    }
+
+    /// <summary>
+    /// What a cancel or expiry of one gated event type also changes (ADR-607), e.g. the test ending of having lived
+    /// through the test accident. Read-only: returns operations committed with the outcome as one change.
+    /// </summary>
+    public interface IGatedEventFinishEffect
+    {
+        IEnumerable<WorldOperation> OnFinish(ScheduledEventGateContext context, EventEvaluationDecision decision);
     }
 }

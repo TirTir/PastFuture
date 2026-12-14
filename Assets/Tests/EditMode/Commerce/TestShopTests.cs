@@ -135,7 +135,7 @@ namespace PastFuture.Tests.EditMode.Commerce
 
         [Test] public void Content_UsesTestIds_AndTheInitialWorldHasTheOpeningMoneyAndOneUnsoldProduct()
         {
-            Assert.That(MainScenarioContent.Version, Is.EqualTo(new ContentVersion("PastFuture.Main", 6)));
+            Assert.That(MainScenarioContent.Version, Is.EqualTo(new ContentVersion("PastFuture.Main", 7)));
             foreach (var id in new[] { Keeper, TestShopContent.Passerby, Product })
                 Assert.That(EntityIdRanges.Classify(id), Is.EqualTo(EntityIdRange.TestFixture));
             Assert.That(Loop.Definition.Npcs.Count, Is.EqualTo(3));
@@ -148,7 +148,7 @@ namespace PastFuture.Tests.EditMode.Commerce
 
         [Test] public void LoopDefinition_RejectsAShopWhoseKeeperHasNoRoutineStep()
         {
-            var shop = new CommerceDefinition(Keeper, 5, AtShop, 3, 2.5f, new GameDuration(1000), 1, 0, 0, null);
+            var shop = new CommerceDefinition(Keeper, new[] { 0, 14 }, AtShop, 3, 2.5f, new GameDuration(1000), 1, 0, 0, null);
             var routine = TestShopContent.CreateKeeperRoutine();
             Assert.That(Failure(() => new LoopDefinition("Test.Shop.Invalid", Player, AbilitySelectionPolicy.ChooseOne,
                 MainScenarioContent.CreateAbilities(), null, new[] { Keeper }, new[] { routine },
@@ -186,7 +186,43 @@ namespace PastFuture.Tests.EditMode.Commerce
             Assert.That((entry.Kind, entry.From, entry.To, entry.Amount), Is.EqualTo((LedgerKind.Wage, Keeper, Player, 10_000L)));
             RunTo(Loop, started + new GameDuration(30 * 60_000));
             Assert.That(Money.Ledger.Count, Is.EqualTo(1));
-            Assert.That(Execute(Loop, Loop.Commerce.StartWork(), false).Violation, Is.EqualTo(WorldRuleViolation.WorkUnavailable), "once per loop");
+            Assert.That(Execute(Loop, Loop.Commerce.StartWork(), false).Violation, Is.EqualTo(WorldRuleViolation.WorkUnavailable), "once per game day");
+        }
+
+        [Test] public void Work_OpensAgainOnTheNextGameDay_AndPaysOncePerDay()
+        {
+            // ADR-607: one wage per game day (once per loop before).
+            WorkOnce();
+            Assert.That(Loop.Commerce.CanStartWork, Is.False);
+            RunTo(Loop, GameTime.At(2, 7, 6));
+            Assert.That(Loop.Commerce.CanStartWork, Is.True);
+            MoveTo(AtShop);
+            Execute(Loop, Loop.Commerce.StartWork());
+            FinishJob();
+            Assert.That((Money.Work.Status, Wallet(), Till()), Is.EqualTo((WorkStatus.Paid, 21_000L, 80_000L)));
+            Assert.That(Money.Ledger.Select(e => (e.Kind, e.Time.Day)), Is.EqualTo(new[] { (LedgerKind.Wage, 1), (LedgerKind.Wage, 2) }));
+            Assert.That(Execute(Loop, Loop.Commerce.StartWork(), false).Violation, Is.EqualTo(WorldRuleViolation.WorkUnavailable));
+            Assert.That(WorldSnapshot.Validate(Loop.World), Is.Empty);
+            var data = SaveJson.FromBytes<WorldSnapshotData>(WorldBytes());
+            data.Commerce.Ledger[1].Time = data.Commerce.Ledger[0].Time + 1;
+            data.Commerce.WorkStartedAt = data.Commerce.Ledger[0].Time; // keep the paid job consistent: only the day rule is broken
+            Assert.That(Failure(() => WorldSnapshot.Restore(data, _codec)), Is.InstanceOf<SnapshotException>(), "two wages on one day");
+        }
+
+        [Test] public void Keeper_AttendsOnDays1To7_ThenStaysHome()
+        {
+            var routine = TestShopContent.CreateKeeperRoutine();
+            var shop = Loop.Definition.Commerce;
+            Assert.That(routine.Steps.Count, Is.EqualTo(14));
+            Assert.That(shop.PostSteps, Is.EqualTo(new[] { 0, 2, 4, 6, 8, 10, 12 }));
+            for (var day = 1; day <= 7; day++)
+            {
+                var attend = routine.Steps[(day - 1) * 2];
+                var home = routine.Steps[(day - 1) * 2 + 1];
+                Assert.That((attend.Activity, attend.NotBefore, attend.Destination), Is.EqualTo(("TestShop.AttendShop", GameTime.At(day, 7, 3), TestShopContent.KeeperPost)), "day " + day);
+                Assert.That((home.Activity, home.NotBefore, shop.IsPostStep((day - 1) * 2 + 1)), Is.EqualTo(("TestShop.GoHome", GameTime.At(day, 18, 0), false)), "day " + day);
+                if (day < 7) Assert.That(home.NotBefore + home.TravelTime + home.ActivityTime, Is.EqualTo(GameTime.At(day + 1, 7, 3)), "back home until the next morning");
+            }
         }
 
         [Test] public void Work_LeavingTheWorkplace_EndsItWithoutPay_AndItCanStartAgainFromZero()
@@ -350,7 +386,7 @@ namespace PastFuture.Tests.EditMode.Commerce
             Rejected(d => d.Commerce.Accounts[0].Balance += 1, "balance");
             Rejected(d => d.Commerce.Ledger = new[] { d.Commerce.Ledger[0] }, "missing purchase");
             Rejected(d => d.Commerce.Products[0].Owner = d.Commerce.Products[0].Seller, "owner");
-            Rejected(d => d.Commerce.WorkStatus = (int)WorkStatus.Idle, "wage without a paid job");
+            Rejected(d => d.Commerce.WorkStartedAt = d.Commerce.Ledger[0].Time + 1, "a paid job that started after its wage");
             Rejected(d => d.Commerce.Ledger[1].Id = 1, "ledger id");
             Rejected(d => d.Commerce = null, "missing section");
         }

@@ -4,6 +4,7 @@ using PastFuture.Domain.Knowledge;
 using PastFuture.Domain.Loops;
 using PastFuture.Domain.World;
 using PastFuture.Domain.Entities;
+using PastFuture.Domain.Endings;
 
 namespace PastFuture.Application.Loops
 {
@@ -23,6 +24,7 @@ namespace PastFuture.Application.Loops
     {
         private readonly ILoopWorldFactory _worlds;
         private readonly List<LoopArchiveRecord> _archive = new List<LoopArchiveRecord>();
+        private readonly List<EndingRecord> _endings = new List<EndingRecord>();
         private long _nextTransitionId = 1;
         private readonly int _ownerThread = Environment.CurrentManagedThreadId;
         public bool IsDisposed { get; private set; }
@@ -59,6 +61,23 @@ namespace PastFuture.Application.Loops
 
         /// <summary>Final records of the finished loops, oldest first (16-15 TimelineArchive subset).</summary>
         public IReadOnlyList<LoopArchiveRecord> Archive => _archive;
+
+        /// <summary>
+        /// Endings recorded in the finished loops, oldest first (Handover 16-14 ExperiencedEndingIndex subset, ADR-607).
+        /// The active loop's own records are in its world until its transition commits.
+        /// </summary>
+        public IReadOnlyList<EndingRecord> ExperiencedEndings => _endings.AsReadOnly();
+
+        /// <summary>Every ending of this session: the finished loops' and then the active loop's, oldest first.</summary>
+        public IReadOnlyList<EndingRecord> AllEndings
+        {
+            get
+            {
+                var all = new List<EndingRecord>(_endings);
+                if (ActiveLoop != null) all.AddRange(ActiveLoop.World.Endings.Records);
+                return all.AsReadOnly();
+            }
+        }
 
         /// <summary>What the player keeps across loops (ADR-586).</summary>
         public PersistentKnowledgeStore PersistentKnowledge { get; private set; } = PersistentKnowledgeStore.Empty;
@@ -168,6 +187,7 @@ namespace PastFuture.Application.Loops
             LoopRuntime target;
             LoopArchiveRecord record;
             PersistentKnowledgeStore inherited;
+            var endings = source.World.Endings.Records;
             try
             {
                 record = LoopArchiveRecord.Finalize(transition.TransitionId, source.World);
@@ -195,6 +215,7 @@ namespace PastFuture.Application.Loops
 
             // Commit: the record, the inherited knowledge, the next sequence and the active loop change together.
             _archive.Add(record);
+            _endings.AddRange(endings);
             PersistentKnowledge = inherited;
             NextLoopSequence = transition.TargetLoop.Sequence + 1;
             ActiveLoop = target;
@@ -224,6 +245,7 @@ namespace PastFuture.Application.Loops
             long nextTransitionId,
             IReadOnlyList<LoopArchiveRecord> archive,
             PersistentKnowledgeStore persistentKnowledge,
+            IReadOnlyList<EndingRecord> endings,
             LoopTransitionRecord pendingTransition,
             LoopTransitionRecord lastTransition,
             Func<SessionRuntime, LoopRuntime> activeLoop)
@@ -243,9 +265,11 @@ namespace PastFuture.Application.Loops
                 }
             }
 
+            ValidateEndings(endings, archive, definition.Loop.Protagonist);
             session.NextLoopSequence = nextLoopSequence;
             session._nextTransitionId = nextTransitionId;
             session._archive.AddRange(archive);
+            session._endings.AddRange(endings);
             session.PersistentKnowledge = persistentKnowledge;
             session.LastTransition = lastTransition;
             var loop = activeLoop(session);
@@ -268,6 +292,36 @@ namespace PastFuture.Application.Loops
             session.PendingTransition = pendingTransition;
             session.ActiveLoop = loop;
             return session;
+        }
+
+        /// <summary>
+        /// Saved endings of finished loops (ADR-607): each of an archived loop and the protagonist, in loop and time
+        /// order, one per ending and loop, an accident death only in a loop that ended by the protagonist's death at that
+        /// instant, and never both outcomes of the accident in one loop.
+        /// </summary>
+        private static void ValidateEndings(IReadOnlyList<EndingRecord> endings, IReadOnlyList<LoopArchiveRecord> archive, EntityId protagonist)
+        {
+            var seen = new HashSet<(int, string)>();
+            EndingRecord previous = null;
+            foreach (var ending in endings ?? throw new ArgumentNullException(nameof(endings)))
+            {
+                if (ending == null) throw new InvalidOperationException("A saved ending is missing.");
+                var index = ending.Loop.Sequence - 1;
+                if (index < 0 || index >= archive.Count || ending.Actor != protagonist || !seen.Add((ending.Loop.Sequence, ending.Id))
+                    || (previous != null && (ending.Loop.Sequence < previous.Loop.Sequence || (ending.Loop == previous.Loop && ending.Time < previous.Time))))
+                    throw new InvalidOperationException($"Ending {ending} does not follow the session's finished loops.");
+                var loop = archive[index];
+                if (ending.Time > loop.FinalTime
+                    || (ending.Id == TestEndings.AccidentDeath
+                        && (loop.Reason != LoopTerminationReason.PlayerDeath || loop.Death == null || loop.Death.Time != ending.Time
+                            || !loop.Death.Cause.Equals(ending.Cause))))
+                    throw new InvalidOperationException($"Ending {ending} does not match {loop}.");
+                previous = ending;
+            }
+
+            foreach (var (loop, id) in seen)
+                if (id == TestEndings.AccidentDeath && seen.Contains((loop, TestEndings.SurvivedAccident)))
+                    throw new InvalidOperationException($"Loop {loop} cannot both die in and survive the test accident.");
         }
 
         private LoopRuntime CreateLoop(LoopId id)

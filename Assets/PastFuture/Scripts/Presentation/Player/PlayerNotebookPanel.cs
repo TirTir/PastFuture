@@ -24,6 +24,7 @@ namespace PastFuture.Presentation.Player
         private PlayerInvestigation _investigation;
         private int _lastInvestigationNotice;
         private int _lastShopNotice;
+        private int _lastEndingCount;
         private UnityEngine.Transform _camera;
         private UIDocument _document;
         private PanelSettings _settings;
@@ -51,7 +52,7 @@ namespace PastFuture.Presentation.Player
         public void Initialize(NotebookService service, PlayerHudReader hud)
         {
             if (ReferenceEquals(_service, service) && _binding != null) return;
-            Release(); _service = service; _hud = hud;
+            Release(); _service = service; _hud = hud; _lastEndingCount = hud.EndingCount;
             _rig = GetComponent<FirstPersonPlayerRig>(); _loops = GetComponent<PlayerLoopControls>();
             _selection = GetComponent<PlayerAbilitySelection>(); _items = GetComponent<PlayerItemInteraction>();
             _telekinesis = GetComponent<PlayerTelekinesis>(); _investigation = GetComponent<PlayerInvestigation>(); _camera = GetComponentInChildren<UnityEngine.Camera>(true).transform;
@@ -95,6 +96,7 @@ namespace PastFuture.Presentation.Player
             tabs.Add(Action("현재 회차 정보", "tab-current", () => ChangeTab(0)));
             tabs.Add(Action("이전 회차 기억", "tab-past", () => ChangeTab(1)));
             tabs.Add(Action("개인 메모", "tab-notes", () => ChangeTab(2)));
+            tabs.Add(Action("기록", "tab-endings", () => ChangeTab(3)));
             tabs.Add(Action("닫기 [Esc]", "notebook-close", RequestClose)); _overlay.Add(tabs);
             _status = Text("", "notebook-status"); _overlay.Add(_status);
             _list = new ScrollView { name = "notebook-list" }; _list.style.flexGrow = 1; _overlay.Add(_list);
@@ -198,6 +200,11 @@ namespace PastFuture.Presentation.Player
             var shop = GetComponent<PlayerCommerce>();
             if (shop != null && shop.NoticeSequence != _lastShopNotice)
             { _lastShopNotice = shop.NoticeSequence; Notice(shop.LastNotice); _noticeUntil += 3; }
+            if (_hud != null && _hud.EndingCount != _lastEndingCount)
+            {
+                if (_hud.EndingCount > _lastEndingCount) { Notice("기록: " + _hud.LatestEnding); _noticeUntil += 3; }
+                _lastEndingCount = _hud.EndingCount;
+            }
             if (_selection?.LastReceipt != null && !ReferenceEquals(_lastSelectionReceipt, _selection.LastReceipt))
             { _lastSelectionReceipt = _selection.LastReceipt; Notice(_selection.LastReceipt.IsCompleted ? "능력을 선택했습니다." : "능력을 선택하지 못했습니다."); }
         }
@@ -215,7 +222,15 @@ namespace PastFuture.Presentation.Player
         private void RefreshList()
         {
             _list.Clear(); var journal = _service.Journal; if (journal == null) return;
-            if (_tab < 2)
+            if (_tab == 3)
+            {
+                // ADR-607: endings the protagonist actually had in this session; nothing about the ones not reached.
+                if (journal.Endings.Count == 0) _list.Add(Text("아직 남은 기록이 없습니다.", "notebook-empty"));
+                foreach (var ending in journal.Endings)
+                    _list.Add(Text($"{PastFuture.Domain.Endings.TestEndings.DisplayName(ending.Id)} · 회차 {ending.Loop.Sequence:000} · {Format(ending.Time)}"
+                        + (ending.Loop.Sequence == _hud.LoopSequence ? " · 이번 회차" : ""), "ending-item"));
+            }
+            else if (_tab < 2)
             {
                 var information = _tab == 0 ? journal.Current : journal.Past;
                 if (_tab == 0)

@@ -64,6 +64,7 @@ namespace PastFuture.Domain.World
         ItemSpatialRecorded = 38,
         InvestigationChanged = 39,
         CommerceChanged = 40,
+        EndingRecorded = 41,
     }
 
     /// <summary>

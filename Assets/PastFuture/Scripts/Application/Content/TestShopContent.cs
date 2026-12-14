@@ -10,7 +10,9 @@ namespace PastFuture.Application.Content
     /// <summary>
     /// The M4 vertical slice's minimal town life (ADR-606, 2026-12-10 user approval): a test shop in the residential lane,
     /// its keeper and a passerby. Not story content: ids are in the TestFixture range, names say "테스트". Every time,
-    /// position, amount and price here is provisional. The keeper attends from 07:05 until 18:00 of Day 1 only.
+    /// position, amount and price here is provisional. The keeper attends from 07:05 until 18:00 on each of Days 1~7
+    /// (ADR-607; Day 1 only before). Routines are finite (ADR-593), so the days are authored; after Day 7 the keeper stays
+    /// home. The passerby walks on Day 1 only.
     /// </summary>
     public static class TestShopContent
     {
@@ -40,14 +42,34 @@ namespace PastFuture.Application.Content
         public static readonly GameTime KeeperLeavesHome = GameTime.At(1, 7, 3);
         public static readonly GameTime ShopCloses = GameTime.At(1, 18, 0);
 
+        /// <summary>The last day the keeper attends (ADR-607).</summary>
+        public const int LastWorkDay = 7;
+
+        public static GameTime LeavesHomeOn(int day) => GameTime.At(day, 7, 3);
+        public static GameTime ClosesOn(int day) => GameTime.At(day, 18, 0);
+
+        /// <summary>Step indices of the keeper's routine in which it attends the shop: 0, 2, 4, ... one per day.</summary>
+        public static int[] PostSteps()
+        {
+            var steps = new int[LastWorkDay];
+            for (var day = 1; day <= LastWorkDay; day++) steps[day - 1] = (day - 1) * 2;
+            return steps;
+        }
+
         public static NpcRoutineDefinition CreateKeeperRoutine()
         {
             var travel = new GameDuration(2 * 60_000);
-            return new NpcRoutineDefinition("TestShop.Keeper", Keeper, KeeperHome, new[]
+            var steps = new System.Collections.Generic.List<NpcRoutineStep>();
+            for (var day = 1; day <= LastWorkDay; day++)
             {
-                new NpcRoutineStep("TestShop.AttendShop", KeeperLeavesHome, KeeperPost, travel, ShopCloses - (KeeperLeavesHome + travel)),
-                new NpcRoutineStep("TestShop.GoHome", ShopCloses, KeeperHome, travel, new GameDuration(36L * 60 * 60 * 1000)),
-            });
+                var leaves = LeavesHomeOn(day);
+                var closes = ClosesOn(day);
+                steps.Add(new NpcRoutineStep("TestShop.AttendShop", leaves, KeeperPost, travel, closes - (leaves + travel)));
+                var home = day < LastWorkDay ? LeavesHomeOn(day + 1) - (closes + travel) : new GameDuration(36L * 60 * 60 * 1000);
+                steps.Add(new NpcRoutineStep("TestShop.GoHome", closes, KeeperHome, travel, home));
+            }
+
+            return new NpcRoutineDefinition("TestShop.Keeper", Keeper, KeeperHome, steps);
         }
 
         public static NpcRoutineDefinition CreatePasserbyRoutine() => new NpcRoutineDefinition("TestShop.Passerby", Passerby, PasserbySouth, new[]
@@ -56,7 +78,7 @@ namespace PastFuture.Application.Content
             new NpcRoutineStep("TestShop.WalkSouth", GameTime.At(1, 7, 20), PasserbySouth, new GameDuration(4 * 60_000), new GameDuration(36L * 60 * 60 * 1000)),
         });
 
-        public static CommerceDefinition CreateCommerce() => new CommerceDefinition(Keeper, 0, Workplace, 3f, 2.5f,
+        public static CommerceDefinition CreateCommerce() => new CommerceDefinition(Keeper, PostSteps(), Workplace, 3f, 2.5f,
             new GameDuration(10 * 60_000), Wage, OpeningMoney, OpeningShopMoney,
             new[] { new ProductDefinition(Product, ProductName, ProductMass, Price) });
 

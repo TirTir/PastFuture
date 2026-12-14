@@ -106,6 +106,13 @@ namespace PastFuture.Bootstrap
             }
 
             _lateFrameWork=true;
+            var fastForwarding = _root.FastForward.IsActive;
+            _root.FastForward.BeforeTick(_root.Loop, UnityEngine.Time.unscaledDeltaTime);
+            if (fastForwarding && !_root.FastForward.IsActive)
+            {
+                Debug.Log($"{LogPrefix} Fast-forward stopped ({_root.FastForward.LastStopReason}) at {_root.Simulation.Now}.", this);
+            }
+
             _root.Simulation.Tick(UnityEngine.Time.unscaledDeltaTime);
         }
 
@@ -171,6 +178,11 @@ namespace PastFuture.Bootstrap
             }
 
             Debug.Log($"{LogPrefix} {ended.Id} ended ({ended.World.LoopState.Termination}); {_root.Loop.Id} started.", this);
+            foreach (var ending in ended.World.Endings.Records)
+            {
+                Debug.Log($"{LogPrefix} Ending of {ended.Id}: {ending}", this);
+            }
+
             if (_root.IsSavingAvailable)
             {
                 Debug.Log($"{LogPrefix} Transition saves: {_root.LastEndedSave?.ToString() ?? "A not repeated"}; {_root.LastStartedSave}", this);

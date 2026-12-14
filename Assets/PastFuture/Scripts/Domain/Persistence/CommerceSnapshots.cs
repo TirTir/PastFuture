@@ -105,6 +105,8 @@ namespace PastFuture.Domain.Persistence
 
             var bought = new Dictionary<EntityId, EntityId>();
             var wages = 0;
+            var wageDays = new HashSet<int>();
+            GameTime lastWage = default;
             for (var i = 0; i < store.Ledger.Count; i++)
             {
                 var e = store.Ledger[i];
@@ -120,7 +122,9 @@ namespace PastFuture.Domain.Persistence
                 if (e.Kind == LedgerKind.Wage)
                 {
                     wages++;
+                    lastWage = e.Time;
                     if (e.To != protagonist || e.Item.IsValid) errors.Add($"Ledger entry {e.Id} is not a wage.");
+                    if (!wageDays.Add(e.Time.Day)) errors.Add($"Ledger entry {e.Id} is a second wage on day {e.Time.Day}.");
                 }
                 else if (e.From != protagonist || !store.TryGetProduct(e.Item, out var product) || product.Seller != e.To || bought.ContainsKey(e.Item))
                     errors.Add($"Ledger entry {e.Id} is not a purchase.");
@@ -139,7 +143,7 @@ namespace PastFuture.Domain.Persistence
             }
 
             var work = store.Work;
-            if (wages != (work.Status == WorkStatus.Paid ? 1 : 0)
+            if ((work.Status == WorkStatus.Paid && (wages == 0 || work.StartedAt > lastWage))
                 || (work.Status != WorkStatus.Idle && (store.Accounts.Count == 0 || work.StartedAt > world.LastCommitTime))
                 || (work.Status == WorkStatus.Idle && work.StartedAt != default(GameTime)))
                 errors.Add("The job does not match the ledger.");

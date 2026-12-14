@@ -64,6 +64,7 @@ namespace PastFuture.Infrastructure.Persistence
                 Archive = snapshot.Archive,
                 PersistentKnowledge = snapshot.PersistentKnowledge,
                 Journal = snapshot.Journal,
+                Endings = snapshot.Endings,
                 PendingTransition = snapshot.PendingTransition,
                 LastTransition = snapshot.LastTransition,
                 ActiveLoop = null,

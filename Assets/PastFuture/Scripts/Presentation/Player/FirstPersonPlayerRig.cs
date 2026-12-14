@@ -49,6 +49,7 @@ namespace PastFuture.Presentation.Player
         private UnityEngine.InputSystem.InputAction _debugSave;
         private UnityEngine.InputSystem.InputAction _debugLoad;
         private UnityEngine.InputSystem.InputAction _debugOverlay;
+        private UnityEngine.InputSystem.InputAction _debugFastForward;
         private FirstPersonLookState _lookState;
         private bool _ready;
         private PlayerPose _pendingRestorePose;
@@ -120,6 +121,9 @@ namespace PastFuture.Presentation.Player
         /// <summary>The debug overlay key (F3) went down this frame (ADR-598). Never true outside the Editor and Development builds.</summary>
         public bool DebugOverlayPressedThisFrame => _ready && IsInputCaptured && _debug.enabled && _debugOverlay.WasPressedThisFrame();
 
+        /// <summary>The debug fast-forward key (F4) went down this frame (ADR-607). Never true outside the Editor and Development builds.</summary>
+        public bool DebugFastForwardPressedThisFrame => _ready && IsInputCaptured && _debug.enabled && _debugFastForward.WasPressedThisFrame();
+
         private void Awake()
         {
             if (controls == null || motor == null || cameraPivot == null)
@@ -153,6 +157,7 @@ namespace PastFuture.Presentation.Player
             _debugSave = _debug.FindAction("DebugSave", throwIfNotFound: true);
             _debugLoad = _debug.FindAction("DebugLoad", throwIfNotFound: true);
             _debugOverlay = _debug.FindAction("DebugOverlay", throwIfNotFound: true);
+            _debugFastForward = _debug.FindAction("DebugFastForward", throwIfNotFound: true);
             _lookState = new FirstPersonLookState(motor.transform.eulerAngles.y, cameraPivot.localEulerAngles.x, look);
             _ready = true;
             if(_pendingRestorePose!=null){var pose=_pendingRestorePose;_pendingRestorePose=null;RestoreWorldPose(pose);}

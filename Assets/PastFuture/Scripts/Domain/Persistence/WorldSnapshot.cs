@@ -50,7 +50,7 @@ namespace PastFuture.Domain.Persistence
     public static class WorldSnapshot
     {
         /// <summary>Schema of <see cref="WorldSnapshotData"/>. Increase it when a field changes.</summary>
-        public const int SchemaVersion = 12;
+        public const int SchemaVersion = 13;
 
         public static WorldSnapshotData Capture(RuntimeWorldState world, IScheduledEventPayloadCodec payloads)
         {
@@ -129,6 +129,7 @@ namespace PastFuture.Domain.Persistence
                 PlayerPose = PlayerPoseSnapshots.Capture(world.PlayerPose),
                 Investigation = InvestigationSnapshots.Capture(world.Investigation),
                 Commerce = CommerceSnapshots.Capture(world.Commerce),
+                Endings = EndingSnapshots.Capture(world.Endings),
             };
         }
 
@@ -328,6 +329,7 @@ namespace PastFuture.Domain.Persistence
             ItemSpatialSnapshots.Validate(world,errors);
             InvestigationSnapshots.Validate(world, errors);
             CommerceSnapshots.Validate(world, errors);
+            EndingSnapshots.Validate(world, errors);
             return errors;
         }
 
@@ -493,6 +495,7 @@ namespace PastFuture.Domain.Persistence
             PlayerPoseSnapshots.Restore(world.PlayerPose,data.PlayerPose);
             InvestigationSnapshots.Restore(world.Investigation, data.Investigation);
             CommerceSnapshots.Restore(world.Commerce, data.Commerce);
+            EndingSnapshots.Restore(world.Endings, data.Endings);
 
             foreach (var npc in Require(data.Npcs, "NPCs"))
             {

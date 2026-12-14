@@ -55,6 +55,9 @@ namespace PastFuture.Domain.Persistence
         public PlayerPoseData PlayerPose { get; set; }
         public InvestigationData Investigation { get; set; }
         public CommerceData Commerce { get; set; }
+
+        /// <summary>World schema 13 (ADR-607): this loop's ending records; empty when none.</summary>
+        public EndingData[] Endings { get; set; }
     }
 
     public sealed class NpcData

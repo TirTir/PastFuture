@@ -80,6 +80,9 @@ namespace PastFuture.Application.Commerce
         public long Balance => _simulation.World.Commerce.TryGetAccount(_protagonist, out var wallet) ? wallet.Balance : 0;
         public WorkStatus Work => _simulation.World.Commerce.Work.Status;
 
+        /// <summary>The job is not under way and not yet paid today (ADR-607). Attendance and distance are checked when it runs.</summary>
+        public bool CanStartWork => Definition != null && CommerceOperations.IsJobOpen(_simulation.World, _simulation.Now);
+
         public CommandSubmission StartWork() =>
             _simulation.Submit(CommandSource.Player, _protagonist, new StartWorkCommand(Definition?.Keeper ?? EntityId.None));
         public CommandSubmission Buy(EntityId item) => _simulation.Submit(CommandSource.Player, _protagonist, new BuyProductCommand(item));

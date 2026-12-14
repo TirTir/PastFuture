@@ -77,5 +77,24 @@ namespace PastFuture.Tests.EditMode.Persistence
             Assert.That(_composition.Loop.Id, Is.EqualTo(new LoopId(2)));
             Assert.That(_composition.ProcessLoadRequest(), Is.False, "No request is left.");
         }
+    
+        // ADR-607: F5 stops the development fast-forward first, so a save never keeps its ×1200 scale.
+        [Test]
+        public void ASaveRequest_StopsTheFastForward_SoTheSavedClockKeepsItsNormalScale()
+        {
+            _composition.UseSaveDirectory(_root);
+            var scale = _composition.Simulation.Clock.Scale;
+            Assert.That(_composition.ToggleFastForward(), Is.True, _composition.FastForward.LastStopReason);
+            _composition.FastForward.BeforeTick(_composition.Loop, 0.05);
+            Assert.That(_composition.Simulation.Clock.Scale, Is.EqualTo(PastFuture.Application.Simulation.DebugFastForward.Scale));
+            Assert.That(_composition.RequestSave(), Is.True);
+            Assert.That((_composition.IsFastForwarding, _composition.Simulation.Clock.Scale), Is.EqualTo((false, scale)));
+            _composition.Simulation.Tick(0);
+            var saved = _composition.ProcessSaveRequest();
+            Assert.That(saved?.IsSaved, Is.True, saved?.ToString());
+            Assert.That(_composition.ToggleFastForward(), Is.True);
+            Assert.That(_composition.ToggleFastForward(), Is.False, "F4 again stops it");
+            Assert.That(_composition.Simulation.Clock.Scale, Is.EqualTo(scale));
+        }
     }
 }

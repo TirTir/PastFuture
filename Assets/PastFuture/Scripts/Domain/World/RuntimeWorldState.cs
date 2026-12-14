@@ -81,6 +81,7 @@ namespace PastFuture.Domain.World
             PlayerPose = new PlayerPoseStore();
             Investigation = new PastFuture.Domain.Investigation.InvestigationStore();
             Commerce = new PastFuture.Domain.Commerce.CommerceStore();
+            Endings = new PastFuture.Domain.Endings.EndingStore();
         }
 
         public SessionId Session { get; }
@@ -145,6 +146,9 @@ namespace PastFuture.Domain.World
 
         /// <summary>Money, the test shop's products and the protagonist's job (ADR-606).</summary>
         public PastFuture.Domain.Commerce.CommerceStore Commerce { get; }
+
+        /// <summary>The endings recorded in this loop (ADR-607). The session keeps those of earlier loops.</summary>
+        public PastFuture.Domain.Endings.EndingStore Endings { get; }
 
         /// <summary>Sequence number of the last committed world event, 0 before the first.</summary>
         public long LastEventSequence => _lastEventSequence;

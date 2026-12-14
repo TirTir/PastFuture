@@ -10,8 +10,8 @@ using PastFuture.Domain.World;
 namespace PastFuture.Domain.Commerce
 {
     /// <summary>
-    /// Rules of the test shop (ADR-606). The protagonist may start the job once the keeper attends, is paid once per loop
-    /// after staying at the workplace for its duration, and buys an unsold product within reach. Every money movement
+    /// Rules of the test shop (ADR-606). The protagonist may start the job once the keeper attends, is paid once per game
+    /// day (ADR-607; once per loop before) after staying at the workplace for its duration, and buys an unsold product within reach. Every money movement
     /// updates both balances, the ledger and (for a purchase) the owner in one change.
     /// </summary>
     public static class CommerceOperations
@@ -22,11 +22,23 @@ namespace PastFuture.Domain.Commerce
         public static WorldOperation Buy(EntityId protagonist, CommerceDefinition shop, ProductDefinition product) =>
             new BuyOperation(protagonist, shop, product);
 
-        /// <summary>The keeper is alive, able and doing its post step now.</summary>
+        /// <summary>The keeper is alive, able and doing one of its post steps now.</summary>
         public static bool IsAttended(RuntimeWorldState world, CommerceDefinition shop) =>
             !world.Health.IsDead(shop.Keeper) && !world.Health.IsIncapacitated(shop.Keeper)
-            && world.Npcs.TryGet(shop.Keeper, out var keeper) && keeper.StepIndex == shop.PostStep
+            && world.Npcs.TryGet(shop.Keeper, out var keeper) && shop.IsPostStep(keeper.StepIndex)
             && keeper.Status == NpcRoutineStatus.Acting;
+
+        /// <summary>A wage was already paid on the game day of <paramref name="time"/> (ADR-607: one wage per day).</summary>
+        public static bool IsPaidOn(RuntimeWorldState world, GameTime time)
+        {
+            foreach (var entry in world.Commerce.Ledger)
+                if (entry.Kind == LedgerKind.Wage && entry.Time.Day == time.Day) return true;
+            return false;
+        }
+
+        /// <summary>The job can be started at <paramref name="time"/> as far as the job itself goes: not under way, not paid that day.</summary>
+        public static bool IsJobOpen(RuntimeWorldState world, GameTime time) =>
+            world.Commerce.Work.Status != WorkStatus.Working && !IsPaidOn(world, time);
 
         private static bool AtWorkplace(RuntimeWorldState world, EntityId protagonist, CommerceDefinition shop)
         {
@@ -113,7 +125,7 @@ namespace PastFuture.Domain.Commerce
             {
                 var violation = CheckProtagonist(world, _protagonist);
                 if (violation != WorldRuleViolation.None) return violation;
-                if (world.Commerce.Work.Status != WorkStatus.Idle) return WorldRuleViolation.WorkUnavailable;
+                if (!IsJobOpen(world, context.Time)) return WorldRuleViolation.WorkUnavailable;
                 if (!IsAttended(world, _shop)) return WorldRuleViolation.ShopUnattended;
                 if (!AtWorkplace(world, _protagonist, _shop)) return WorldRuleViolation.CommerceOutOfReach;
                 SetWork(world, context, new WorkState(WorkStatus.Working, context.Time));
@@ -136,7 +148,7 @@ namespace PastFuture.Domain.Commerce
                 var interrupted = world.Health.IsDead(_protagonist) || !IsAttended(world, _shop) || !AtWorkplace(world, _protagonist, _shop);
                 if (!interrupted && context.Time < work.StartedAt + _shop.WorkDuration) return WorldRuleViolation.None;
                 // A shop that cannot pay ends the attempt too; nothing is owed in this slice.
-                if (interrupted || !world.Commerce.TryGetAccount(_shop.Keeper, out var till) || till.Balance < _shop.Wage)
+                if (interrupted || IsPaidOn(world, context.Time) || !world.Commerce.TryGetAccount(_shop.Keeper, out var till) || till.Balance < _shop.Wage)
                     SetWork(world, context, new WorkState(WorkStatus.Idle, default));
                 else
                 {

@@ -207,8 +207,9 @@ namespace PastFuture.Domain.Loops
             if (commerce != null)
             {
                 var keeper = routines.Find(r => r.Actor == commerce.Keeper);
-                if (keeper == null || commerce.PostStep >= keeper.Steps.Count || playerStart == null)
-                    throw new ArgumentException("The shopkeeper must be an NPC with the post step, and the player needs a pose.", nameof(commerce));
+                var lastPost = commerce.PostSteps[commerce.PostSteps.Count - 1];
+                if (keeper == null || lastPost >= keeper.Steps.Count || playerStart == null)
+                    throw new ArgumentException("The shopkeeper must be an NPC with the post steps, and the player needs a pose.", nameof(commerce));
                 foreach (var product in commerce.Products)
                     if (!items.Add(product.Item)) throw new ArgumentException("Products must be distinct items.", nameof(commerce));
             }

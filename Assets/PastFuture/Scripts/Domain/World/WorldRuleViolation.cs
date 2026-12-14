@@ -173,5 +173,11 @@ namespace PastFuture.Domain.World
         WorkUnavailable = 69,
 
         AlreadySold = 70,
+
+        /// <summary>The ending is not a known test ending or not the protagonist's (ADR-607).</summary>
+        InvalidEnding = 71,
+
+        /// <summary>The ending was already recorded in this loop (ADR-607).</summary>
+        EndingAlreadyRecorded = 72,
     }
 }
