@@ -428,6 +428,13 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 개발용 빠른 진행(F4)은 `GameClock` 배율만 바꾼다. `Time.timeScale`·경계 생략·직접 시각 설정을 쓰지 않는다. 멈춤 시각(Day 2 18:55)을 넘지 않고, 멈출 때 원래 배율로 돌린다. 저장 요청 전에 반드시 멈춘다. 정식 수면·시간 건너뛰기로 쓰지 않는다.
 - 세계 v13·세션 v5·Main 콘텐츠 v7. 세계 v1~v12·세션 v1~v4 Unsupported·마이그레이션 없음. 위반 `InvalidEnding 71`·`EndingAlreadyRecorded 72`, 이벤트 `EndingRecorded 41`, 조건 `ProtagonistWithin 5`. 사고 지점 (0,0,-32)·반경 3 m·빠른 진행 1,200배·멈춤 18:55는 잠정값이다.
 
+## 7.31 M4 통합 검증과 직접 플레이 (ADR-608)
+
+- [두 회차 검사](ADR/ADR-608.md)는 `MainScenarioContent`와 실제 파일 저장소를 쓴다. T_016은 수동 저장, 전환 A(종료), C(다음 회차 시작), 생존 후 수동 저장 순서를 확인한다. A에서 재개하면 같은 전환을 완료하고 A를 다시 쓰지 않는다.
+- [VerticalSliceTests](../Assets/Tests/EditMode/Loops/VerticalSliceTests.cs)는 EditMode와 headless가 공유한다. [VerticalSlicePlayModeTests](../Assets/Tests/PlayMode/Scenes/VerticalSlicePlayModeTests.cs)는 Bootstrap에서 시작해 게임 입력과 노트 표시를 확인한다. 가속 시 시계에 남은 처리 시간과 확정된 시각을 구분하고, NPC를 조준하기 전에 실제 위치가 반영됐는지 확인한다.
+- 정식 사고 해결이나 증거 제출을 포함하지 않는 T_004·T_007은 Reduced로 표시한다. 테스트용 사고·자료로 정식 콘텐츠의 검증을 대체하지 않는다.
+- QG_007은 [직접 플레이 기록표](M4Playtest.md)에 자유 플레이와 안내 후 재현을 구분해 기록한다. 자동 검사로는 재미와 반복 의향, 실제 한글 표시와 입력을 판정할 수 없다.
+
 ## 8. Windows 빌드 (ADR-571)
 
 - Mac에서는 Windows **Mono** Development Build만 만든다. Windows IL2CPP는 Windows 호스트가 필요하다.

@@ -1,7 +1,7 @@
 # Past, Future — 진행 현황
 
-- 갱신: 2026-12-11
-- 현재 단계: 로드맵 17 핵심 게임플레이 프로토타입 / **M0 개발 환경 종료** (실제 Windows 실행은 이월, 2026-11-26 사용자 결정) → **M1 1인칭 기본** (자동 검증 완료, 직접 플레이 확인 대기) → **M2 TimeLoop Core (진행 중, 2026-12-04 사용자 지시로 M1 종료 전에 시작. 8단계까지 자동 테스트 완료, 염력 조작감·회차 키·F5/F8 직접 확인 대기)** → **M3 Causal Simulation** (8단계 자동 검증 완료, 직접 플레이 확인 대기) → **M4 Vertical Slice (진행 중, 2026-12-09 시작. 1~4단계 자동 검증 완료, 직접 플레이 확인 대기)**
+- 갱신: 2026-12-14
+- 현재 단계: 로드맵 17 핵심 게임플레이 프로토타입 / **M0 개발 환경 종료** (실제 Windows 실행은 이월, 2026-11-26 사용자 결정) → **M1 1인칭 기본** (자동 검증 완료, 직접 플레이 확인 대기) → **M2 TimeLoop Core (진행 중, 2026-12-04 사용자 지시로 M1 종료 전에 시작. 8단계까지 자동 테스트 완료, 염력 조작감·회차 키·F5/F8 직접 확인 대기)** → **M3 Causal Simulation** (8단계 자동 검증 완료, 직접 플레이 확인 대기) → **M4 Vertical Slice (진행 중, 2026-12-09 시작. 1~8단계 자동 검증 완료, 직접 플레이·QG_007 확인 대기)**
 - 규칙: 실제 실행 근거(명령, 결과, 커밋)가 있는 항목만 완료로 적는다. 근거가 없으면 NotRun 또는 미확인이다.
 - **M3 1단계 NPC 기본 일과**: 2026-12-07 범위 승인 후 논리 이동·활동·저장·회차 격리·예측 연결의 자동 검증 완료(43452b5, ADR-593). M1·M2 직접 플레이 확인은 계속 대기한다.
 - **M3 2단계 지식·정보 전달**: 2026-12-07~08 관찰·주장·출처, 전송/전달/읽기, 관찰자 범위, 저장·계승·예측 격리의 자동 검증 완료(43452b5, ADR-594). UI·목격·신뢰도·대화 AI는 이후이다.
@@ -15,6 +15,8 @@
 - **M4 2단계 플레이어 위치·자세 저장**: 2026-12-09 사용자 승인("구현해") 후 실제 위치·몸 yaw·시선 pitch·motor 속도를 세계에 기록하고 F5의 현재 프레임 checkpoint/F8 복원, 회차 초기화·이전 binding/실행 세대 거부·예측 격리를 구현했다(8f77c1a, ADR-602). 세계 v9/세션 v2, Main·M1·CausalChainPlay 정의 콘텐츠 v3이다. EditMode 608/608·PlayMode 82/82·headless 373/373. 직접 플레이는 확인 대기이다.
 - **M4 3단계 두 지역 Streaming**: 2026-12-09 사용자 승인("권장 범위와 저장 정책으로 구현") 후 시작 방↔테스트 골목 도보 이동·Additive 환경 로드/해제·지속 rig/UI, 물건 pose/속도·운반/염력 보존, 실패 재시도·취소/이전 콜백 차단을 구현했다(8f77c1a, ADR-603). 세계 v10/세션 v2·Main 콘텐츠 v4. EditMode 647/647·PlayMode 90/90·headless 411/411. 직접 플레이는 대기이다.
 - **M4 4단계 HUD·노트**: UI Toolkit HUD(시각·회차·능력·조준 안내), J 노트(현재 회차 정보·이전 회차 기억·개인 메모), Session 메모 단일 writer, 노트 동안 논리 시간·물리(simulationMode Script)·게임 입력 정지, 세션 v3를 구현했다(8f77c1a, ADR-604). 세계 v10·콘텐츠 버전 유지. EditMode 691/691·PlayMode 98/98(PastFuture 96 + Input System 2)·headless 454/454. 사용자 승인 확인("네, 승인했어요"). 직접 플레이는 대기이다.
+- **M4 5~7단계 조사·생활·테스트 엔딩**: [테스트 미스터리](ADR/ADR-605.md)(2fc3521), [근무와 구매](ADR/ADR-606.md)(069e352), [테스트 사고와 Day 3 생활](ADR/ADR-607.md)(c574af1)까지 자동 검증을 마쳤다. 현행 저장은 세계 v13·세션 v5·Main v7·simulation module v2·file format v1이다. 이전 세계 v1~v12·세션 v1~v4는 변환 없이 거부한다. 단계별 근거는 4.3절에 있다.
+- **M4 8단계 통합 검증**: [ADR-608](ADR/ADR-608.md)의 두 회차 흐름과 복구 경로를 자동 검증했다. 테스트 커밋은 `1a2ac28`이다. [직접 플레이 기록표](M4Playtest.md)의 자발적 재시도와 생존 이후 목표는 사람의 관찰 결과를 기다린다.
 
 ## 1. 확인된 개발 환경 (2026-11-24~25 실측)
 
@@ -48,8 +50,15 @@
 
 ## 3. 테스트 실행 기록
 
+2026-12-14 M4 8단계 변경 전 기준 실행(`8696c33`, 기존 코드)은 EditMode 758/758, PlayMode 103/103(프로젝트 101 + Input System 2), headless 515/515가 통과했다. 모두 exit 0, 실패·건너뜀·inconclusive 0, Unity C# 경고·오류 0이다. 로그 경로와 새 검증 범위는 [ADR-608](ADR/ADR-608.md)에 기록했다.
+
+최종 실행은 EditMode 767/767, PlayMode 105/105(프로젝트 103 + Input System 2), headless 524/524가 통과했다. 모두 exit 0, 실패·건너뜀·inconclusive 0, Unity C# 경고·오류 0이다. 로그는 `TestResults/m4-step8-{editmode,playmode}.*`, headless 프로젝트의 `TestResults/m4-step8-headless.trx`에 있다. 격리한 사본에서 의도적으로 넣은 결함 12종 모두 감지했고 복원 후 9/9·2/2가 통과했다. 중간 실패와 복원 근거는 [ADR-608](ADR/ADR-608.md)에 기록했다.
+
 | Test ID | 테스트 | 최근 결과 | 날짜 | 커밋 |
 |---|---|---|---|---|
+| T_002·T_003·T_016 | `VerticalSliceTests` 명시적 재시작, 생존 후 재근무, 두 회차 파일 저장과 A 복구 4개 (EditMode·headless 공유) | Passed | 2026-12-14 | 1a2ac28 |
+| T_004·T_007 Reduced | `VerticalSliceTests` 조사 여부 × 사고 지점 4개, 쪽지 기억·재독·소지 1개 (공유). 정식 사건 해결·증거 제출은 NotRun | Passed (Reduced) | 2026-12-14 | 1a2ac28 |
+| T_007 Reduced·T_016 | `VerticalSlicePlayModeTests` 놓친 목격과 기억 표시, 사망·생존·Day 3 급여·F5/F8 2개 | Passed (T_007 Reduced) | 2026-12-14 | 1a2ac28 |
 | UNITY_T001 | `UNITY_T001_EngineFreeAssembly_DoesNotReferenceUnity("PastFuture.Domain")` | Passed | 2026-11-25 | af4dd26 |
 | UNITY_T001 | `UNITY_T001_EngineFreeAssembly_DoesNotReferenceUnity("PastFuture.Application")` | Passed | 2026-11-25 | af4dd26 |
 | UNITY_T001 | `UNITY_T001_EngineFreeAsmdef_HasNoEngineReferencesFlag` | Passed | 2026-11-25 | af4dd26 |
@@ -169,7 +178,7 @@
 | UNITY_T049 | Windows Development Build → 실제 실행/Profiler | NotRun (빌드만 성공, Windows 장비 없음, 이월) | - | - |
 | UNITY_T008 | `UNITY_T008_BootstrapRestartedInSameDomain_CreatesFreshRootAndDisposesPrevious` (PlayMode, 같은 도메인 재시작 범위) | Passed | 2026-11-26 | c19ebf3 |
 
-- 최근 실행: 2026-12-09 M4 4단계(ADR-604, 8f77c1a). Editor를 닫은 상태라 원래 프로젝트 batchmode. 기준 EditMode 647/647·headless 411/411, 직전 PlayMode 90/90. 최종 EditMode 691/691(`m4-step4-editmode-final.*`)·PlayMode 98/98(PastFuture 96 + Input System 2)(`m4-step4-playmode-final.*`)·headless 454/454(`m4-step4-headless-final.trx`), exit 0·failed/inconclusive/skipped 0·C# 경고/오류 0. 새 공유 JournalTests 43개·실제 노트 PlayMode 8개. 음성 확인 headless 7종·Unity 3종에서 감지 못한 변조 2개(노트 Pause token 단독, 염력 drive guard)를 찾아 테스트를 보강한 뒤 감지를 확인했다. 사본 복원 후 노트 PlayMode 8/8. 상세 ADR-604.
+- 이전 실행: 2026-12-09 M4 4단계(ADR-604, 8f77c1a). Editor를 닫은 상태라 원래 프로젝트 batchmode. 기준 EditMode 647/647·headless 411/411, 직전 PlayMode 90/90. 최종 EditMode 691/691(`m4-step4-editmode-final.*`)·PlayMode 98/98(PastFuture 96 + Input System 2)(`m4-step4-playmode-final.*`)·headless 454/454(`m4-step4-headless-final.trx`), exit 0·failed/inconclusive/skipped 0·C# 경고/오류 0. 새 공유 JournalTests 43개·실제 노트 PlayMode 8개. 음성 확인 headless 7종·Unity 3종에서 감지 못한 변조 2개(노트 Pause token 단독, 염력 drive guard)를 찾아 테스트를 보강한 뒤 감지를 확인했다. 사본 복원 후 노트 PlayMode 8/8. 상세 ADR-604.
 - 이전 실행: 2026-12-09 M4 3단계(ADR-603, 8f77c1a). 원래 프로젝트 EditMode 647/647·PlayMode 90/90(PastFuture 88 + Input System 2, 첫 전체 실행)·headless 411/411, exit 0·failed/inconclusive/skipped 0·C# 경고/오류 0. 기준 EditMode 608/608·headless 373/373, 직전 PlayMode 82/82. 새 공유 StreamingAndSpatialTests 38개·실제 streaming PlayMode 8개·세계 v9 거부 1개. 로그 `TestResults/m4-step3-{baseline-,}editmode.*`, `m4-step3-playmode.*`, headless `m4-step3-headless-final.trx`. 음성 확인 headless 10종·Unity 3종은 assertion 실패를 감지하고 사본 복원 후 각각 38/38·8/8 통과했다. 최종 App scope 소유 연결 뒤 원본 전체 PlayMode 90/90(`m4-step3-playmode-final.*`)·동기화한 Unity 사본 8/8도 exit 0·C# 경고/오류 0으로 통과했다. 상세 실패 이력/한계 ADR-603.
 - 이전 실행: 2026-12-09 M4 2단계(ADR-602, 8f77c1a). 원래 프로젝트 EditMode 608/608·PlayMode 82/82(PastFuture 80 + Input System 2, 첫 전체 실행)·headless 373/373, exit 0·failed/inconclusive/skipped 0·C# 경고/오류 0. 기준 EditMode 561/561·headless 330/330, 직전 PlayMode 74/74. 로그 `TestResults/m4-step2-{baseline-,}editmode.*`, `m4-step2-playmode.*`, `m4-step2-pose-playmode.*`, headless `m4-step2-{baseline-,}headless.trx`. 새 `PlayerPoseTests` 43개 공유, 원본 장면 시작 자세 검증 3개, 실제 장면 PlayMode 8개, 이전 세계 v8 거부 1개 추가. 별도 사본 음성 확인 headless 9종·Unity 2종 모두 실제 assertion 실패를 감지했고 원본 소스를 복원했다. Unity 사본 복원 후 8/8도 통과했다. 중간 실패·한계·상세 근거는 ADR-602.
 - 이전 실행: 2026-12-08 M3 3단계(43452b5). 원래 프로젝트 EditMode 326/326, PlayMode 55/55(PastFuture 53 + Input System 2, 첫 실행), headless 114/114. 모두 exit 0, failed/inconclusive/skipped 0, C# 경고·오류 0. 기준 EditMode 287/287·headless 76/76. 로그 `TestResults/m3-step3-{baseline-,}editmode.*`, `m3-step3-playmode.*`, headless `m3-step3-{baseline-,}headless.trx`. Handover ID 없음: `NpcSocialTests` 38개 공유, SAVE_T047은 세계 1/2/3/5와 세션 1/3 거부 6케이스. 음성 확인 8종 실제 실패와 원본 diff 일치, 상세 ADR-595.
@@ -261,7 +270,7 @@
 
 ## 4.3 M4 진행 (Handover 4절 M4)
 
-2026-12-09 제시한 단계안(ADR-601): 1 시작 방·능력 선택 → 2 플레이어 위치의 세계 상태화 → 3 지역 2곳 이상과 streaming → 4 HUD·노트 → 5 테스트용 미스터리(정식 ID와 분리) → 6 최소 도시 활동 → 7 테스트 엔딩·Day 3 이후 계속 → 8 통합 검증·사람 플레이테스트. 사용자 "권장안대로 진행"으로 1단계, "구현해"로 ADR-602의 2단계 상세 범위·저장 정책을 승인했다. 3단계는 "권장 범위와 저장 정책으로 구현"으로 ADR-603 상세 범위를 승인했다. 4단계는 ADR-604 범위·세션 v3 정책을 승인했다("네, 승인했어요"로 확인). 5단계 이후 상세는 각 단계 시작 전에 확인한다.
+2026-12-09 제시한 단계안(ADR-601): 1 시작 방·능력 선택 → 2 플레이어 위치의 세계 상태화 → 3 지역 2곳 이상과 streaming → 4 HUD·노트 → 5 테스트용 미스터리(정식 ID와 분리) → 6 최소 도시 활동 → 7 테스트 엔딩·Day 3 이후 계속 → 8 통합 검증·사람 플레이테스트. 사용자 "권장안대로 진행"으로 1단계, "구현해"로 ADR-602의 2단계 상세 범위·저장 정책을 승인했다. 3단계는 "권장 범위와 저장 정책으로 구현"으로 ADR-603 상세 범위를 승인했다. 4단계는 ADR-604 범위·세션 v3 정책을 승인했다("네, 승인했어요"로 확인). 5~7단계의 범위와 저장 정책은 ADR-605~607에 각각 승인 이력과 함께 기록했다. 8단계는 2026-12-14 사용자 “ㅇㅇ 이 범위로 진행해”로 [ADR-608](ADR/ADR-608.md)의 두 회차 통합 검증과 직접 플레이 기록표 범위를 승인했다.
 
 | 단계 | 상태 | 근거 |
 |---|---|---|
@@ -272,6 +281,9 @@
 | 5. 테스트용 미스터리(TestFixture 주민·쪽지): R 읽기·E 대화·목격, 노트 증거 상태·가설, 골목 NPC view | 자동 검증 완료 (2fc3521). 직접 플레이 NotRun | ADR-605 Validated. EditMode 717/717, PlayMode 100/100, headless 478/478. 새 공유 TestMysteryTests 24개·PlayMode 2개, 음성 확인 headless 10종(테스트 공백 2개 보강). 세계 v11/세션 v4·Main v5 |
 | 6. 최소 도시 활동: 골목 테스트 가게, 점원·행인, 돈 원장, E로 근무·구매 | 자동 검증 완료 (069e352). 직접 플레이 NotRun | ADR-606 Validated. EditMode 734/734, PlayMode 101/101, headless 494/494. 새 공유 TestShopTests 16개·PlayMode 1개, 음성 확인 headless 12종(테스트 공백 1개 보강). 세계 v12/세션 v4·Main v6 |
 | 7. 테스트 엔딩·Day 3 이후 계속: Day 2 19:00 골목 지점 테스트 사고, 테스트 엔딩 기록 2종(세션 유지·노트 "기록" 탭), 점원 Day 1~7 매일 근무·하루 급여 1회, F4 개발용 빠른 진행 | 자동 검증 완료 (c574af1). 직접 플레이 NotRun | ADR-607 Validated. EditMode 758/758, PlayMode 103/103(첫 실행 102/103: 기존 `SceneRebind_UsesCurrentWorldPoseAndRejectsTheOldBinding` 1회 간헐 실패 StaleBinding 대신 InvalidPayload, 단독 8/8·전체 재실행 통과, 수정 안 함), headless 515/515. 새 공유 TestEndingTests 19개·TestShopTests 2개·CompositionRoot 1개·PlayMode 2개, 음성 확인 headless 15종(테스트 공백 1개 보강). 세계 v13/세션 v5·Main v7 |
+| 8. 두 회차 통합 검증과 직접 플레이 | 자동 검증 완료 (1a2ac28). 직접 플레이·QG_007 NotRun | [ADR-608](ADR/ADR-608.md) Validated. EditMode 767/767, PlayMode 105/105, headless 524/524. 새 공유 9개, PlayMode 2개. 격리 사본에서 headless 9종·Unity 3종의 결함 검출 후 복원 |
+
+M4의 기술 검증은 Main의 두 지역, 테스트용 주민·점원·행인 3명과 테스트 사고에 한정한다. 별도 M3 장면의 화분 사고는 Main과 연결되지 않는다. 서점·회사·신고·정식 사건·정식 엔딩은 검증 범위 밖이다. [직접 플레이 기록표](M4Playtest.md)의 실제 관찰과 QG_007은 NotRun이다.
 
 - 프롤로그·Loop 000은 M4에서 제외한다(2026-12-09 확정). 방 밖 지역·나머지 8개 능력·효과음/연출은 1단계 범위 밖이다.
 - 임시 질량(g): 시계 300, 안경 30, 거울 2,000, 책 500, 모니터 4,000, 커튼 1,500, 종이 5, 선풍기 3,000, 연필꽂이 300. GDD 값이 아니다. 선택 거리 2.5 m·안내 4초·방 배치도 잠정이다.
@@ -343,6 +355,8 @@
 | 069e352 | M4 6단계: 테스트 가게, 점원·행인, 원 단위 돈 원장, E 근무·구매, 세계 v12·Main v6 (ADR-606) |
 | 56b3126 | ADR-606, M4 6단계 기록과 커밋 이력 |
 | c574af1 | M4 7단계: 테스트 사고·엔딩 기록, 매일 근무, F4 빠른 진행, 세계 v13·세션 v5·Main v7 (ADR-607) |
+| 8696c33 | ADR-607, M4 7단계 기록과 커밋 이력 |
+| 1a2ac28 | M4 8단계: 두 회차 통합 테스트, 전환 저장 복구, 기억·가설과 Day 3 생활 검증 (ADR-608) |
 
 ## 6. 이번 단계에서 정한 사항
 
@@ -350,7 +364,8 @@ ADR-563~571 ([ADR/README.md](ADR/README.md)).
 
 ## 7. 미결정 / 다음 작업
 
-- M4 다음 개발: 8단계 통합 검증·사람 플레이테스트의 상세 범위를 제안하고 승인받는다(다음 ADR-608). 7단계([ADR-607](ADR/ADR-607.md))는 승인("이 범위로 진행") 후 구현·자동 검증을 마쳤다. 6단계는 069e352, 7단계는 c574af1다. 현재 세계 v13·세션 v5·Main v7. 정식 EVT_010·END_001~012·수면/시간 건너뛰기·신고·서점·회사는 아직 없다.
+- M4 8단계 직접 확인(사용자): [기록표](M4Playtest.md)의 첫 5·15·30분 자유 관찰을 먼저 진행한다. 사고 지점이나 단서를 알려 준 재현 결과는 자발적인 선택과 구분한다. 사망 후 새로 시도한 행동, 이전 기록을 활용한 이유, 생존 뒤 스스로 정한 목표를 기록한다. QG_007은 사람 플레이로만 판단하며 참가 규모와 합격률은 미정이다. M4 종료와 후속 범위는 결과 확인 뒤 결정한다.
+- M4 8단계의 게임 코드와 저장 형식은 7단계(c574af1, [ADR-607](ADR/ADR-607.md))와 같다. 현재 세계 v13·세션 v5·Main v7이다. 정식 EVT_010·END_001~012·수면/시간 건너뛰기·신고·서점·회사는 아직 없다.
 - M4 7단계 직접 확인(사용자): Bootstrap Play → 연필꽂이 선택 → F4(시계 1,200배, Day 2 18:55에 자동 정지, Console `[PastFuture.Debug]` 로그) → (가) 골목 남쪽 끝 (0, -32) 근처 반경 3 m 안에 서서 19:00 → 사망·회차 002가 시작 방에서 시작, J 노트 "기록" 탭에 "테스트 사고로 사망 · 회차 001 · Day 2 19:00" / (나) 지점 밖(방 등)에서 19:00 → HUD "기록: 테스트 사고 시각을 살아서 넘김", 회차 유지, Day 3 07:05 이후 점원 출근·다시 근무 가능. F4 중 J·F5를 누르면 원래 배율로 돌아오는지.
 - M4 6단계 직접 확인(사용자): Bootstrap Play → 연필꽂이 선택 → 07:05 이후 골목 서쪽 카운터 → 간식 조준 E(돈 부족 안내) → 점원 조준 E(근무 시작, 가게 앞에 머물기, 20배에서 약 30초) → 잔액 11,000원 → 간식 E(구매) → E(줍기) → F5/F8 유지 → F9 후 잔액 1,000원.
 - M4 5단계 직접 확인(사용자): Bootstrap Play → 연필꽂이 선택 → 골목으로 나가 벤치 쪽 쪽지 조준 시 `[R] 읽기` → R로 쪽지 내용 안내 → 07:10 이후 벤치의 테스트 주민 보기 → 07:31 이후 집 앞에서 `[E] 말 걸기` → J 노트에 자료(소지 여부)·세 정보·새 가설(2~4개 연결, 상태 선택) → F5/F8 후 유지 → F9 후 쪽지가 제자리·정보는 "이전 회차"로만 남는지. 골목 지역 해제에 따른 NPC view 제거는 현 배치에서 일어나지 않아 NotRun.
