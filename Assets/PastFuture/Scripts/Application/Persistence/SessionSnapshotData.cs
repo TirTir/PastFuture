@@ -19,6 +19,7 @@ namespace PastFuture.Application.Persistence
 
         public PersistentKnowledgeData[] PersistentKnowledge { get; set; }
         public JournalData Journal { get; set; }
+        public PredictionNotesData PredictionNotes { get; set; }
 
         /// <summary>Session schema 5 (ADR-607): endings of the finished loops; empty when none.</summary>
         public EndingData[] Endings { get; set; }

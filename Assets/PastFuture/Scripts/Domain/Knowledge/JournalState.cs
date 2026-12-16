@@ -11,9 +11,12 @@ namespace PastFuture.Domain.Knowledge
     {
         public JournalSource(SessionId session, LoopId loop, EntityId owner, KnowledgeKey key, string value,
             EntityId speaker, GameTime acquiredAt, KnowledgeVerification verification,
-            KnowledgeTemporalScope? scope, long occurrenceTime)
+            KnowledgeTemporalScope? scope, long occurrenceTime, long predictionNoteId = 0, int predictionFragmentIndex = -1)
         {
             if (!session.IsValid || !loop.IsValid || !owner.IsValid || !key.IsValid
+                || predictionNoteId < 0 || (predictionNoteId == 0 ? predictionFragmentIndex != -1
+                    : predictionFragmentIndex < 0 || predictionFragmentIndex >= PredictionNoteState.MaxFragments
+                      || verification != KnowledgeVerification.Unverified || scope != KnowledgeTemporalScope.Predictive)
                 || !Enum.IsDefined(typeof(KnowledgeVerification), verification)
                 || (value == null ? speaker.IsValid || scope.HasValue || verification != KnowledgeVerification.Unverified || occurrenceTime != 0
                     : string.IsNullOrEmpty(value) || !speaker.IsValid || !scope.HasValue
@@ -23,6 +26,7 @@ namespace PastFuture.Domain.Knowledge
                 throw new ArgumentException("Invalid public journal source.");
             Session = session; Loop = loop; Owner = owner; Key = key; Value = value; Speaker = speaker;
             AcquiredAt = acquiredAt; Verification = verification; Scope = scope; OccurrenceTime = occurrenceTime;
+            PredictionNoteId = predictionNoteId; PredictionFragmentIndex = predictionFragmentIndex;
         }
 
         public SessionId Session { get; }
@@ -35,9 +39,12 @@ namespace PastFuture.Domain.Knowledge
         public KnowledgeVerification Verification { get; }
         public KnowledgeTemporalScope? Scope { get; }
         public long OccurrenceTime { get; }
+        public long PredictionNoteId { get; }
+        public int PredictionFragmentIndex { get; }
         public bool Equals(JournalSource other) => other != null && Session == other.Session && Loop == other.Loop
             && Owner == other.Owner && Key == other.Key && Value == other.Value && Speaker == other.Speaker
-            && AcquiredAt == other.AcquiredAt && Verification == other.Verification && Scope == other.Scope && OccurrenceTime == other.OccurrenceTime;
+            && AcquiredAt == other.AcquiredAt && Verification == other.Verification && Scope == other.Scope && OccurrenceTime == other.OccurrenceTime
+            && PredictionNoteId == other.PredictionNoteId && PredictionFragmentIndex == other.PredictionFragmentIndex;
         public override bool Equals(object obj) => Equals(obj as JournalSource);
         public override int GetHashCode() => Key.GetHashCode() ^ Loop.GetHashCode() ^ AcquiredAt.GetHashCode();
     }

@@ -55,7 +55,8 @@ namespace PastFuture.UnityAdapters.Physics
         {
             if(_pause?.IsPaused == true || _service==null||!_service.IsActive||!_entity.IsBound||!_service.TryGet(_entity.EntityId,out var state))return;
             if(_service.IsControlled(_entity.EntityId))_item.BeginTelekinesis();else _item.EndTelekinesis();
-            if(_item.IsShownHeld){_contacts.Clear();return;}
+            // Frozen in its own time: it neither falls nor hits anything; a due release waits for the resume (ADR-613).
+            if(_item.IsShownHeld||_item.IsTimeStopped){_contacts.Clear();return;}
             if(!_released&&state.Status==FallingHazardStatus.ReleaseRequested)
             {
                 _released=true; _body.isKinematic=false; _body.WakeUp();
@@ -71,7 +72,7 @@ namespace PastFuture.UnityAdapters.Physics
         private void OnDestroy(){if(_service!=null)_service.UnregisterCheckpointSource(_registeredBinding);}
         private void OnCollisionEnter(UnityEngine.Collision collision)
         {
-            if(_pause?.IsPaused == true || _service==null||!_service.IsActive||!_entity.IsBound||!_contacts.Add(collision.collider))return;
+            if(_pause?.IsPaused == true || _service==null||!_service.IsActive||!_entity.IsBound||_item.IsTimeStopped||!_contacts.Add(collision.collider))return;
             var view=collision.collider.GetComponentInParent<EntityView>();
             Publish(view!=null&&view.IsBound?view.Binding:default,collision.relativeVelocity.magnitude);
         }
@@ -83,7 +84,7 @@ namespace PastFuture.UnityAdapters.Physics
             var body=new HazardBodyState(Position(_body.position),new BodyRotation(q.x,q.y,q.z,q.w),
                 Position(_body.linearVelocity),Position(_body.angularVelocity));
             // Actual Unity sleep, not a game-time threshold. Controlled hover is never settlement.
-            var settled=_released&&!_item.IsUnderTelekinesis&&_body.IsSleeping();
+            var settled=_released&&!_item.IsUnderTelekinesis&&!_item.IsTimeStopped&&_body.IsSleeping();
             LastSubmission=_service.Observe(new FallingHazardObservation(_service.Context,_entity.Binding,contact,++_sequence,
                 body,settled,speed,state.ReleaseEvent,_released),_registry);
         }

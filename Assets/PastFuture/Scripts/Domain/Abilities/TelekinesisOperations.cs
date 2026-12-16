@@ -220,7 +220,8 @@ namespace PastFuture.Domain.Abilities
 
             internal override WorldRuleViolation Apply(RuntimeWorldState world, WorldOperationContext context)
             {
-                if (!world.Activations.TryGetActive(_activationId, out var activation))
+                // A time stop has its own end, which also gives the object its motion back (ADR-613).
+                if (!world.Activations.TryGetActive(_activationId, out var activation) || activation.Ability == TimeControlAbility.Id)
                 {
                     return WorldRuleViolation.UnknownActivation;
                 }

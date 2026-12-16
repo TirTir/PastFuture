@@ -25,7 +25,7 @@ namespace PastFuture.UnityAdapters.Items
         private static WorldPosition Vector(UnityEngine.Vector3 v)=>new WorldPosition(v.x,v.y,v.z);
         public ItemSpatialPose Capture()
         {
-            var sleeping=_body.IsSleeping()&&!_view.IsShownHeld&&!_view.IsUnderTelekinesis;
+            var sleeping=_body.IsSleeping()&&!_view.IsShownHeld&&!_view.IsUnderTelekinesis&&!_view.IsTimeStopped;
             var q=_view.IsShownHeld?transform.rotation:_body.rotation;
             var position=_view.IsShownHeld?transform.position:_body.position;
             var velocity=_body.isKinematic||sleeping?UnityEngine.Vector3.zero:_body.linearVelocity;

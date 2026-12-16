@@ -21,6 +21,10 @@ namespace PastFuture.Presentation.Player
         private PlayerAbilitySelection _selection;
         private PlayerItemInteraction _items;
         private PlayerTelekinesis _telekinesis;
+        private PlayerAerokinesis _wind;
+        private string _lastWindNotice;
+        private PlayerTimeControl _timeControl;
+        private int _lastTimeNotice;
         private PlayerInvestigation _investigation;
         private int _lastInvestigationNotice;
         private int _lastShopNotice;
@@ -55,7 +59,7 @@ namespace PastFuture.Presentation.Player
             Release(); _service = service; _hud = hud; _lastEndingCount = hud.EndingCount;
             _rig = GetComponent<FirstPersonPlayerRig>(); _loops = GetComponent<PlayerLoopControls>();
             _selection = GetComponent<PlayerAbilitySelection>(); _items = GetComponent<PlayerItemInteraction>();
-            _telekinesis = GetComponent<PlayerTelekinesis>(); _investigation = GetComponent<PlayerInvestigation>(); _camera = GetComponentInChildren<UnityEngine.Camera>(true).transform;
+            _telekinesis = GetComponent<PlayerTelekinesis>(); _wind = GetComponent<PlayerAerokinesis>(); _timeControl = GetComponent<PlayerTimeControl>(); _investigation = GetComponent<PlayerInvestigation>(); _camera = GetComponentInChildren<UnityEngine.Camera>(true).transform;
             _binding = service.Bind(() => _rig != null && _rig.isActiveAndEnabled && !_rig.IsStreamingInputBlocked
                 && _hud.IsActive && (_loops == null || !_loops.IsAskingToRestart));
             EnsureDocument();
@@ -97,6 +101,7 @@ namespace PastFuture.Presentation.Player
             tabs.Add(Action("이전 회차 기억", "tab-past", () => ChangeTab(1)));
             tabs.Add(Action("개인 메모", "tab-notes", () => ChangeTab(2)));
             tabs.Add(Action("기록", "tab-endings", () => ChangeTab(3)));
+            tabs.Add(Action("예지 기록", "tab-predictions", () => ChangeTab(4)));
             tabs.Add(Action("닫기 [Esc]", "notebook-close", RequestClose)); _overlay.Add(tabs);
             _status = Text("", "notebook-status"); _overlay.Add(_status);
             _list = new ScrollView { name = "notebook-list" }; _list.style.flexGrow = 1; _overlay.Add(_list);
@@ -162,6 +167,7 @@ namespace PastFuture.Presentation.Player
             var time = _hud.Time; _clock.text = $"Day {time.Day} {time.Hour:00}:{time.Minute:00} · 회차 {_hud.LoopSequence:000}";
             if (_hud.MoneyText != null) _clock.text += " · " + _hud.MoneyText;
             _ability.text = _hud.IsChoosing ? "능력 선택 전" : $"능력: {_hud.AbilityName ?? "없음"}{(_hud.IsControlling ? " · 조작 중" : "")}";
+            if (_hud.AbilityHint != null) _ability.text += " · " + _hud.AbilityHint;
             var selectionShown = _selection != null && !string.IsNullOrEmpty(_selection.Headline);
             var target = EntityId.None; var distance = 0f;
             if (_rig.IsInputCaptured && InteractionProbe.TryFindItem(_camera.position, _camera.forward, _hud.ProbeDistance, out var item, out distance)
@@ -193,6 +199,10 @@ namespace PastFuture.Presentation.Player
         {
             if (_items?.LastResult is { } result && !result.IsPending && !Equals(_lastItemResult, result))
             { _lastItemResult = result; Notice(result.IsCompleted ? "물건 상호작용 완료" : "물건에 손이 닿지 않거나 현재 조작할 수 없습니다."); }
+            if (_wind?.NoticeText != null && _lastWindNotice != _wind.NoticeText)
+            { _lastWindNotice = _wind.NoticeText; Notice(_lastWindNotice); }
+            if (_timeControl != null && _timeControl.NoticeSequence != _lastTimeNotice)
+            { _lastTimeNotice = _timeControl.NoticeSequence; Notice(_timeControl.LastNotice); }
             if (_telekinesis?.LastReceipt != null && !ReferenceEquals(_lastTelekinesisReceipt, _telekinesis.LastReceipt))
             { _lastTelekinesisReceipt = _telekinesis.LastReceipt; Notice(_telekinesis.LastReceipt.IsCompleted ? "염력 조작 변경 완료" : "현재 염력을 사용할 수 없습니다."); }
             if (_investigation != null && _investigation.NoticeSequence != _lastInvestigationNotice)
@@ -222,7 +232,43 @@ namespace PastFuture.Presentation.Player
         private void RefreshList()
         {
             _list.Clear(); var journal = _service.Journal; if (journal == null) return;
-            if (_tab == 3)
+            if (_tab == 4)
+            {
+                var predictions = journal.Predictions;
+                if (predictions.Count == 0) _list.Add(Text("단편이 있는 예지가 아직 기록되지 않았습니다.", "predictions-empty"));
+                foreach (var prediction in predictions)
+                {
+                    var note = prediction.Note;
+                    var card = new VisualElement { name = "prediction-note" }; card.style.marginTop = 14;
+                    card.Add(Text($"{(note.IsInitial ? "첫 예지" : "직접 예지")} · 회차 {note.Loop.Sequence:000} · 예지 당시 {note.SourceTime} · 기록 {note.RecordedAt}", "prediction-source"));
+                    var scope = note.Loop.Sequence != _hud.LoopSequence ? "이전 회차의 예지 · 현재 회차 확인 아님"
+                        : prediction.Freshness == PastFuture.Application.Prediction.PredictionFreshness.OtherExecutionGeneration ? "저장 이전 실행의 예지 · 현재 확인 아님"
+                        : prediction.Freshness == PastFuture.Application.Prediction.PredictionFreshness.Current ? "예지 당시 상태 기준 · 실제 세계 미확인"
+                        : "이전 상태의 예지 · 현재 확인 아님";
+                    card.Add(Text("예측 · 미검증 · " + scope, "prediction-scope"));
+                    card.Add(Text($"앞으로 {note.Horizon.Milliseconds / 1000}초 · 도달 {note.ReachedTime}\n같은 자리에 머무는 가정 · 충돌/낙하는 예측하지 못함", "prediction-assumptions"));
+                    if (note.Status == PredictionNoteStatus.BudgetExceeded || note.Status == PredictionNoteStatus.PhysicsUnavailable)
+                        card.Add(Text("일부 미래만 관찰한 기록입니다.", "prediction-partial"));
+                    foreach (var info in prediction.Fragments)
+                    {
+                        var fragment = info;
+                        card.Add(Text(info.Source.Value, "prediction-value"));
+                        card.Add(Text(Describe(info.Source, note.Loop.Sequence != _hud.LoopSequence), "prediction-fragment-source"));
+                        card.Add(Action("이 단편에 메모", "prediction-memo", () => BeginDraft(null, fragment)));
+                    }
+                    var current = prediction;
+                    card.Add(Action("예지 기록 삭제", "prediction-delete", () =>
+                    {
+                        if (_dirty) { _status.text = "편집한 메모를 먼저 적용하거나 취소해 주세요."; return; }
+                        var outcome = journal.DeletePrediction(current);
+                        _status.text = outcome == JournalEditOutcome.Referenced ? "연결된 메모나 가설을 먼저 정리해 주세요."
+                            : outcome == JournalEditOutcome.Applied ? "예지 기록을 삭제했습니다." : "예지 기록을 다시 확인해 주세요.";
+                        _refresh = true;
+                    }));
+                    _list.Add(card);
+                }
+            }
+            else if (_tab == 3)
             {
                 // ADR-607: endings the protagonist actually had in this session; nothing about the ones not reached.
                 if (journal.Endings.Count == 0) _list.Add(Text("아직 남은 기록이 없습니다.", "notebook-empty"));
@@ -278,6 +324,8 @@ namespace PastFuture.Presentation.Player
         private static string Format(Domain.Time.GameTime time) => $"Day {time.Day} {time.Hour:00}:{time.Minute:00}";
         private static string Describe(JournalSource source, bool past)
         {
+            if (source.PredictionNoteId > 0)
+                return $"{(past ? "이전 회차의 예지 · 현재 회차 확인 아님 · " : "")}예측 · 미검증 · 실제 세계 미확인 · 회차 {source.Loop.Sequence:000} · 기록 {Format(source.AcquiredAt)} · 예측 대상 {new Domain.Time.GameTime(source.OccurrenceTime)}";
             var verification = source.Verification == KnowledgeVerification.DirectObservation ? "직접 관찰" : source.Verification == KnowledgeVerification.Reported ? "전달받음" : "미검증";
             var scope = !source.Scope.HasValue ? "입수 기록" : source.Scope == KnowledgeTemporalScope.Historical ? "과거에 관한 정보" : source.Scope == KnowledgeTemporalScope.Predictive ? "예측에 관한 주장" : "당시 회차에 관한 정보";
             return $"{(past ? "이전 회차의 기억 · 현재 회차 확인 아님 · " : "")}회차 {source.Loop.Sequence:000} · {Format(source.AcquiredAt)} · {verification} · {scope}";
@@ -312,13 +360,19 @@ namespace PastFuture.Presentation.Player
             if (!pickLinks) return;
             var journal = _service.Journal;
             var options = new List<NotebookInformation>(journal.Current); options.AddRange(journal.Past);
+            foreach (var prediction in journal.Predictions) options.AddRange(prediction.Fragments);
             if (options.Count < JournalEntry.MinHypothesisLinks) _linkPicker.Add(Text("가설에 연결할 정보가 아직 2개보다 적습니다.", "hypothesis-links-empty"));
             foreach (var option in options)
             {
                 var info = option;
                 var toggle = new Toggle((info.Source.Value ?? "입수 기록") + " · " + Describe(info.Source, info.Source.Loop.Sequence != _hud.LoopSequence))
-                { name = "hypothesis-link-option", value = _draftLinks.Contains(info) };
-                toggle.RegisterValueChangedCallback(e => { if (e.newValue) { if (!_draftLinks.Contains(info)) _draftLinks.Add(info); } else _draftLinks.Remove(info); _dirty = true; });
+                { name = "hypothesis-link-option", value = _draftLinks.Exists(chosen => chosen.Source.Equals(info.Source)) };
+                toggle.RegisterValueChangedCallback(e =>
+                {
+                    if (e.newValue) { if (!_draftLinks.Exists(chosen => chosen.Source.Equals(info.Source))) _draftLinks.Add(info); }
+                    else _draftLinks.RemoveAll(chosen => chosen.Source.Equals(info.Source));
+                    _dirty = true;
+                });
                 _linkPicker.Add(toggle);
             }
         }

@@ -62,7 +62,9 @@ namespace PastFuture.Application.Physics
             &&a.Velocity.Equals(b.Velocity)&&a.AngularVelocity.Equals(b.AngularVelocity);
         public PhysicsWorldContext Context => new PhysicsWorldContext(_loop.Session,_loop.Id,_loop.ExecutionGeneration,_loop.Simulation.Now);
         public bool TryGet(EntityId item,out FallingHazardState state) => _loop.World.FallingHazards.TryGet(item,out state);
-        public bool IsControlled(EntityId item) => _loop.World.Activations.TryGetActiveOnTarget(item,out _);
+        /// <summary>Under telekinesis. An object whose time is stopped is not driven by anyone (ADR-613).</summary>
+        public bool IsControlled(EntityId item) => _loop.World.Activations.TryGetActiveOnTarget(item,out var a)
+            && a.Ability!=PastFuture.Domain.Abilities.TimeControlAbility.Id;
         public void RegisterCheckpointSource(EntityBinding binding,IEntityPresentationRegistry registry,Action capture)
         {
             if(binding.IsNone||registry==null||capture==null||!registry.IsCurrent(binding))throw new ArgumentException("A current checkpoint source is required.");

@@ -35,6 +35,8 @@ namespace PastFuture.Domain.Persistence
         public ActivationStoreData Activations { get; set; }
 
         public PhysicalEffectStoreData PhysicalEffects { get; set; }
+        public WindStoreData Wind { get; set; }
+        public TimeStopStoreData TimeStops { get; set; }
 
         public LoopStateData LoopState { get; set; }
 

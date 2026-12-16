@@ -1,13 +1,14 @@
 using System;
 using System.Collections.Generic;
 using PastFuture.Application.Loops;
+using PastFuture.Application.Prediction;
 using PastFuture.Domain.Entities;
 using PastFuture.Domain.Knowledge;
 using PastFuture.Domain.Time;
 
 namespace PastFuture.Application.Knowledge
 {
-    public enum JournalEditOutcome { Applied = 1, Invalid = 2, Stale = 3, Busy = 4, Conflict = 5, Limit = 6, Duplicate = 7 }
+    public enum JournalEditOutcome { Applied = 1, Invalid = 2, Stale = 3, Busy = 4, Conflict = 5, Limit = 6, Duplicate = 7, Referenced = 8 }
 
     public sealed class NotebookInformation
     {
@@ -80,6 +81,78 @@ namespace PastFuture.Application.Knowledge
             && ReferenceEquals(_session.ActiveLoop, _loop) && _loop.IsActive && !_loop.IsTerminationRequested;
         public IReadOnlyList<JournalEntry> Entries => IsActive ? _session.Journal.Entries : Array.Empty<JournalEntry>();
         public IReadOnlyList<NotebookInformation> Current => Information(false);
+
+        public IReadOnlyList<NotebookPrediction> Predictions
+        {
+            get
+            {
+                var result = new List<NotebookPrediction>();
+                if (!IsActive) return result.AsReadOnly();
+                foreach (var note in _session.PredictionNotes.Notes)
+                {
+                    var source = new PredictionSource(note.Session, note.Loop, note.Generation, note.WorldRevision, note.SourceTime);
+                    result.Add(new NotebookPrediction(this, note, source.CheckFreshness(_loop)));
+                }
+                return result.AsReadOnly();
+            }
+        }
+
+        public JournalEditOutcome RecordPrediction(PrecognitionPreviewService preview)
+        {
+            if (!IsActive || preview == null || !preview.BelongsTo(_session, _loop)) return JournalEditOutcome.Stale;
+            if (!_session.IsAtSafePoint) return JournalEditOutcome.Busy;
+            var result = preview.Result;
+            if (result == null || result.Fragments.Count == 0) return JournalEditOutcome.Invalid;
+            var source = result.Source;
+            foreach (var old in _session.PredictionNotes.Notes)
+                if (old.Session == source.Session && old.Loop == source.Loop && old.Generation == source.ExecutionGeneration
+                    && old.WorldRevision == source.WorldRevision && old.SourceTime == source.Time) return JournalEditOutcome.Duplicate;
+            if (preview.NoteOutcome == JournalEditOutcome.Applied || preview.NoteOutcome == JournalEditOutcome.Duplicate)
+                return JournalEditOutcome.Stale; // A deleted record cannot be resurrected by the same preview callback.
+            if (result.CheckFreshness(_loop) != PredictionFreshness.Current) return JournalEditOutcome.Stale;
+            if (_session.PredictionNotes.Notes.Count >= PredictionNoteState.MaxNotes || result.Fragments.Count > PredictionNoteState.MaxFragments)
+                return JournalEditOutcome.Limit;
+            var fragments = new List<PredictionNoteFragment>();
+            foreach (var f in result.Fragments)
+            {
+                if (f.Value?.Length > PredictionNoteState.MaxValueLength) return JournalEditOutcome.Limit;
+                PredictionFragmentKind kind;
+                switch (f.Kind)
+                {
+                    case PredictedKnowledgeFragmentKind.OwnDeath: kind = PredictionFragmentKind.OwnDeath; break;
+                    case PredictedKnowledgeFragmentKind.DirectExperience: kind = PredictionFragmentKind.DirectExperience; break;
+                    default: return JournalEditOutcome.Invalid;
+                }
+                fragments.Add(new PredictionNoteFragment(kind, f.Time, f.Key, f.Value));
+            }
+            if (result.Status != PredictionStatus.Completed && result.Status != PredictionStatus.LoopEnded
+                && result.Status != PredictionStatus.BudgetExceeded && result.Status != PredictionStatus.PhysicsUnavailable) return JournalEditOutcome.Invalid;
+            try
+            {
+                var state = _session.PredictionNotes;
+                var note = new PredictionNote(state.NextId, source.Session, source.Loop, Owner, source.ExecutionGeneration,
+                    source.WorldRevision, source.Time, _loop.Simulation.Now, result.Horizon, result.ReachedTime, preview.IsInitial,
+                    (PredictionNoteStatus)result.Status, result.Assumptions, fragments);
+                _session.ReplacePredictionNotes(state.With(note));
+                return JournalEditOutcome.Applied;
+            }
+            catch (ArgumentException) { return JournalEditOutcome.Invalid; }
+            catch (OverflowException) { return JournalEditOutcome.Limit; }
+        }
+
+        public JournalEditOutcome DeletePrediction(NotebookPrediction prediction)
+        {
+            if (!IsActive || prediction == null || !ReferenceEquals(prediction.Workspace, this)
+                || !ReferenceEquals(_session.PredictionNotes.Find(prediction.Note.Id), prediction.Note)) return JournalEditOutcome.Stale;
+            if (!_session.IsAtSafePoint) return JournalEditOutcome.Busy;
+            foreach (var entry in Entries)
+            {
+                if (entry.Source?.PredictionNoteId == prediction.Note.Id) return JournalEditOutcome.Referenced;
+                foreach (var link in entry.Links) if (link.PredictionNoteId == prediction.Note.Id) return JournalEditOutcome.Referenced;
+            }
+            _session.ReplacePredictionNotes(_session.PredictionNotes.Without(prediction.Note.Id));
+            return JournalEditOutcome.Applied;
+        }
 
         /// <summary>
         /// Documents this owner has read, now or in an earlier loop (ADR-605): whether it holds the actual item now, has read
@@ -198,6 +271,12 @@ namespace PastFuture.Application.Knowledge
 
         private bool Knows(JournalSource source)
         {
+            if (source.PredictionNoteId > 0)
+            {
+                foreach (var prediction in Predictions) foreach (var fragment in prediction.Fragments)
+                    if (fragment.Source.Equals(source)) return true;
+                return false;
+            }
             foreach (var info in source.Loop == _loop.Id ? Current : Past) if (info.Source.Equals(source)) return true;
             return false;
         }

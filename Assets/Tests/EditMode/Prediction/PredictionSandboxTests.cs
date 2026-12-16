@@ -181,7 +181,7 @@ namespace PastFuture.Tests.EditMode.Prediction
             fresh.StartFirstLoop();
             foreach (var horizon in new[] { GameDuration.Zero, new GameDuration(1_500), new GameDuration(PredictionSandbox.MaxHorizon.Milliseconds + 1_000) })
             {
-                Assert.Throws<ArgumentOutOfRangeException>(() => sandbox.Predict(fresh, horizon), horizon.ToString());
+                Assert.That(Failure(() => sandbox.Predict(fresh, horizon)), Is.TypeOf<ArgumentOutOfRangeException>(), horizon.ToString());
             }
         }
 
@@ -242,6 +242,12 @@ namespace PastFuture.Tests.EditMode.Prediction
             Assert.That(results.Select(r => r.Observations.Single()).Distinct().Count(), Is.EqualTo(1));
             Assert.That(Fingerprint(session), Is.EqualTo(before));
             TestContext.Out.WriteLine($"Prediction of 20 s: capture {results.Average(r => r.CaptureDuration.TotalMilliseconds):F3} ms, run {results.Average(r => r.RunDuration.TotalMilliseconds):F3} ms (mean of 50).");
+        }
+
+        private static Exception Failure(Action action)
+        {
+            try { action(); return null; }
+            catch (Exception e) { return e; }
         }
 
         private static SessionDefinition TestDefinition(params ScheduledEventDefinition[] events) =>

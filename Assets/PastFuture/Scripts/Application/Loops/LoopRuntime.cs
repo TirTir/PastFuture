@@ -81,9 +81,12 @@ namespace PastFuture.Application.Loops
             ExecutionGeneration = executionGeneration;
             Simulation = new SimulationCoordinator(World, clock ?? throw new ArgumentNullException(nameof(clock)), maxHeartbeatsPerTick);
             Abilities = new AbilitySelectionService(Simulation, Definition.Abilities);
+            Precognition = new PrecognitionService(this);
+            Aerokinesis = new AerokinesisService(this);
+            TimeControl = new TimeControlService(this);
             if (Abilities.TryGetDefinition(TelekinesisAbility.Id, out _))
             {
-                // AB_009's initial effect (ADR-584). The other eight have none yet (NoEffectDefined, ADR-582).
+                // AB_009's physical initial effect (ADR-584); AB_007 registers its information request above (ADR-610).
                 Abilities.RegisterInitialEffect(TelekinesisAbility.Id, new TelekinesisInitialEffect());
             }
 
@@ -121,6 +124,9 @@ namespace PastFuture.Application.Loops
         public SimulationCoordinator Simulation { get; }
 
         public AbilitySelectionService Abilities { get; }
+        public PrecognitionService Precognition { get; }
+        public AerokinesisService Aerokinesis { get; }
+        public TimeControlService TimeControl { get; }
 
         /// <summary>Restart, debug death and the test accident (ADR-585).</summary>
         public LoopTerminationService Termination { get; }
@@ -177,6 +183,7 @@ namespace PastFuture.Application.Loops
             }
 
             Abilities.Dispose();
+            Precognition.Dispose();
         }
 
         internal void MarkTransition(LoopLifecycleState state) => _sessionState = state;

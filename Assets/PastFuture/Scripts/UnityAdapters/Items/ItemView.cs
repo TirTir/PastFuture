@@ -18,6 +18,7 @@ namespace PastFuture.UnityAdapters.Items
         private UnityEngine.Rigidbody _body;
         private UnityEngine.Collider[] _colliders;
         private UnityEngine.RigidbodyInterpolation _worldInterpolation;
+        private bool _kinematicBeforeStop;
 
         public EntityView Entity => _entity != null ? _entity : (_entity = GetComponent<EntityView>());
 
@@ -35,6 +36,9 @@ namespace PastFuture.UnityAdapters.Items
 
         /// <summary>True while a telekinetic control drives the body (gravity off, collisions on).</summary>
         public bool IsUnderTelekinesis { get; private set; }
+
+        /// <summary>True while the body is frozen in place by a time stop (AB_001, ADR-613). Collisions stay on.</summary>
+        public bool IsTimeStopped { get; private set; }
 
         /// <summary>The body's mass in kilograms, which the scene declares to the Domain (ADR-583).</summary>
         public float Mass => (_body != null ? _body : GetComponent<UnityEngine.Rigidbody>()).mass;
@@ -66,6 +70,7 @@ namespace PastFuture.UnityAdapters.Items
             // otherwise keep its old physics pose and counteract the parent's motion (ADR-603 carrying regression).
             _body.interpolation=UnityEngine.RigidbodyInterpolation.None;
             SetCollidersEnabled(false);
+            IsTimeStopped = false;
             transform.SetParent(anchor, false);
             transform.localPosition = UnityEngine.Vector3.zero;
             transform.localRotation = UnityEngine.Quaternion.identity;
@@ -78,11 +83,48 @@ namespace PastFuture.UnityAdapters.Items
             transform.SetParent(null, true);
             transform.SetPositionAndRotation(position, rotation);
             SetCollidersEnabled(true);
+            IsTimeStopped = false;
             _body.isKinematic = false;
             _body.interpolation=_worldInterpolation;
             _body.linearVelocity = UnityEngine.Vector3.zero;
             _body.angularVelocity = UnityEngine.Vector3.zero;
             IsShownHeld = false;
+        }
+
+        /// <summary>
+        /// Freezes the body where it is as an immovable obstacle (ADR-592, ADR-613). Forces and impacts it receives are
+        /// lost. The caller reads the motion first and gives it back to <see cref="EndTimeStop"/>.
+        /// </summary>
+        public void BeginTimeStop()
+        {
+            if (IsTimeStopped || IsShownHeld)
+            {
+                return;
+            }
+
+            _kinematicBeforeStop = _body.isKinematic;
+            _body.isKinematic = true;
+            IsTimeStopped = true;
+        }
+
+        /// <summary>Lets the body go on with the given motion. Does nothing when it is not frozen (picked up, replaced).</summary>
+        public void EndTimeStop(UnityEngine.Vector3 velocity, UnityEngine.Vector3 angularVelocity)
+        {
+            if (!IsTimeStopped)
+            {
+                return;
+            }
+
+            IsTimeStopped = false;
+            _body.isKinematic = _kinematicBeforeStop;
+            if (_body.isKinematic)
+            {
+                return;
+            }
+
+            _body.WakeUp();
+            _body.linearVelocity = velocity;
+            _body.angularVelocity = angularVelocity;
         }
 
         /// <summary>Starts showing telekinetic control: gravity off, physics and collisions stay on.</summary>

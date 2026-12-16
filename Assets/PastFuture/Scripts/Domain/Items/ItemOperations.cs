@@ -148,6 +148,8 @@ namespace PastFuture.Domain.Items
                     return WorldRuleViolation.HandsFull;
                 }
 
+                TimeControlOperations.EndForPickUp(world, context, _item);
+
                 // A held item is not under telekinesis: the hand wins, the control ends first (ADR-583).
                 TelekinesisOperations.EndControlOf(world, context, _item, AbilityActivationEndReason.TargetPickedUp);
                 ItemSpatialOperations.Wake(world,context,_item);

@@ -161,6 +161,12 @@ namespace PastFuture.Bootstrap
                     investigation.Initialize(_root.Loop.Investigation, _root.Items, _root.Loop.Knowledge.ForActor(_root.Loop.Protagonist).Reader);
                     var commerce = panel.GetComponent<PlayerCommerce>() ?? panel.gameObject.AddComponent<PlayerCommerce>();
                     commerce.Initialize(_root.Loop.Commerce);
+                    var precognition = panel.GetComponent<PlayerPrecognition>() ?? panel.gameObject.AddComponent<PlayerPrecognition>();
+                    precognition.Initialize(_root.Loop.Precognition, _root.PrecognitionPreview, _root.GameplayPause);
+                    var wind = panel.GetComponent<PlayerAerokinesis>() ?? panel.gameObject.AddComponent<PlayerAerokinesis>();
+                    wind.Initialize(_root.Loop.Aerokinesis, _root.EntityPresentations, _root.GameplayPause);
+                    var timeControl = panel.GetComponent<PlayerTimeControl>() ?? panel.gameObject.AddComponent<PlayerTimeControl>();
+                    timeControl.Initialize(_root.Loop.TimeControl, _root.EntityPresentations, _root.GameplayPause);
                     panel.Initialize(_root.Notebook, new PastFuture.Application.Knowledge.PlayerHudReader(_root.Loop, _root.Items, _root.Telekinesis));
                 }
 

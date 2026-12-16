@@ -72,7 +72,7 @@ namespace PastFuture.Tests.EditMode.Abilities
         [Test]
         public void OtherChoices_RequestNoPhysicalEffect()
         {
-            _loop.Abilities.Select(_loop.Protagonist, Clock);
+            _loop.Abilities.Select(_loop.Protagonist, new EntityId(102));
             _loop.Simulation.Tick(0);
             _loop.Simulation.Tick(0);
 

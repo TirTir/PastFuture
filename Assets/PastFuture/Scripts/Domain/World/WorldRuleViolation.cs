@@ -179,5 +179,11 @@ namespace PastFuture.Domain.World
 
         /// <summary>The ending was already recorded in this loop (ADR-607).</summary>
         EndingAlreadyRecorded = 72,
+
+        InvalidWind = 73,
+        WindPending = 74,
+
+        /// <summary>A report or expiry that does not fit the current time stop (ADR-613).</summary>
+        InvalidTimeStop = 75,
     }
 }

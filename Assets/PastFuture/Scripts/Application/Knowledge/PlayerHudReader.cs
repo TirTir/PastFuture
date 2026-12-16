@@ -63,8 +63,21 @@ namespace PastFuture.Application.Knowledge
         public bool IsChoosing => _loop.Lifecycle == LoopLifecycleState.AwaitingAbilitySelection;
         public bool IsActive => _loop.IsActive && !_loop.IsTerminationRequested;
         public string AbilityName => _loop.Abilities.TryGetDefinition(_loop.World.Abilities.Selected, out var definition) ? definition.AbilityName : null;
+        public string AbilityHint => _loop.TimeControl.IsAvailable ? TimeControlHint : _loop.Precognition.IsAvailable ? "[F] 미래 예지"
+            : _loop.Aerokinesis.IsAvailable ? (_loop.Aerokinesis.Pending != null ? "바람 처리 중" : "[F] 돌풍 · 전방 6 m의 물체를 밀기") : null;
+        /// <summary>The current stop and its remaining game time, or how to use the ability (ADR-613).</summary>
+        private string TimeControlHint
+        {
+            get
+            {
+                var stop = _loop.TimeControl.Active;
+                if (stop == null) return "[F] 조준한 물체 정지 · " + Domain.Abilities.TimeControlAbility.Range.ToString("0") + " m 이내";
+                var seconds = (_loop.TimeControl.Remaining.Milliseconds + 999) / 1000;
+                return (stop.IsInitial ? "시계 정지 중" : "정지 중 · [F] 해제") + " · 남은 게임 시간 " + seconds + "초";
+            }
+        }
         public bool IsControlling => _telekinesis.TryGetActive(_loop.Protagonist, out _);
-        public float ProbeDistance => _telekinesis.Range;
+        public float ProbeDistance => System.Math.Max(_telekinesis.Range, Domain.Abilities.TimeControlAbility.Range);
         public string Hint(EntityId target, float distance)
         {
             if (!IsActive || IsChoosing) return null;
@@ -75,6 +88,8 @@ namespace PastFuture.Application.Knowledge
                 if (!IsControlling && _telekinesis.IsAvailableTo(_loop.Protagonist) && distance <= _telekinesis.Range
                     && _loop.World.Items.TryGetMass(target, out var mass) && mass.CompareTo(_telekinesis.MaxMass) <= 0)
                     hint = Join(hint, "[F] 염력");
+                if (_loop.TimeControl.IsAvailable && _loop.TimeControl.Active == null && distance <= Domain.Abilities.TimeControlAbility.Range)
+                    hint = Join(hint, "[F] 시간 정지");
             }
             return IsControlling ? Join(hint, "[F] 염력 놓기") : hint;
         }

@@ -176,6 +176,8 @@ namespace PastFuture.Application.Persistence
             SessionSnapshotData snapshot;
             try
             {
+                session.ActiveLoop?.Aerokinesis.PrepareSave();
+                session.ActiveLoop?.TimeControl.PrepareSave();
                 session.ActiveLoop?.PlayerPoses.PrepareSave();
                 session.ActiveLoop?.ItemSpatial.PrepareSave();
                 session.ActiveLoop?.FallingHazards.PrepareSave();

@@ -18,7 +18,7 @@ namespace PastFuture.Domain.Perception
         /// <summary>A contact injury of an NPC by a falling hazard.</summary>
         ActorInjured = 2,
 
-        /// <summary>A falling hazard starts moving under telekinesis: it moves without anything touching it.</summary>
+        /// <summary>An object moves under telekinesis or wind: a visible physical phenomenon (ADR-600·612).</summary>
         AnomalousMotion = 3,
     }
 

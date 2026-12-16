@@ -63,6 +63,8 @@ namespace PastFuture.Presentation.Player
         public bool NotebookPressedThisFrame => _ready && _ui.enabled && _notebook.WasPressedThisFrame();
         public bool CloseNotebookPressedThisFrame => _ready && _ui.enabled && _releaseCursor.WasPressedThisFrame();
         public bool IsStreamingInputBlocked => _streamingBlocked;
+        public bool IsNotebookInputBlocked => _notebookBlocked;
+        public bool IsInputResumePending => UnityEngine.Time.frameCount < _resumeInputFrame;
         public void SetNotebookInputBlocked(bool blocked)
         {
             if (_notebookBlocked == blocked) return;
@@ -95,7 +97,8 @@ namespace PastFuture.Presentation.Player
         /// True in the frame the Telekinesis key (F) went down while input is captured. A discrete action (16-8): the
         /// consumer turns it into one begin or end request (ADR-583).
         /// </summary>
-        public bool TelekinesisPressedThisFrame => _ready && IsInputCaptured && _telekinesis.WasPressedThisFrame();
+        public bool AbilityPressedThisFrame => _ready && IsInputCaptured && _telekinesis.WasPressedThisFrame();
+        public bool TelekinesisPressedThisFrame => AbilityPressedThisFrame;
 
         /// <summary>The Read key (R, provisional) went down this frame: read the held or aimed-at document (ADR-605).</summary>
         public bool ReadPressedThisFrame => _ready && IsInputCaptured && _read.WasPressedThisFrame();

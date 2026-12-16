@@ -50,7 +50,7 @@ namespace PastFuture.Domain.Persistence
     public static class WorldSnapshot
     {
         /// <summary>Schema of <see cref="WorldSnapshotData"/>. Increase it when a field changes.</summary>
-        public const int SchemaVersion = 13;
+        public const int SchemaVersion = 16;
 
         public static WorldSnapshotData Capture(RuntimeWorldState world, IScheduledEventPayloadCodec payloads)
         {
@@ -109,6 +109,8 @@ namespace PastFuture.Domain.Persistence
                 AbilitySelection = CaptureSelection(world.Abilities),
                 Activations = CaptureActivations(world.Activations),
                 PhysicalEffects = CapturePhysicalEffects(world.PhysicalEffects),
+                Wind = WindSnapshots.Capture(world.Wind),
+                TimeStops = TimeStopSnapshots.Capture(world.TimeStops),
                 LoopState = new LoopStateData
                 {
                     Protagonist = world.LoopState.Protagonist.Value,
@@ -232,6 +234,8 @@ namespace PastFuture.Domain.Persistence
             ValidateSchedule(world.Schedule, errors);
             ValidateSelection(world, errors);
             ValidateActivations(world, errors);
+            WindSnapshots.Validate(world, errors);
+            TimeStopSnapshots.Validate(world, errors);
 
             foreach (var request in world.PhysicalEffects.GetAll())
             {
@@ -496,6 +500,8 @@ namespace PastFuture.Domain.Persistence
             InvestigationSnapshots.Restore(world.Investigation, data.Investigation);
             CommerceSnapshots.Restore(world.Commerce, data.Commerce);
             EndingSnapshots.Restore(world.Endings, data.Endings);
+            WindSnapshots.Restore(world.Wind,data.Wind);
+            TimeStopSnapshots.Restore(world.TimeStops, data.TimeStops);
 
             foreach (var npc in Require(data.Npcs, "NPCs"))
             {
@@ -948,6 +954,17 @@ namespace PastFuture.Domain.Persistence
 
             foreach (var activation in Concat(store.Active, store.RecentlyEnded))
             {
+                if (activation.Ability == PrecognitionOperations.Ability || activation.Ability == AerokinesisAbility.Id)
+                {
+                    if (activation.IsActive || activation.EndReason != AbilityActivationEndReason.InstantUse
+                        || activation.Actor != world.Abilities.Selector || world.Abilities.Selected != activation.Ability
+                        || activation.Target != activation.Actor || activation.StartTime != activation.EndTime
+                        || activation.StartTime > world.LastCommitTime
+                        || !activation.StartCommand.IsValid || activation.EndCommand != activation.StartCommand)
+                        errors.Add($"Instant ability activation {activation.Id} is inconsistent.");
+                }
+                else if (activation.EndReason == AbilityActivationEndReason.InstantUse)
+                    errors.Add($"Activation {activation.Id} uses another ability's instant end reason.");
                 if (activation.Id >= store.NextActivationId)
                 {
                     errors.Add($"Activation {activation.Id} is above its allocator.");

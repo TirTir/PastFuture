@@ -9,7 +9,7 @@ namespace PastFuture.Domain.Abilities
     /// Ability store; ADR-583): the active activations, the most recent ended ones (at most <see cref="HistoryLimit"/>,
     /// 16-17 "로그 무제한 증가 금지"), the next activation id and how many times each actor has used each ability. The use
     /// count is separate from the initial effect of the choice (16-9 "초기 선택 효과와 자발적 사용 카운트 분리"). Part of
-    /// <see cref="World.RuntimeWorldState"/>; read here, changed only through <see cref="TelekinesisOperations"/>. Small
+    /// <see cref="World.RuntimeWorldState"/>; read here, changed through the owning ability's operations. Small
     /// immutable snapshots: an operation replaces the snapshot and undo restores the previous one. Not thread-safe.
     /// </summary>
     public sealed class AbilityActivationStore

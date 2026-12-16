@@ -55,10 +55,26 @@ namespace PastFuture.Bootstrap
         private SliceStreamingHost _streaming;
         public GameplayPauseAdapter GameplayPause { get; }
         public NotebookService Notebook { get; private set; }
+        public PastFuture.Application.Prediction.PrecognitionPreviewService PrecognitionPreview { get; private set; }
         private void BindNotebook()
         {
             Notebook?.Dispose();
+            PrecognitionPreview?.Dispose();
             Notebook = new NotebookService(Session, GameplayPause, () => _streaming == null || (_streaming.Ready && _streaming.Error == null));
+            PrecognitionPreview = new PastFuture.Application.Prediction.PrecognitionPreviewService(Session, _payloads);
+        }
+
+        public bool ProcessPrecognitionRequest()
+        {
+            if (_streaming != null && (!_streaming.Ready || _streaming.Error != null)) return false;
+            return PrecognitionPreview.Process(() =>
+            {
+                Loop.Aerokinesis.PrepareSave();
+                Loop.TimeControl.PrepareSave();
+                Loop.PlayerPoses.PrepareSave();
+                Loop.ItemSpatial.PrepareSave();
+                Loop.FallingHazards.PrepareSave();
+            });
         }
         internal SliceStreamingHost StartRegionStreaming()
         {
@@ -118,6 +134,8 @@ namespace PastFuture.Bootstrap
 
         /// <summary>Applies <see cref="PhysicalEffects"/> to bound item views; stepped by the GameBootstrapper's FixedUpdate.</summary>
         public PhysicalEffectApplier PhysicalEffectApplier => _current.PhysicalEffectApplier;
+        public WindBurstApplier WindApplier => _current.WindApplier;
+        public TimeStopApplier TimeStopApplier => _current.TimeStopApplier;
 
         /// <summary>Restart and debug death of the active loop (ADR-585).</summary>
         public LoopTerminationService LoopTermination => _current.Loop.Termination;
@@ -301,6 +319,7 @@ namespace PastFuture.Bootstrap
         public void Dispose()
         {
             Notebook?.Dispose();
+            PrecognitionPreview?.Dispose();
             try
             {
                 ApplicationScope.Dispose();
@@ -338,6 +357,8 @@ namespace PastFuture.Bootstrap
                 Telekinesis = new TelekinesisService(loop.Simulation, presentations);
                 PhysicalEffects = new PhysicalEffectService(loop.Simulation, presentations);
                 PhysicalEffectApplier = new PhysicalEffectApplier(PhysicalEffects, presentations, pause);
+                WindApplier = new WindBurstApplier(loop,presentations,pause);
+                TimeStopApplier = new TimeStopApplier(loop.TimeControl, presentations, pause);
             }
 
             public LoopRuntime Loop { get; }
@@ -351,6 +372,8 @@ namespace PastFuture.Bootstrap
             public PhysicalEffectService PhysicalEffects { get; }
 
             public PhysicalEffectApplier PhysicalEffectApplier { get; }
+            public WindBurstApplier WindApplier { get; }
+            public TimeStopApplier TimeStopApplier { get; }
         }
     }
 }

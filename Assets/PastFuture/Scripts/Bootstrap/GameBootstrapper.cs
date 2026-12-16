@@ -122,7 +122,7 @@ namespace PastFuture.Bootstrap
             _lateFrameWork=false;
             // Every Update (including CharacterController movement and mouse input) has finished. The pose provider
             // reads the rig's look state directly, so even its later LateUpdate cannot change what this save captures.
-            try{if(_streaming==null||_streaming.Ready)SaveIfRequested();}
+            try{if(_streaming==null||_streaming.Ready){_root.ProcessPrecognitionRequest();SaveIfRequested();}}
             finally{AdvanceLoopIfEnded();_streaming?.Step();_root.Notebook.ProcessOpenRequest();}
         }
 
@@ -216,7 +216,7 @@ namespace PastFuture.Bootstrap
         private void FixedUpdate()
         {
             // One-time physical effects the Domain approved are applied in the physics step (ADR-584).
-            if(_streaming==null||_streaming.Ready)_root?.PhysicalEffectApplier.Step();
+            if(_streaming==null||_streaming.Ready) { _root?.PhysicalEffectApplier.Step(); _root?.WindApplier.Step(); _root?.TimeStopApplier.Step(); }
         }
 
         private void OnDestroy()

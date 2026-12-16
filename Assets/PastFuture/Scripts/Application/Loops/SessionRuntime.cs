@@ -30,6 +30,12 @@ namespace PastFuture.Application.Loops
         public bool IsDisposed { get; private set; }
         internal bool IsOnOwnerThread => Environment.CurrentManagedThreadId == _ownerThread;
         public JournalState Journal { get; private set; } = JournalState.Empty;
+        public PredictionNoteState PredictionNotes { get; private set; } = PredictionNoteState.Empty;
+        internal void ReplacePredictionNotes(PredictionNoteState notes)
+        {
+            if (IsDisposed || !IsOnOwnerThread || !IsAtSafePoint) throw new InvalidOperationException("Prediction notes require a live owner-thread safe point.");
+            PredictionNotes = notes ?? throw new ArgumentNullException(nameof(notes));
+        }
         public Knowledge.JournalWorkspace OpenJournal(EntityId owner) => new Knowledge.JournalWorkspace(this, owner);
         internal void ReplaceJournal(JournalState journal)
         {

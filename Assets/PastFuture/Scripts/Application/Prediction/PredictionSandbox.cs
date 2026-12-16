@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using PastFuture.Application.Loops;
 using PastFuture.Domain.Persistence;
+using PastFuture.Domain.Knowledge;
 using PastFuture.Domain.Scheduling;
 using PastFuture.Domain.Time;
 using PastFuture.Domain.World;
@@ -52,7 +53,24 @@ namespace PastFuture.Application.Prediction
         /// Foresees <paramref name="horizon"/> (whole game seconds, at most <see cref="MaxHorizon"/>) of the session's active
         /// loop. The actual session, loop, world, clock and coordinator are only read.
         /// </summary>
-        public PredictionResult Predict(SessionRuntime session, GameDuration horizon)
+        public PredictionResult Predict(SessionRuntime session, GameDuration horizon) => RunPrediction(session, horizon, null);
+
+        /// <summary>
+        /// The same sandbox run, projected to new direct experiences of the loop's protagonist (ADR-609).
+        /// No private NPC knowledge, death causes or sandbox references are returned. This is still a calculation,
+        /// not an ability activation or an acquisition of knowledge in the actual world.
+        /// </summary>
+        public ProtagonistPredictionResult PredictForProtagonist(SessionRuntime session, GameDuration horizon)
+        {
+            var observer = new ProtagonistObserver();
+            var result = RunPrediction(session, horizon, observer);
+            return new ProtagonistPredictionResult(result,
+                result.Status == PredictionStatus.Faulted || result.Status == PredictionStatus.Refused
+                    ? Array.Empty<PredictedKnowledgeFragment>()
+                    : observer.Fragments.ToArray());
+        }
+
+        private PredictionResult RunPrediction(SessionRuntime session, GameDuration horizon, ProtagonistObserver observer)
         {
             if (session == null)
             {
@@ -95,6 +113,8 @@ namespace PastFuture.Application.Prediction
                     Array.Empty<PredictedObservation>(), 0, watch.Elapsed, TimeSpan.Zero, "The world could not be copied: " + e.Message);
             }
 
+            // Ending this stop sets a body in motion, which the sandbox does not calculate (ADR-613).
+            var resumesMotion = world.TimeStops.Active != null && (!world.TimeStops.Active.IsFrozen || world.TimeStops.Active.WasMoving);
             var actualClock = actual.Simulation.Clock;
             var clock = GameClock.Restore(actual.Simulation.Now, horizon.Milliseconds, 0, actualClock.Scale, actualClock.TickIndex);
             var captured = watch.Elapsed;
@@ -117,7 +137,12 @@ namespace PastFuture.Application.Prediction
             {
                 var simulation = sandbox.Simulation;
                 simulation.RestoreCounters(actual.Simulation.ExecutionSequence,0,actual.Simulation.LastIssuedCommandId,actual.Simulation.LastCommandSequence);
-                using (simulation.SubscribeWorldEvents(e => Observe(sandbox.World, e, observations)))
+                observer?.Initialize(sandbox);
+                using (simulation.SubscribeWorldEvents(e =>
+                       {
+                           Observe(sandbox.World, e, observations);
+                           observer?.Observe(sandbox, e);
+                       }))
                 {
                     var target = source.Time + horizon;
                     try
@@ -158,6 +183,7 @@ namespace PastFuture.Application.Prediction
                     }
                 }
 
+                if (status == PredictionStatus.Completed && (world.Wind.Pending != null || resumesMotion)) status = PredictionStatus.PhysicsUnavailable;
                 boundaries = simulation.BoundaryCount;
                 reached = simulation.Now;
                 if(status==PredictionStatus.Completed)
@@ -188,5 +214,39 @@ namespace PastFuture.Application.Prediction
         private static PredictionResult Refused(PredictionSource source, GameDuration horizon, PredictionRefusal refusal) =>
             new PredictionResult(
                 0, source, horizon, PredictionAssumptions.All, PredictionStatus.Refused, refusal, source.Time, Array.Empty<PredictedObservation>(), 0, TimeSpan.Zero, TimeSpan.Zero, null);
+
+        private sealed class ProtagonistObserver
+        {
+            private ObserverKnowledgeReader _reader;
+            private readonly HashSet<long> _seen = new HashSet<long>();
+            private bool _sawOwnDeath;
+            internal List<PredictedKnowledgeFragment> Fragments { get; } = new List<PredictedKnowledgeFragment>();
+
+            internal void Initialize(LoopRuntime sandbox)
+            {
+                _reader = sandbox.Knowledge.ForActor(sandbox.Protagonist).Reader;
+                foreach (var known in _reader.GetAll()) _seen.Add(known.KnowledgeId);
+            }
+
+            internal void Observe(LoopRuntime sandbox, WorldEvent e)
+            {
+                if (e.Subject != sandbox.Protagonist) return;
+                if (e.Type == WorldEventType.ActorDied && !_sawOwnDeath)
+                {
+                    _sawOwnDeath = true;
+                    Fragments.Add(new PredictedKnowledgeFragment(PredictedKnowledgeFragmentKind.OwnDeath, e.Time, default, null));
+                }
+                else if (e.Type == WorldEventType.KnowledgeAcquired)
+                {
+                    foreach (var known in _reader.GetAll())
+                    {
+                        if (!_seen.Add(known.KnowledgeId) || !known.HasClaim
+                            || known.Verification != KnowledgeVerification.DirectObservation) continue;
+                        Fragments.Add(new PredictedKnowledgeFragment(PredictedKnowledgeFragmentKind.DirectExperience,
+                            new GameTime(known.OccurrenceTime), known.Key, known.Value));
+                    }
+                }
+            }
+        }
     }
 }

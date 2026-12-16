@@ -17,7 +17,7 @@ namespace PastFuture.Application.Persistence
     public static class SessionSnapshots
     {
         /// <summary>Schema of <see cref="SessionSnapshotData"/> and <see cref="LoopSnapshotData"/> apart from the world.</summary>
-        public const int SchemaVersion = 5;
+        public const int SchemaVersion = 6;
         public const int SimulationSchemaVersion = 2;
 
         public static SessionSnapshotData Capture(SessionRuntime session, IScheduledEventPayloadCodec payloads)
@@ -48,6 +48,7 @@ namespace PastFuture.Application.Persistence
                 Archive = archive.ToArray(),
                 PersistentKnowledge = SessionRecordsSnapshot.ToData(session.PersistentKnowledge),
                 Journal = JournalSnapshots.Capture(session.Journal),
+                PredictionNotes = PredictionNoteSnapshots.Capture(session.PredictionNotes),
                 Endings = Endings(session),
                 PendingTransition = SessionRecordsSnapshot.ToData(session.PendingTransition),
                 LastTransition = SessionRecordsSnapshot.ToData(session.LastTransition),
@@ -154,6 +155,7 @@ namespace PastFuture.Application.Persistence
                     });
                 try
                 {
+                    restored.ReplacePredictionNotes(PredictionNoteSnapshots.Restore(data.PredictionNotes, restored, loopData.ExecutionGeneration));
                     restored.ReplaceJournal(JournalSnapshots.Restore(data.Journal, restored));
                     return restored;
                 }

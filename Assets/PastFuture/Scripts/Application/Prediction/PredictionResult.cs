@@ -96,6 +96,16 @@ namespace PastFuture.Application.Prediction
         public static PredictionSource Of(LoopRuntime loop) =>
             new PredictionSource(loop.Session, loop.Id, loop.ExecutionGeneration, loop.World.Revision, loop.Simulation.Now);
 
+        internal PredictionFreshness CheckFreshness(LoopRuntime loop)
+        {
+            if (loop == null) throw new ArgumentNullException(nameof(loop));
+            if (loop.Session != Session) return PredictionFreshness.OtherSession;
+            if (loop.Id != Loop) return PredictionFreshness.OtherLoop;
+            if (loop.ExecutionGeneration != ExecutionGeneration) return PredictionFreshness.OtherExecutionGeneration;
+            if (loop.World.Revision != WorldRevision) return PredictionFreshness.WorldChanged;
+            return loop.Simulation.Now != Time ? PredictionFreshness.TimeMoved : PredictionFreshness.Current;
+        }
+
         public bool Equals(PredictionSource other) =>
             Session == other.Session && Loop == other.Loop && ExecutionGeneration == other.ExecutionGeneration
             && WorldRevision == other.WorldRevision && Time == other.Time;
@@ -208,35 +218,7 @@ namespace PastFuture.Application.Prediction
         /// Whether the actual loop is still in the state the prediction started from. A prediction is the future of that
         /// state; once the world changed it does not force the changed future (T_015).
         /// </summary>
-        public PredictionFreshness CheckFreshness(LoopRuntime loop)
-        {
-            if (loop == null)
-            {
-                throw new ArgumentNullException(nameof(loop));
-            }
-
-            if (loop.Session != Source.Session)
-            {
-                return PredictionFreshness.OtherSession;
-            }
-
-            if (loop.Id != Source.Loop)
-            {
-                return PredictionFreshness.OtherLoop;
-            }
-
-            if (loop.ExecutionGeneration != Source.ExecutionGeneration)
-            {
-                return PredictionFreshness.OtherExecutionGeneration;
-            }
-
-            if (loop.World.Revision != Source.WorldRevision)
-            {
-                return PredictionFreshness.WorldChanged;
-            }
-
-            return loop.Simulation.Now != Source.Time ? PredictionFreshness.TimeMoved : PredictionFreshness.Current;
-        }
+        public PredictionFreshness CheckFreshness(LoopRuntime loop) => Source.CheckFreshness(loop);
 
         public override string ToString() =>
             Status == PredictionStatus.Refused

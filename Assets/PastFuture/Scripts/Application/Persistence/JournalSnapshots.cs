@@ -43,6 +43,8 @@ namespace PastFuture.Application.Persistence
         public int Verification { get; set; }
         public int? Scope { get; set; }
         public long OccurrenceTime { get; set; }
+        public long PredictionNoteId { get; set; }
+        public int PredictionFragmentIndex { get; set; } = -1;
     }
 
     public static class JournalSnapshots
@@ -73,7 +75,8 @@ namespace PastFuture.Application.Persistence
             var source = new JournalSource(SessionRecordsSnapshot.SessionFromData(s.Session), new LoopId(s.Loop),
                 new EntityId(s.Owner), new KnowledgeKey(s.Key), s.Value,
                 s.Speaker == 0 ? EntityId.None : new EntityId(s.Speaker), new GameTime(s.AcquiredAt),
-                (KnowledgeVerification)s.Verification, s.Scope.HasValue ? (KnowledgeTemporalScope?)s.Scope.Value : null, s.OccurrenceTime);
+                (KnowledgeVerification)s.Verification, s.Scope.HasValue ? (KnowledgeTemporalScope?)s.Scope.Value : null, s.OccurrenceTime,
+                s.PredictionNoteId, s.PredictionFragmentIndex);
             foreach (var info in acquired) if (info.Equals(source)) return source;
             throw new SnapshotException("Journal source was not acquired by the protagonist.");
         }
@@ -82,6 +85,7 @@ namespace PastFuture.Application.Persistence
             Session = SessionRecordsSnapshot.ToData(s.Session), Loop = s.Loop.Sequence, Owner = s.Owner.Value,
             Key = s.Key.Value, Value = s.Value, Speaker = s.Speaker.Value, AcquiredAt = s.AcquiredAt.Milliseconds,
             Verification = (int)s.Verification, Scope = s.Scope.HasValue ? (int?)s.Scope.Value : null, OccurrenceTime = s.OccurrenceTime,
+            PredictionNoteId = s.PredictionNoteId, PredictionFragmentIndex = s.PredictionFragmentIndex,
         };
 
         public static JournalState Restore(JournalData data, SessionRuntime session)
@@ -91,6 +95,8 @@ namespace PastFuture.Application.Persistence
             try
             {
                 var acquired = new List<JournalSource>();
+                foreach (var note in session.PredictionNotes.Notes)
+                    for (var i = 0; i < note.Fragments.Count; i++) acquired.Add(Knowledge.PredictionNotebookSources.Source(note, i));
                 var agent = session.ActiveLoop.Knowledge.ForActor(session.ActiveLoop.Protagonist);
                 foreach (var v in agent.Reader.GetAll())
                     acquired.Add(new JournalSource(session.Id, session.ActiveLoop.Id, agent.Actor, v.Key, v.Value, v.Speaker,

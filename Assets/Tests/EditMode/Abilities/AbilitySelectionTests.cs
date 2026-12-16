@@ -16,16 +16,16 @@ using PastFuture.Domain.World;
 namespace PastFuture.Tests.EditMode.Abilities
 {
     // The start-room choice and its initial effect (ADR-582). LOOP_T004~T007 are Handover IDs; the other tests have no
-    // Handover ID. Since AB_009 has its real initial effect (ADR-584), tests that plug in their own effect use the clock
-    // (AB_001), which has none.
+    // Handover ID. Since AB_009 has its real initial effect (ADR-584), tests that plug in their own effect use the
+    // glasses (AB_002), which have none (AB_001 got its own in ADR-613).
     [Category("Abilities")]
     public sealed class AbilitySelectionTests
     {
-        private static readonly EntityId Clock = new EntityId(101);
+        private static readonly EntityId Glasses = new EntityId(102);
         private static readonly EntityId Paper = new EntityId(107);
         private static readonly EntityId PencilHolder = new EntityId(109);
         private static readonly AbilityId Telekinesis = new AbilityId("AB_009");
-        private static readonly AbilityId TimeControl = new AbilityId("AB_001");
+        private static readonly AbilityId XRayVision = new AbilityId("AB_002");
 
         private LoopRuntime _loop;
         private List<WorldEvent> _events;
@@ -110,7 +110,7 @@ namespace PastFuture.Tests.EditMode.Abilities
         [Test]
         public void LOOP_T006_TwoObjectsChosenInTheSameBoundary_OnlyTheFirstIsConfirmed()
         {
-            var first = _loop.Abilities.Select(Player, Clock);
+            var first = _loop.Abilities.Select(Player, Glasses);
             var second = _loop.Abilities.Select(Player, Paper);
 
             _loop.Simulation.Tick(0);
@@ -119,7 +119,7 @@ namespace PastFuture.Tests.EditMode.Abilities
             Assert.That(_loop.Simulation.TryGetReceipt(second.Id, out var secondReceipt), Is.True);
             Assert.That((secondReceipt.Status, secondReceipt.Rejection, secondReceipt.Violation),
                 Is.EqualTo((CommandResultStatus.Rejected, CommandRejection.RuleViolation, WorldRuleViolation.AbilityAlreadySelected)));
-            Assert.That(_loop.World.Abilities.Selected, Is.EqualTo(new AbilityId("AB_001")));
+            Assert.That(_loop.World.Abilities.Selected, Is.EqualTo(XRayVision));
             Assert.That(_events.Count(e => e.Type == WorldEventType.AbilitySelected), Is.EqualTo(1));
         }
 
@@ -127,16 +127,16 @@ namespace PastFuture.Tests.EditMode.Abilities
         public void LOOP_T007_RepeatedChoice_NeverRepeatsTheInitialEffect()
         {
             var effect = new CountingEffect();
-            _loop.Abilities.RegisterInitialEffect(TimeControl, effect);
-            var submission = _loop.Abilities.Select(Player, Clock);
+            _loop.Abilities.RegisterInitialEffect(XRayVision, effect);
+            var submission = _loop.Abilities.Select(Player, Glasses);
             _loop.Simulation.Tick(0);
             _loop.Simulation.Tick(0);
             Assert.That(effect.Runs, Is.EqualTo(1));
             Assert.That(_loop.World.Abilities.InitialEffectOutcome, Is.EqualTo(InitialAbilityEffectOutcome.Applied));
 
-            Assert.That(_loop.Simulation.Submit(submission.Id, CommandSource.Player, Player, new SelectAbilityCommand(Clock)).Status,
+            Assert.That(_loop.Simulation.Submit(submission.Id, CommandSource.Player, Player, new SelectAbilityCommand(Glasses)).Status,
                 Is.EqualTo(CommandSubmissionStatus.AlreadyProcessed), "Resubmitting the same request does not run it again.");
-            var again = _loop.Abilities.Select(Player, Clock);
+            var again = _loop.Abilities.Select(Player, Glasses);
             var other = _loop.Abilities.Select(Player, PencilHolder);
             for (var i = 0; i < 3; i++)
             {
@@ -147,7 +147,7 @@ namespace PastFuture.Tests.EditMode.Abilities
             Assert.That(Violation(other), Is.EqualTo(WorldRuleViolation.AbilityAlreadySelected));
             Assert.That(effect.Runs, Is.EqualTo(1));
             Assert.That(_events.Count(e => e.Type == WorldEventType.AbilityInitialEffectCompleted), Is.EqualTo(1));
-            Assert.That(_loop.World.Abilities.Selected, Is.EqualTo(TimeControl));
+            Assert.That(_loop.World.Abilities.Selected, Is.EqualTo(XRayVision));
         }
 
         [Test]
@@ -156,10 +156,10 @@ namespace PastFuture.Tests.EditMode.Abilities
             var stranger = new EntityId(2);
             Assert.That(_loop.Simulation.Commit(_loop.Simulation.BeginChange().Add(EntityOperations.Register(stranger, EntityKind.Actor)).Build()).IsCommitted, Is.True);
 
-            var byStranger = _loop.Abilities.Select(stranger, Clock);
+            var byStranger = _loop.Abilities.Select(stranger, Glasses);
             var notAnObject = _loop.Abilities.Select(Player, new EntityId(110));
-            var byNobody = _loop.Abilities.Select(new EntityId(3), Clock);
-            var byAnItem = _loop.Abilities.Select(Paper, Clock);
+            var byNobody = _loop.Abilities.Select(new EntityId(3), Glasses);
+            var byAnItem = _loop.Abilities.Select(Paper, Glasses);
 
             Assert.That(byNobody.Rejection, Is.EqualTo(CommandRejection.UnknownActor), "Unknown actors are refused at submission.");
             Assert.That(byAnItem.Rejection, Is.EqualTo(CommandRejection.UnknownActor), "An item is not an actor.");
@@ -180,7 +180,7 @@ namespace PastFuture.Tests.EditMode.Abilities
                 new LoopDefinition("Loop.Test.Fixture", new EntityId(900_001), AbilitySelectionPolicy.NotOfferedTestOnly, null, null));
             using (var loop = new SessionRuntime(new SessionId(new Guid("55555555-0000-0000-0000-000000000002")), definition).StartFirstLoop())
             {
-                var submission = loop.Abilities.Select(loop.Protagonist, Clock);
+                var submission = loop.Abilities.Select(loop.Protagonist, Glasses);
                 loop.Simulation.Tick(0);
 
                 Assert.That(loop.Simulation.TryGetReceipt(submission.Id, out var receipt), Is.True);
@@ -192,8 +192,8 @@ namespace PastFuture.Tests.EditMode.Abilities
         public void InitialEffect_CommitsWithItsCompletion_OrRecordsTheRefusedAttempt()
         {
             var revisionBefore = _loop.World.Revision;
-            _loop.Abilities.RegisterInitialEffect(TimeControl, new DelegateEffect(c => c.Change.Add(EntityOperations.Register(new EntityId(500), EntityKind.Item))));
-            _loop.Abilities.Select(Player, Clock);
+            _loop.Abilities.RegisterInitialEffect(XRayVision, new DelegateEffect(c => c.Change.Add(EntityOperations.Register(new EntityId(500), EntityKind.Item))));
+            _loop.Abilities.Select(Player, Glasses);
             _loop.Simulation.Tick(0);
             _loop.Simulation.Tick(0);
 
@@ -203,10 +203,10 @@ namespace PastFuture.Tests.EditMode.Abilities
 
             using (var refused = NewLoop("55555555-0000-0000-0000-000000000003"))
             {
-                refused.Abilities.RegisterInitialEffect(TimeControl, new DelegateEffect(c => c.Change
+                refused.Abilities.RegisterInitialEffect(XRayVision, new DelegateEffect(c => c.Change
                     .Add(EntityOperations.Register(new EntityId(501), EntityKind.Item))
                     .Add(ItemOperations.PickUp(new EntityId(999), c.Selector))));
-                refused.Abilities.Select(refused.Protagonist, Clock);
+                refused.Abilities.Select(refused.Protagonist, Glasses);
                 refused.Simulation.Tick(0);
                 refused.Simulation.Tick(0);
 
@@ -221,8 +221,8 @@ namespace PastFuture.Tests.EditMode.Abilities
         [Test]
         public void ThrowingInitialEffect_IsRecorded_ReportedAtTheEndOfTheTick_AndTheLoopStillRuns()
         {
-            _loop.Abilities.RegisterInitialEffect(TimeControl, new DelegateEffect(c => throw new InvalidOperationException("boom")));
-            _loop.Abilities.Select(Player, Clock);
+            _loop.Abilities.RegisterInitialEffect(XRayVision, new DelegateEffect(c => throw new InvalidOperationException("boom")));
+            _loop.Abilities.Select(Player, Glasses);
             _loop.Simulation.Tick(0);
 
             var error = Assert.Throws<AggregateException>(() => _loop.Simulation.Tick(0));
@@ -240,8 +240,8 @@ namespace PastFuture.Tests.EditMode.Abilities
             Assert.Throws<ArgumentException>(() => _loop.Abilities.RegisterInitialEffect(new AbilityId("AB_010"), new CountingEffect()));
             Assert.Throws<InvalidOperationException>(() => _loop.Abilities.RegisterInitialEffect(Telekinesis, new CountingEffect()),
                 "The loop registers AB_009's own effect (ADR-584).");
-            _loop.Abilities.RegisterInitialEffect(TimeControl, new CountingEffect());
-            Assert.Throws<InvalidOperationException>(() => _loop.Abilities.RegisterInitialEffect(TimeControl, new CountingEffect()));
+            _loop.Abilities.RegisterInitialEffect(XRayVision, new CountingEffect());
+            Assert.Throws<InvalidOperationException>(() => _loop.Abilities.RegisterInitialEffect(XRayVision, new CountingEffect()));
         }
 
         [Test]

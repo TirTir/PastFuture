@@ -1,8 +1,12 @@
 using System.Collections;
+using System.Linq;
+using PastFuture.Domain.Knowledge;
+using UnityEngine.UIElements;
 using NUnit.Framework;
 using PastFuture.Application.Abilities;
 using PastFuture.Application.Commands;
 using PastFuture.Application.Content;
+using PastFuture.Application.Prediction;
 using PastFuture.Bootstrap;
 using PastFuture.Domain.Abilities;
 using PastFuture.Domain.Entities;
@@ -28,8 +32,11 @@ namespace PastFuture.Tests.PlayMode.Scenes
     public sealed class StartRoomPlayModeTests : UnityEngine.InputSystem.InputTestFixture
     {
         private static readonly EntityId Protagonist = new EntityId(1);
+        private static readonly EntityId Clock = new EntityId(101);
         private static readonly EntityId Book = new EntityId(104);
         private static readonly EntityId PencilHolder = new EntityId(109);
+        private static readonly UnityEngine.Vector3 PaperStand = new UnityEngine.Vector3(-0.15f, 0.05f, 0.7f);
+        private static readonly UnityEngine.Vector3 PaperTop = new UnityEngine.Vector3(-0.15f, 0.77f, 1.45f);
         private static readonly UnityEngine.Vector3 BookStand = new UnityEngine.Vector3(0.65f, 0.05f, 0.7f);
         private static readonly UnityEngine.Vector3 BookTop = new UnityEngine.Vector3(0.65f, 0.78f, 1.45f);
         private static readonly UnityEngine.Vector3 PencilHolderStand = new UnityEngine.Vector3(-0.55f, 0.05f, 0.7f);
@@ -174,6 +181,450 @@ namespace PastFuture.Tests.PlayMode.Scenes
             yield return WaitSeconds(() => LiftStatus() == PhysicalEffectStatus.Applied, 2f);
             Assert.That(_root.PhysicalEffectApplier.AppliedCount, Is.EqualTo(1), $"Loop 002's own lift; status {LiftStatus()}.");
             Assert.That(LiftStatus(), Is.EqualTo(PhysicalEffectStatus.Applied));
+        }
+
+        [UnityTest]
+        public IEnumerator PaperChoice_ShowsOneInitialForecast_ThenFUsesIt_WhileNotebookBlocksInput()
+        {
+            yield return ChoosePaper();
+            var panel = _rig.GetComponent<PlayerPrecognition>();
+            Assert.That(panel.IsShown, Is.True);
+            Assert.That(panel.ShownText, Does.Contain("첫 예지"));
+            Assert.That(panel.ShownText, Does.Contain("예측 속 관찰 · 실제 세계 미확인"));
+            Assert.That(panel.ShownText, Does.Contain("보이는 단편이 없습니다. 안전하다는 뜻은 아닙니다."));
+            Assert.That(_root.PrecognitionPreview.IsInitial, Is.True);
+            Assert.That(PrecognitionUses(), Is.Zero);
+            Assert.That(_rig.GetComponent<PlayerNotebookPanel>().HudText, Does.Contain("[F] 미래 예지"));
+            Assert.That(_root.World.Abilities.InitialEffectOutcome, Is.EqualTo(InitialAbilityEffectOutcome.Applied));
+            Assert.That(_root.PhysicalEffectApplier.AppliedCount, Is.Zero, "The paper does not request telekinesis.");
+
+            PressAndRelease(_keyboard.fKey);
+            yield return WaitSeconds(() => PrecognitionUses() == 1 && _root.PrecognitionPreview.Version == 2 && panel.LastReceipt != null, 5);
+            Assert.That(panel.LastReceipt.IsCompleted, Is.True);
+            Assert.That(_root.PrecognitionPreview.IsInitial, Is.False);
+            PressAndRelease(_keyboard.jKey);
+            yield return WaitSeconds(() => _root.Notebook.IsOpen, 5);
+            yield return null;
+            Assert.That(_root.Notebook.IsOpen, Is.True);
+            Assert.That(panel.IsShown, Is.False);
+            var time = _root.Simulation.Now;
+            PressAndRelease(_keyboard.fKey);
+            yield return new UnityEngine.WaitForSeconds(0.2f);
+            Assert.That(PrecognitionUses(), Is.EqualTo(1));
+            Assert.That(_root.Simulation.Now, Is.EqualTo(time));
+            PressAndRelease(_keyboard.escapeKey);
+            yield return WaitSeconds(() => !_root.Notebook.IsOpen && _rig.IsInputCaptured, 5);
+            _root.Simulation.SetTimeScale(20);
+            yield return new UnityEngine.WaitForSeconds(0.2f);
+            Assert.That(panel.ShownText, Does.Contain("시간이나 상황이 달라졌습니다"));
+            PressAndRelease(_keyboard.escapeKey);
+            yield return null;
+            yield return null;
+            Assert.That(panel.IsShown, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator PaperUse_SaveLoadKeepsTheCountAndDiscardsThePreview_ThenDeathAllowsANewChoice()
+        {
+            yield return ChoosePaper();
+            PressAndRelease(_keyboard.fKey);
+            yield return WaitSeconds(() => PrecognitionUses() == 1 && _root.PrecognitionPreview.Version == 2, 5);
+            PressAndRelease(_keyboard.f5Key);
+            yield return WaitSeconds(() => _root.LastSave?.IsSaved == true, 5);
+            Assert.That(_root.LastSave?.IsSaved, Is.True);
+            PressAndRelease(_keyboard.fKey);
+            yield return WaitSeconds(() => PrecognitionUses() == 2, 5);
+            var oldPreview = _root.PrecognitionPreview;
+            var oldRig = _rig;
+            var generation = _root.Loop.ExecutionGeneration;
+            PressAndRelease(_keyboard.f8Key);
+            yield return WaitSeconds(() => _root.Loop.ExecutionGeneration > generation && FindRig() != null && FindRig() != oldRig, 10);
+            yield return null;
+            FindViews();
+            yield return WaitSeconds(() => _rig.IsInputCaptured, 5);
+            Assert.That(PrecognitionUses(), Is.EqualTo(1));
+            Assert.That(_root.PrecognitionPreview.Version, Is.Zero);
+            Assert.That(_root.Loop.Precognition.HasPending, Is.False);
+            Assert.That(oldPreview.Result, Is.Null);
+            Assert.That(_rig.GetComponent<PlayerPrecognition>().IsShown, Is.False);
+            PressAndRelease(_keyboard.fKey);
+            yield return WaitSeconds(() => PrecognitionUses() == 2 && _root.PrecognitionPreview.Version == 1, 5);
+            Assert.That(_root.PrecognitionPreview.IsInitial, Is.False);
+            oldRig = _rig;
+            PressAndRelease(_keyboard.f9Key);
+            yield return WaitSeconds(() => _root.Loop.Id.Sequence == 2 && FindRig() != null && FindRig() != oldRig, 10);
+            yield return null;
+            FindViews();
+            yield return WaitSeconds(() => _rig.IsInputCaptured, 5);
+            Assert.That(_root.Loop.Id.Sequence, Is.EqualTo(2));
+            Assert.That(PrecognitionUses(), Is.Zero);
+            yield return StandAndLookAt(PaperStand, PaperTop);
+            PressAndRelease(_keyboard.eKey);
+            yield return WaitSeconds(() => _root.PrecognitionPreview.Version == 1, 5);
+            Assert.That(_root.PrecognitionPreview.IsInitial, Is.True);
+            Assert.That(PrecognitionUses(), Is.Zero);
+        }
+
+        [UnityTest]
+        public IEnumerator PaperForecast_ShowsOnlyTheNewFirstPersonSighting_WithoutLearningItInReality()
+        {
+            yield return ChoosePaper();
+            var controller = _rig.GetComponent<UnityEngine.CharacterController>();
+            controller.enabled = false; _rig.transform.position = new UnityEngine.Vector3(0, 0.05f, -10); controller.enabled = true;
+            yield return null;
+            yield return null;
+            AdvanceLogicalTimeTo(PastFuture.Domain.Time.GameTime.At(1, 7, 2));
+            PressAndRelease(_keyboard.fKey);
+            yield return WaitSeconds(() => _root.PrecognitionPreview.Version == 2, 5);
+            var panel = _rig.GetComponent<PlayerPrecognition>();
+            Assert.That(_root.PrecognitionPreview.Result.Fragments.Count, Is.EqualTo(1));
+            Assert.That(panel.ShownText, Does.Contain(TestMysteryContent.SightingText));
+            Assert.That(panel.ShownText, Does.Contain("예측 속 관찰 · 실제 세계 미확인"));
+            Assert.That(panel.ShownText, Does.Not.Contain(TestMysteryContent.NoteText));
+            Assert.That(panel.ShownText, Does.Not.Contain(TestMysteryContent.TestimonyText));
+            Assert.That(_root.Loop.Knowledge.ForActor(Protagonist).Reader.GetAll(), Is.Empty);
+        }
+
+        [UnityTest]
+        public IEnumerator PaperForecast_AtTheDangerSpotShowsOwnDeath_WithoutForcingTheActualDeath()
+        {
+            yield return ChoosePaper();
+            var controller = _rig.GetComponent<UnityEngine.CharacterController>();
+            controller.enabled = false; _rig.transform.position = new UnityEngine.Vector3(0, 0.05f, -32); controller.enabled = true;
+            yield return null;
+            yield return null;
+            AdvanceLogicalTimeTo(PastFuture.Domain.Time.GameTime.At(2, 18, 55));
+            PressAndRelease(_keyboard.fKey);
+            yield return WaitSeconds(() => _root.PrecognitionPreview.Version == 2, 5);
+            var panel = _rig.GetComponent<PlayerPrecognition>();
+            Assert.That(panel.ShownText, Does.Contain("자신이 사망하는 단편"));
+            Assert.That(panel.ShownText, Does.Not.Contain("Test.Accident"));
+            Assert.That(_root.World.Health.IsDead(Protagonist), Is.False);
+            Assert.That(_root.Loop.Id.Sequence, Is.EqualTo(1));
+            Assert.That(_root.Simulation.Now, Is.LessThan(PastFuture.Domain.Time.GameTime.At(2, 19, 0)));
+        }
+
+        [UnityTest]
+        public IEnumerator PredictionNotebook_MemoAndHypothesisLinks_SurviveFileLoadAndTheNextLoop()
+        {
+            yield return SightingForecast();
+            Assert.That(_rig.GetComponent<PlayerPrecognition>().ShownText, Does.Contain("노트의 예지 기록에 추가"));
+            // A second actual use provides a distinct predictive source, even with the same public text.
+            PressAndRelease(_keyboard.fKey);
+            yield return WaitSeconds(() => _root.PrecognitionPreview.Version == 3, 5);
+            yield return OpenPredictionNotebook();
+            Assert.That(NotebookLabels("prediction-value"), Is.EqualTo(new[] { TestMysteryContent.SightingText, TestMysteryContent.SightingText }));
+            Assert.That(NotebookLabels("prediction-scope").All(x => x.Contains("예측 · 미검증")), Is.True);
+            ClickNotebook("prediction-memo");
+            Assert.That(NotebookUi.Q<Label>("note-source").text, Does.Contain("예측 · 미검증 · 실제 세계 미확인"));
+            NotebookUi.Q<TextField>("note-body").value = "예지에서 본 모습\n아직 확인 전";
+            ClickNotebook("note-apply"); yield return null;
+            ClickNotebook("prediction-delete");
+            Assert.That(_rig.GetComponent<PlayerNotebookPanel>().StatusText, Does.Contain("연결된 메모나 가설"));
+            ClickNotebook("tab-notes"); yield return null;
+            ClickNotebook("hypothesis-new");
+            var toggles = NotebookUi.Query<Toggle>("hypothesis-link-option").ToList();
+            Assert.That(toggles.Count, Is.EqualTo(2)); foreach (var t in toggles) t.value = true;
+            ClickNotebook("hypothesis-status-" + (int)HypothesisStatus.Supported);
+            toggles = NotebookUi.Query<Toggle>("hypothesis-link-option").ToList();
+            Assert.That(toggles.All(t => t.value), Is.True, "Changing judgement must preserve predictive source selection.");
+            toggles[0].value = false; toggles[0].value = true;
+            NotebookUi.Q<TextField>("note-body").value = "같은 단편을 두 번 보았다. 내 판단이다.";
+            ClickNotebook("note-apply"); yield return null;
+            Assert.That(_root.Session.Journal.Entries.Count, Is.EqualTo(2));
+            Assert.That(_root.Session.Journal.Entries[1].Links.Count, Is.EqualTo(2));
+            PressAndRelease(_keyboard.escapeKey);
+            yield return WaitSeconds(() => !_rig.GetComponent<PlayerNotebookPanel>().IsOpen && _rig.IsInputCaptured, 5);
+            PressAndRelease(_keyboard.f5Key); yield return WaitSeconds(() => _root.LastSave?.IsSaved == true, 5);
+            var oldRig = _rig; var gen = _root.Loop.ExecutionGeneration;
+            PressAndRelease(_keyboard.f8Key);
+            yield return WaitSeconds(() => _root.Loop.ExecutionGeneration > gen && FindRig() != null && FindRig() != oldRig, 10);
+            yield return null; FindViews(); yield return WaitSeconds(() => _rig.IsInputCaptured, 5);
+            Assert.That(_root.PrecognitionPreview.Result, Is.Null);
+            yield return OpenPredictionNotebook();
+            Assert.That(NotebookLabels("prediction-scope").All(x => x.Contains("저장 이전 실행의 예지")), Is.True);
+            Assert.That(_root.Session.Journal.Entries[0].Source.PredictionNoteId, Is.EqualTo(1));
+            PressAndRelease(_keyboard.escapeKey);
+            yield return WaitSeconds(() => !_rig.GetComponent<PlayerNotebookPanel>().IsOpen && _rig.IsInputCaptured, 5);
+            oldRig = _rig; PressAndRelease(_keyboard.f9Key);
+            yield return WaitSeconds(() => _root.Loop.Id.Sequence == 2 && FindRig() != null && FindRig() != oldRig, 10);
+            yield return null; FindViews(); yield return WaitSeconds(() => _rig.IsInputCaptured, 5);
+            yield return OpenPredictionNotebook();
+            Assert.That(NotebookLabels("prediction-scope").All(x => x.Contains("이전 회차의 예지 · 현재 회차 확인 아님")), Is.True);
+            ClickNotebook("tab-notes"); yield return null;
+            Assert.That(NotebookLabels("hypothesis-link").All(x => x.Contains("이전 회차의 예지") && x.Contains("예측 · 미검증")), Is.True);
+            Assert.That(NotebookLabels("hypothesis-link").Length, Is.EqualTo(2));
+            ClickNotebook("tab-current"); yield return null;
+            Assert.That(NotebookLabels("information-value"), Is.Empty);
+            Assert.That(_root.Session.PredictionNotes.Notes.Count, Is.EqualTo(2));
+        }
+
+        [UnityTest]
+        public IEnumerator PredictionNotebook_DeleteUnreferencedRecord_ShowsEmptyAndKeepsActualKnowledgeEmpty()
+        {
+            yield return SightingForecast(); yield return OpenPredictionNotebook();
+            Assert.That(NotebookLabels("prediction-fragment-source").Single(), Does.Contain("예측 대상"));
+            ClickNotebook("prediction-delete"); yield return null;
+            Assert.That(NotebookLabels("predictions-empty").Single(), Does.Contain("아직"));
+            Assert.That(_root.Session.PredictionNotes.NextId, Is.EqualTo(2));
+            Assert.That(_root.Session.PredictionNotes.Notes, Is.Empty);
+            ClickNotebook("tab-current"); yield return null;
+            Assert.That(NotebookLabels("information-value"), Is.Empty);
+        }
+
+        private VisualElement NotebookUi => _rig.GetComponentInChildren<UIDocument>().rootVisualElement;
+        private string[] NotebookLabels(string name) => NotebookUi.Query<Label>(name).ToList().Select(l => l.text).ToArray();
+        private void ClickNotebook(string name)
+        {
+            var button = NotebookUi.Q<Button>(name); Assert.That(button, Is.Not.Null, name); button.Focus();
+            using var submit = NavigationSubmitEvent.GetPooled(); submit.target = button; button.SendEvent(submit);
+        }
+        private IEnumerator OpenPredictionNotebook()
+        {
+            PressAndRelease(_keyboard.jKey);
+            yield return WaitSeconds(() => _rig.GetComponent<PlayerNotebookPanel>().IsOpen, 5); yield return null;
+            ClickNotebook("tab-predictions"); yield return null;
+        }
+        private IEnumerator SightingForecast()
+        {
+            yield return ChoosePaper();
+            var controller = _rig.GetComponent<UnityEngine.CharacterController>();
+            controller.enabled = false; _rig.transform.position = new UnityEngine.Vector3(0, 0.05f, -10); controller.enabled = true;
+            yield return null; yield return null;
+            AdvanceLogicalTimeTo(PastFuture.Domain.Time.GameTime.At(1, 7, 2));
+            PressAndRelease(_keyboard.fKey);
+            yield return WaitSeconds(() => _root.PrecognitionPreview.Version == 2, 5);
+        }
+
+        [UnityTest]
+        public IEnumerator FanChoice_ProducesOneInitialBreezeOnPaperAndCurtain_WithoutCountingAUse()
+        {
+            yield return ChooseFan();
+            var wind = _root.Loop.Aerokinesis.Latest;
+            Assert.That(wind.IsInitial, Is.True);
+            Assert.That(wind.Status, Is.EqualTo(WindBurstStatus.Applied));
+            Assert.That(wind.Targets.Select(t => t.Item.Value), Is.SupersetOf(new[] {107L,106L}));
+            Assert.That(_root.World.Activations.GetUseCount(Protagonist, AerokinesisAbility.Id), Is.Zero);
+            Assert.That(_rig.GetComponent<PlayerAerokinesis>().NoticeText, Does.Contain("첫 바람"));
+            var count = _root.WindApplier.AppliedBurstCount;
+            yield return new UnityEngine.WaitForSeconds(0.15f);
+            Assert.That(_root.WindApplier.AppliedBurstCount, Is.EqualTo(count));
+            PressAndRelease(_keyboard.jKey);
+            yield return WaitSeconds(() => _rig.GetComponent<PlayerNotebookPanel>().IsOpen, 5);
+            PressAndRelease(_keyboard.fKey);
+            yield return null; yield return null;
+            Assert.That(_root.World.Activations.GetUseCount(Protagonist, AerokinesisAbility.Id), Is.Zero);
+            PressAndRelease(_keyboard.escapeKey);
+            yield return WaitSeconds(() => _rig.IsInputCaptured && !_rig.GetComponent<PlayerNotebookPanel>().IsOpen, 5);
+            var oldRig = _rig;
+            PressAndRelease(_keyboard.f9Key);
+            yield return WaitSeconds(() => _root.Loop.Id.Sequence == 2 && FindRig() != null && FindRig() != oldRig, 10);
+            Assert.That(_root.World.Wind.Bursts, Is.Empty);
+            Assert.That(_root.World.Activations.GetUseCount(Protagonist, AerokinesisAbility.Id), Is.Zero);
+        }
+
+        [UnityTest]
+        public IEnumerator FanFKey_PushesARealBody_AndF8RestoresVelocityWithoutReplayingTheGust()
+        {
+            yield return ChooseFan();
+            _rig.RestoreWorldPose(PastFuture.Domain.Player.PlayerPose.At(new PastFuture.Domain.Spatial.WorldPosition(0,0.05f,-0.6f)));
+            yield return null;
+            var paper = ItemViewOf(new EntityId(107));
+            var body = paper.GetComponent<UnityEngine.Rigidbody>();
+            var eye = _rig.GetComponentInChildren<UnityEngine.Camera>().transform;
+            // A clear, above-table target. Test arrangement only; the body remains an ordinary Domain item.
+            body.position = eye.position + eye.forward * 1.1f;
+            body.linearVelocity = UnityEngine.Vector3.zero; body.angularVelocity = UnityEngine.Vector3.zero; body.useGravity = false;
+            UnityEngine.Physics.SyncTransforms();
+            PressAndRelease(_keyboard.fKey);
+            yield return WaitSeconds(() => _root.World.Activations.GetUseCount(Protagonist, AerokinesisAbility.Id) == 1
+                && _root.Loop.Aerokinesis.Latest.Status != WindBurstStatus.Requested, 5);
+            Assert.That(_root.Loop.Aerokinesis.Latest.Targets.Select(t => t.Item.Value), Does.Contain(107L));
+            Assert.That(UnityEngine.Vector3.Dot(body.linearVelocity, eye.forward), Is.GreaterThan(1));
+            Assert.That(_rig.GetComponent<PlayerNotebookPanel>().HudText, Does.Contain("바람 조작"));
+            PressAndRelease(_keyboard.f5Key); yield return WaitSeconds(() => _root.LastSave?.IsSaved == true, 5);
+            Assert.That(_root.World.Items.TryGetSpatial(new EntityId(107), out var saved), Is.True);
+            var velocity = saved.Pose.Velocity; var oldRig = _rig;
+            PressAndRelease(_keyboard.f8Key);
+            yield return WaitSeconds(() => FindRig() != null && FindRig() != oldRig, 10);
+            yield return null; FindViews(); yield return WaitSeconds(() => _rig.IsInputCaptured, 5);
+            Assert.That(_root.World.Activations.GetUseCount(Protagonist, AerokinesisAbility.Id), Is.EqualTo(1));
+            Assert.That(_root.WindApplier.AppliedBurstCount, Is.Zero);
+            Assert.That(_root.Loop.Aerokinesis.Pending, Is.Null);
+            body = ItemViewOf(new EntityId(107)).GetComponent<UnityEngine.Rigidbody>();
+            Assert.That(body.linearVelocity.x, Is.EqualTo(velocity.X).Within(0.15));
+            Assert.That(body.linearVelocity.z, Is.EqualTo(velocity.Z).Within(0.15));
+        }
+
+        [UnityTest]
+        public IEnumerator ClockChoice_StopsTheClockForAMoment_AndFDoesNothingUntilItEnds()
+        {
+            yield return ChooseClock();
+            var view = _rig.GetComponent<PlayerTimeControl>();
+            Assert.That(_root.Loop.TimeControl.Active.IsInitial, Is.True);
+            yield return WaitSeconds(() => ItemViewOf(Clock).IsTimeStopped && view.LastNotice != null, 5);
+            Assert.That(ItemViewOf(Clock).IsTimeStopped, Is.True);
+            Assert.That(view.LastNotice, Does.Contain("첫 시간 이상"));
+            Assert.That(_rig.GetComponent<PlayerNotebookPanel>().HudText, Does.Contain("시계 정지 중"));
+            PressAndRelease(_keyboard.fKey);
+            yield return new UnityEngine.WaitForSeconds(0.2f);
+            Assert.That(_root.Loop.TimeControl.Active?.IsInitial, Is.True);
+            Assert.That(TimeUses(), Is.Zero);
+
+            _root.Simulation.Tick(20);
+            yield return WaitSeconds(() => !ItemViewOf(Clock).IsTimeStopped, 5);
+            Assert.That(ItemViewOf(Clock).IsTimeStopped, Is.False);
+            yield return WaitSeconds(() => view.LastNotice.Contains("다시 흐릅니다"), 5);
+            Assert.That(view.LastNotice, Does.Contain("다시 흐릅니다"));
+            Assert.That(TimeUses(), Is.Zero);
+        }
+
+        [UnityTest]
+        public IEnumerator ClockFKey_StopsTheBook_NotebookHoldsItsTime_FReleases_AndEPicksUpAStoppedOne()
+        {
+            yield return ChooseClock();
+            _root.Simulation.Tick(20);
+            yield return FaceForward();
+            yield return StandAndLookAt(BookStand, BookTop);
+            // The headline of the choice and the notices cover the hint for a few seconds.
+            yield return WaitSeconds(() => _rig.GetComponent<PlayerNotebookPanel>().HudText.Contains("[F] 시간 정지"), 10);
+            Assert.That(_rig.GetComponent<PlayerNotebookPanel>().HudText, Does.Contain("[F] 시간 정지"));
+            PressAndRelease(_keyboard.fKey);
+            yield return WaitSeconds(() => ItemViewOf(Book).IsTimeStopped && _root.Loop.TimeControl.Active.IsFrozen, 5);
+            Assert.That(_root.Loop.TimeControl.Active?.Item, Is.EqualTo(Book));
+            Assert.That(ItemViewOf(Book).IsTimeStopped, Is.True);
+            Assert.That(TimeUses(), Is.EqualTo(1));
+            Assert.That(_rig.GetComponent<PlayerNotebookPanel>().HudText, Does.Contain("정지 중 · [F] 해제"));
+
+            PressAndRelease(_keyboard.jKey);
+            yield return WaitSeconds(() => _rig.GetComponent<PlayerNotebookPanel>().IsOpen, 5);
+            yield return null;
+            var remaining = _root.Loop.TimeControl.Remaining;
+            PressAndRelease(_keyboard.fKey);
+            yield return new UnityEngine.WaitForSeconds(0.3f);
+            Assert.That(_root.Loop.TimeControl.Remaining, Is.EqualTo(remaining));
+            Assert.That(_root.Loop.TimeControl.Active, Is.Not.Null);
+            PressAndRelease(_keyboard.escapeKey);
+            yield return WaitSeconds(() => _rig.IsInputCaptured && !_rig.GetComponent<PlayerNotebookPanel>().IsOpen, 5);
+            yield return null;
+
+            PressAndRelease(_keyboard.fKey);
+            yield return WaitSeconds(() => !ItemViewOf(Book).IsTimeStopped, 5);
+            Assert.That(_root.Loop.TimeControl.Active, Is.Null);
+            Assert.That(ItemViewOf(Book).GetComponent<UnityEngine.Rigidbody>().isKinematic, Is.False);
+
+            PressAndRelease(_keyboard.fKey);
+            yield return WaitSeconds(() => ItemViewOf(Book).IsTimeStopped, 5);
+            Assert.That(TimeUses(), Is.EqualTo(2));
+            PressAndRelease(_keyboard.eKey);
+            yield return WaitSeconds(() => Placement(Book).Kind == ItemPlacementKind.HeldBy && ItemViewOf(Book).IsShownHeld, 5);
+            Assert.That(Placement(Book), Is.EqualTo(ItemPlacement.HeldBy(Protagonist)));
+            Assert.That(_root.Loop.TimeControl.Active, Is.Null);
+            Assert.That(ItemViewOf(Book).IsTimeStopped, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator ClockStop_SurvivesF5F8InMidAir_AndF9StartsWithoutIt()
+        {
+            yield return ChooseClock();
+            _root.Simulation.Tick(20);
+            yield return FaceForward();
+            var eye = _rig.GetComponentInChildren<UnityEngine.Camera>().transform;
+            // Test arrangement only: the book starts to fall in front of the player.
+            var body = ItemViewOf(Book).GetComponent<UnityEngine.Rigidbody>();
+            body.position = eye.position + eye.forward * 1.1f;
+            body.linearVelocity = new UnityEngine.Vector3(0f, 0.3f, 0f);
+            UnityEngine.Physics.SyncTransforms();
+            PressAndRelease(_keyboard.fKey);
+            yield return WaitSeconds(() => _root.Loop.TimeControl.Active?.IsFrozen == true, 5);
+            Assert.That(_root.Loop.TimeControl.Active?.Item, Is.EqualTo(Book));
+            var frozen = _root.Loop.TimeControl.Active.Frozen;
+            Assert.That(frozen.Position.Y, Is.GreaterThan(1f));
+
+            PressAndRelease(_keyboard.f5Key);
+            yield return WaitSeconds(() => _root.LastSave?.IsSaved == true, 5);
+            Assert.That(_root.LastSave?.IsSaved, Is.True);
+            var oldRig = _rig;
+            PressAndRelease(_keyboard.f8Key);
+            yield return WaitSeconds(() => FindRig() != null && FindRig() != oldRig, 10);
+            yield return null;
+            FindViews();
+            yield return WaitSeconds(() => _rig.IsInputCaptured && ItemViewOf(Book).IsTimeStopped, 5);
+            yield return new UnityEngine.WaitForSeconds(0.3f);
+            Assert.That(_root.Loop.TimeControl.Active?.Frozen, Is.EqualTo(frozen));
+            Assert.That(ItemViewOf(Book).IsTimeStopped, Is.True);
+            Assert.That(ItemViewOf(Book).GetComponent<UnityEngine.Rigidbody>().position.y, Is.EqualTo(frozen.Position.Y).Within(0.001));
+            Assert.That(TimeUses(), Is.EqualTo(1));
+
+            PressAndRelease(_keyboard.fKey);
+            yield return WaitSeconds(() => ItemViewOf(Book).GetComponent<UnityEngine.Rigidbody>().position.y < frozen.Position.Y - 0.2f, 5);
+            Assert.That(ItemViewOf(Book).GetComponent<UnityEngine.Rigidbody>().position.y, Is.LessThan(frozen.Position.Y - 0.2f), "It falls on.");
+
+            PressAndRelease(_keyboard.fKey);
+            oldRig = _rig;
+            PressAndRelease(_keyboard.f9Key);
+            yield return WaitSeconds(() => _root.Loop.Id.Sequence == 2 && FindRig() != null && FindRig() != oldRig, 10);
+            Assert.That(_root.Loop.Id.Sequence, Is.EqualTo(2));
+            Assert.That(_root.World.TimeStops.Active, Is.Null);
+            Assert.That(TimeUses(), Is.Zero);
+            Assert.That(ItemViewOf(Book).IsTimeStopped, Is.False);
+        }
+
+        private long TimeUses() => _root.World.Activations.GetUseCount(Protagonist, TimeControlAbility.Id);
+
+        private IEnumerator ChooseClock()
+        {
+            yield return OpenThroughBootstrap();
+            _root.Simulation.SetTimeScale(1);
+            // Beside the bed, facing west and down to the clock on the nightstand.
+            _rig.RestoreWorldPose(PastFuture.Domain.Player.PlayerPose.At(
+                new PastFuture.Domain.Spatial.WorldPosition(-1.2f, 0.05f, 0.5f), 270f, 45f));
+            yield return WaitSeconds(() => _selection.Target?.Id == TimeControlAbility.Id, 5);
+            Assert.That(_selection.Target?.Id, Is.EqualTo(TimeControlAbility.Id));
+            Assert.That(_selection.IsTargetPlayable, Is.True);
+            PressAndRelease(_keyboard.eKey);
+            yield return WaitSeconds(() => _root.Loop.Lifecycle == LoopLifecycleState.Running && _root.Loop.TimeControl.Active != null, 5);
+            Assert.That(_root.World.Abilities.Selected, Is.EqualTo(TimeControlAbility.Id));
+        }
+
+        private IEnumerator FaceForward()
+        {
+            _rig.RestoreWorldPose(PastFuture.Domain.Player.PlayerPose.At(new PastFuture.Domain.Spatial.WorldPosition(0f, 0.05f, -0.6f)));
+            yield return null;
+            yield return null;
+        }
+
+        private IEnumerator ChooseFan()
+        {
+            yield return OpenThroughBootstrap(); _root.Simulation.SetTimeScale(1);
+            yield return StandAndLookAt(new UnityEngine.Vector3(1.3f,0.05f,0.65f), new UnityEngine.Vector3(1.3f,0.205f,1.5f));
+            Assert.That(_selection.Target?.Id, Is.EqualTo(AerokinesisAbility.Id));
+            Assert.That(_selection.IsTargetPlayable, Is.True); PressAndRelease(_keyboard.eKey);
+            yield return WaitSeconds(() => _root.Loop.Aerokinesis.Latest != null && _root.Loop.Aerokinesis.Pending == null, 5);
+            Assert.That(_root.World.Abilities.Selected, Is.EqualTo(AerokinesisAbility.Id));
+        }
+
+        private IEnumerator ChoosePaper()
+        {
+            yield return OpenThroughBootstrap();
+            _root.Simulation.SetTimeScale(1);
+            yield return StandAndLookAt(PaperStand, PaperTop);
+            Assert.That(_selection.Target?.Id, Is.EqualTo(PrecognitionService.Id));
+            Assert.That(_selection.IsTargetPlayable, Is.True);
+            PressAndRelease(_keyboard.eKey);
+            yield return WaitSeconds(() => _root.PrecognitionPreview.Version == 1 && _rig.GetComponent<PlayerPrecognition>().IsShown, 5);
+            Assert.That(_root.World.Abilities.Selected, Is.EqualTo(PrecognitionService.Id));
+            Assert.That(_root.PrecognitionPreview.Version, Is.EqualTo(1));
+        }
+
+        private long PrecognitionUses() => _root.World.Activations.GetUseCount(Protagonist, PrecognitionService.Id);
+
+        private void AdvanceLogicalTimeTo(PastFuture.Domain.Time.GameTime target)
+        {
+            // Preserve every normal coordinator boundary; neither set clock time nor bypass scheduled events.
+            for (var i = 0; _root.Simulation.Now < target && i < 3000; i++)
+                _root.Simulation.Tick(System.Math.Min(60, (target - _root.Simulation.Now).Milliseconds / 1000.0));
+            Assert.That(_root.Simulation.Now, Is.GreaterThanOrEqualTo(target));
         }
 
         private IEnumerator OpenThroughBootstrap()

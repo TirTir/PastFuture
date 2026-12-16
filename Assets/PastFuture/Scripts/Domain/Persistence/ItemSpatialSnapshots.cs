@@ -29,9 +29,9 @@ namespace PastFuture.Domain.Persistence
         private static PositionData Data(WorldPosition p)=>new PositionData{X=p.X,Y=p.Y,Z=p.Z};
         private static WorldPosition Position(PositionData p)
         {WorldSnapshot.Require(p,"spatial vector");return new WorldPosition(p.X,p.Y,p.Z);}
-        private static ItemSpatialPoseData Data(ItemSpatialPose p)=>new ItemSpatialPoseData
+        internal static ItemSpatialPoseData Data(ItemSpatialPose p)=>new ItemSpatialPoseData
         {Position=Data(p.Position),Rotation=new RotationData{X=p.Rotation.X,Y=p.Rotation.Y,Z=p.Rotation.Z,W=p.Rotation.W},Velocity=Data(p.Velocity),AngularVelocity=Data(p.AngularVelocity),Sleeping=p.Sleeping};
-        private static ItemSpatialPose Pose(ItemSpatialPoseData p)
+        internal static ItemSpatialPose Pose(ItemSpatialPoseData p)
         {WorldSnapshot.Require(p,"item spatial pose");var r=WorldSnapshot.Require(p.Rotation,"spatial rotation");return new ItemSpatialPose(Position(p.Position),new WorldRotation(r.X,r.Y,r.Z,r.W),Position(p.Velocity),Position(p.AngularVelocity),p.Sleeping);}
         internal static ItemSpatialData Capture(ItemSpatialState s)=>s==null?null:new ItemSpatialData{Initial=Data(s.Initial),Pose=Data(s.Pose),Sequence=s.Sequence,ObservedAt=s.ObservedAt.Milliseconds};
         internal static ItemSpatialState Restore(ItemSpatialData d)=>d==null?null:new ItemSpatialState(Pose(d.Initial),Pose(d.Pose),d.Sequence,new GameTime(d.ObservedAt));

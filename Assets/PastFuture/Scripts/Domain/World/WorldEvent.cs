@@ -65,6 +65,9 @@ namespace PastFuture.Domain.World
         InvestigationChanged = 39,
         CommerceChanged = 40,
         EndingRecorded = 41,
+        WindRequested = 42,
+        WindResolved = 43,
+        TimeStopChanged = 44,
     }
 
     /// <summary>

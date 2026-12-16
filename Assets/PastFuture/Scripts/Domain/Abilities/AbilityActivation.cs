@@ -24,6 +24,12 @@ namespace PastFuture.Domain.Abilities
 
         /// <summary>Someone picked the target up; holding by hand ends telekinetic control.</summary>
         TargetPickedUp = 3,
+
+        /// <summary>An approved one-shot use ended; this does not guarantee a forecast or physical outcome (ADR-610·612).</summary>
+        InstantUse = 4,
+
+        /// <summary>The use lasted its full game time (AB_001, ADR-613).</summary>
+        DurationElapsed = 5,
     }
 
     /// <summary>
