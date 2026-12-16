@@ -41,6 +41,12 @@ namespace PastFuture.Application.Content
         public const string PasserbyMemoryText = "테스트 행인의 흐릿한 기억: 어느 벽 앞에서 잠시 걸음을 멈췄다.";
         public static readonly KnowledgeKey BookMemoryKey = new KnowledgeKey("TestMystery.Memory.Book");
         public const string BookMemoryText = "책에 남은 오래된 기억(테스트): 테스트 주민이 이 책을 천천히 넘기고 있었다. 언제였는지는 알 수 없다.";
+
+        // Afterimages (AB_003, ADR-616): what could be seen at the place of the steps above, without a reason or a time.
+        public static readonly KnowledgeKey BenchAfterimageKey = new KnowledgeKey("TestMystery.Afterimage.Bench");
+        public const string BenchAfterimageText = "과거의 잔상(테스트): 테스트 주민이 이 벤치 옆에 한동안 서 있었다.";
+        public static readonly KnowledgeKey PasserbyAfterimageKey = new KnowledgeKey("TestMystery.Afterimage.Passerby");
+        public const string PasserbyAfterimageText = "과거의 잔상(테스트): 테스트 행인이 이 벽 앞에 멈춰 서 있었다.";
         public const string SightingText = "테스트 주민이 골목 가운데 벤치 옆에 서 있었다.";
 
         /// <summary>The resident's door at the lane's south end, and the spot next to the middle bench (lane builder geometry).</summary>
@@ -90,7 +96,12 @@ namespace PastFuture.Application.Content
                 new MemoryDefinition(Resident, 1, HomeMemoryKey, HomeMemoryText),
                 new MemoryDefinition(TestShopContent.Passerby, 0, PasserbyMemoryKey, PasserbyMemoryText),
             },
-            oldMemory: new OldMemoryDefinition(Resident, BookMemoryKey, BookMemoryText, -365L * 24 * 60 * 60 * 1000));
+            oldMemory: new OldMemoryDefinition(Resident, BookMemoryKey, BookMemoryText, -365L * 24 * 60 * 60 * 1000),
+            afterimages: new[]
+            {
+                new AfterimageDefinition(Resident, 0, BenchAfterimageKey, BenchAfterimageText),
+                new AfterimageDefinition(TestShopContent.Passerby, 0, PasserbyAfterimageKey, PasserbyAfterimageText),
+            });
 
         public static ItemSpatialDefinition CreateNoteSpatial() =>
             new ItemSpatialDefinition(Note, ItemSpatialPose.At(NotePosition), NoteSize);

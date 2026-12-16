@@ -82,7 +82,7 @@ namespace PastFuture.Tests.EditMode.Endings
             var loop = session.ActiveLoop;
             loop.Simulation.SetTimeScale(1);
             if (loop.World.Abilities.Status == AbilitySelectionStatus.Completed) return;
-            Execute(loop, loop.Abilities.Select(Player, new EntityId(103)));
+            Execute(loop, loop.Abilities.Select(Player, new EntityId(106)));
             loop.Simulation.Tick(0); // the selection's lifecycle completes and the 07:00 hold is released
             Assert.That(loop.Simulation.Clock.IsHeld, Is.False);
         }

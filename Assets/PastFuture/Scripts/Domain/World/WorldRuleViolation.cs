@@ -194,5 +194,8 @@ namespace PastFuture.Domain.World
 
         /// <summary>The NPC has no unread experience (ADR-615).</summary>
         NoMemoryToRead = 78,
+
+        /// <summary>Nothing unseen that is over happened within reach (ADR-616).</summary>
+        NoAfterimageHere = 79,
     }
 }

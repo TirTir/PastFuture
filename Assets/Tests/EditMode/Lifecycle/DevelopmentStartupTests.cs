@@ -85,7 +85,7 @@ namespace PastFuture.Tests.EditMode.Lifecycle
         public void StartRoom_LetsOnlyTheImplementedAbilitiesBeChosenInThisBuild()
         {
             var playable = MainScenarioContent.CreateAbilities().Where(a => AbilityAvailability.IsPlayable(a.Id)).Select(a => a.Id.Value);
-            Assert.That(playable, Is.EqualTo(new[] { "AB_001", "AB_002", "AB_004", "AB_007", "AB_008", "AB_009" }));
+            Assert.That(playable, Is.EqualTo(new[] { "AB_001", "AB_002", "AB_003", "AB_004", "AB_007", "AB_008", "AB_009" }));
         }
 
         [Test]

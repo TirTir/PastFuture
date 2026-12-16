@@ -50,7 +50,7 @@ namespace PastFuture.Domain.Persistence
     public static class WorldSnapshot
     {
         /// <summary>Schema of <see cref="WorldSnapshotData"/>. Increase it when a field changes.</summary>
-        public const int SchemaVersion = 18;
+        public const int SchemaVersion = 19;
 
         public static WorldSnapshotData Capture(RuntimeWorldState world, IScheduledEventPayloadCodec payloads)
         {
@@ -113,6 +113,7 @@ namespace PastFuture.Domain.Persistence
                 TimeStops = TimeStopSnapshots.Capture(world.TimeStops),
                 XRay = XRaySnapshots.Capture(world.XRay),
                 MemoryReads = MemoryReadingSnapshots.Capture(world.MemoryReads),
+                Afterimages = RetrocognitionSnapshots.Capture(world.Afterimages),
                 LoopState = new LoopStateData
                 {
                     Protagonist = world.LoopState.Protagonist.Value,
@@ -240,6 +241,7 @@ namespace PastFuture.Domain.Persistence
             TimeStopSnapshots.Validate(world, errors);
             XRaySnapshots.Validate(world, errors);
             MemoryReadingSnapshots.Validate(world, errors);
+            RetrocognitionSnapshots.Validate(world, errors);
 
             foreach (var request in world.PhysicalEffects.GetAll())
             {
@@ -508,6 +510,7 @@ namespace PastFuture.Domain.Persistence
             TimeStopSnapshots.Restore(world.TimeStops, data.TimeStops);
             XRaySnapshots.Restore(world.XRay, data.XRay);
             MemoryReadingSnapshots.Restore(world.MemoryReads, data.MemoryReads);
+            RetrocognitionSnapshots.Restore(world, data.Afterimages);
 
             foreach (var npc in Require(data.Npcs, "NPCs"))
             {
@@ -963,7 +966,7 @@ namespace PastFuture.Domain.Persistence
             foreach (var activation in Concat(store.Active, store.RecentlyEnded))
             {
                 if (activation.Ability == PrecognitionOperations.Ability || activation.Ability == AerokinesisAbility.Id
-                    || activation.Ability == MemoryReadingAbility.Id)
+                    || activation.Ability == MemoryReadingAbility.Id || activation.Ability == RetrocognitionAbility.Id)
                 {
                     if (activation.IsActive || activation.EndReason != AbilityActivationEndReason.InstantUse
                         || activation.Actor != world.Abilities.Selector || world.Abilities.Selected != activation.Ability

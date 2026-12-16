@@ -70,6 +70,7 @@ namespace PastFuture.Domain.World
             TimeStops = new TimeStopStore();
             XRay = new XRayVisionStore();
             MemoryReads = new MemoryReadStore();
+            Afterimages = new AfterimageStore();
             LoopState = new LoopStateStore();
             Health = new HealthStore();
             Knowledge = new KnowledgeStore();
@@ -131,6 +132,9 @@ namespace PastFuture.Domain.World
 
         /// <summary>The NPC memories the protagonist read (AB_004, ADR-615).</summary>
         public MemoryReadStore MemoryReads { get; }
+
+        /// <summary>The past events the protagonist saw (AB_003, ADR-616).</summary>
+        public AfterimageStore Afterimages { get; }
 
         /// <summary>The protagonist and the requested termination of this loop (ADR-585).</summary>
         public LoopStateStore LoopState { get; }

@@ -209,6 +209,13 @@ namespace PastFuture.Domain.Loops
                         throw new ArgumentException("Memories must name a step of an NPC routine.", nameof(investigation));
                 }
 
+                foreach (var afterimage in investigation.Afterimages)
+                {
+                    var routine = routines.Find(r => r.Actor == afterimage.Npc);
+                    if (routine == null || afterimage.Step >= routine.Steps.Count)
+                        throw new ArgumentException("Afterimages must name a step of an NPC routine.", nameof(investigation));
+                }
+
                 if (investigation.OldMemory != null && (investigation.OldMemory.Owner == protagonist || Array.IndexOf(_initialActors, investigation.OldMemory.Owner) < 0))
                     throw new ArgumentException("The old memory must belong to another initial actor.", nameof(investigation));
             }

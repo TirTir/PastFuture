@@ -330,6 +330,165 @@ namespace PastFuture.Tests.PlayMode.Scenes
 
         private long Uses => Root.World.Activations.GetUseCount(Player, MemoryReadingAbility.Id);
 
+        private IEnumerator ChooseMirror()
+        {
+            yield return Aim(1.2f, 0.6f, new EntityId(103));
+            yield return Wait(() => Rig.GetComponent<PlayerAbilitySelection>().IsTargetPlayable, "aim at mirror");
+            PressAndRelease(_keys.eKey);
+            yield return Wait(() => Root.Loop.Lifecycle == LoopLifecycleState.Running && !Root.Simulation.Clock.IsHeld, "choose the mirror");
+            Assert.That(Root.World.Abilities.Selected, Is.EqualTo(RetrocognitionAbility.Id));
+            Root.Simulation.SetTimeScale(1);
+        }
+
+        private void Look(Vector3 from, Vector3 at)
+        {
+            var feet = new WorldPosition(from.x, from.y, from.z);
+            Rig.RestoreWorldPose(PlayerPose.At(feet));
+            var direction = at - Rig.GetComponentInChildren<Camera>().transform.position;
+            var yaw = Mathf.Repeat(Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg, 360);
+            var pitch = -Mathf.Atan2(direction.y, new Vector2(direction.x, direction.z).magnitude) * Mathf.Rad2Deg;
+            Rig.RestoreWorldPose(PlayerPose.At(feet, yaw, pitch));
+        }
+
+        private static Color CentrePixel(RenderTexture source)
+        {
+            var previous = RenderTexture.active;
+            RenderTexture.active = source;
+            var copy = new Texture2D(source.width, source.height, TextureFormat.RGBA32, false);
+            copy.ReadPixels(new Rect(0, 0, source.width, source.height), 0, 0);
+            copy.Apply();
+            RenderTexture.active = previous;
+            var color = copy.GetPixel(source.width / 2, source.height / 2);
+            Object.Destroy(copy);
+            return color;
+        }
+
+        private static float Difference(Color a, Color b) => Mathf.Abs(a.r - b.r) + Mathf.Abs(a.g - b.g) + Mathf.Abs(a.b - b.b);
+
+        private static IEnumerator Frames(int count)
+        {
+            for (var i = 0; i < count; i++) yield return null;
+        }
+
+        private long PastUses => Root.World.Activations.GetUseCount(Player, RetrocognitionAbility.Id);
+
+        /// <summary>Handover UNITY_T029 "AB_003 → 과거 변경 없음" (ADR-616).</summary>
+        [UnityTest]
+        public IEnumerator UNITY_T029_MirrorFKey_DrawsWhoStoodHere_WithoutChangingThePast_AndTheNotebookKeepsIt()
+        {
+            yield return StartMain();
+            yield return ChooseMirror();
+            var past = Rig.GetComponent<PlayerRetrocognition>();
+            yield return Wait(() => past.LastNotice?.Contains("거울의 잔상") == true && past.Drawn.Count == 1, "own afterimage");
+            Assert.That(past.Drawn.Single(), Is.EqualTo(Root.Loop.Definition.PlayerStart.Position));
+            Assert.That(PastUses, Is.Zero);
+
+            yield return WalkOut();
+            yield return Advance(GameTime.At(1, 7, 15));
+            Assert.That(past.Drawn, Is.Empty);
+            var bench = TestMysteryContent.BenchSpot;
+            var from = new Vector3(-0.5f, 0.05f, bench.Z);
+            var body = new Vector3(bench.X, 1f, bench.Z);
+            Look(from, body);
+            yield return Frames(3);
+            PressAndRelease(_keys.fKey);
+            yield return Wait(() => past.LastNotice.Contains("새로 떠오르는 과거가 없습니다"), "the resident is still there");
+            Assert.That(PastUses, Is.Zero);
+
+            yield return Advance(GameTime.At(1, 7, 32));
+            Look(from, body);
+            Root.World.Npcs.TryGet(TestMysteryContent.Resident, out var resident);
+            var camera = Rig.GetComponentInChildren<Camera>();
+            var target = new RenderTexture(160, 90, 24);
+            camera.targetTexture = target;
+            try
+            {
+                yield return Frames(4);
+                var before = CentrePixel(target);
+                PressAndRelease(_keys.fKey);
+                yield return Wait(() => past.LastNotice.Contains(TestMysteryContent.BenchAfterimageText) && past.Drawn.Count == 1, "afterimage");
+                Assert.That(past.Drawn.Single(), Is.EqualTo(bench));
+                yield return Frames(4);
+                var during = CentrePixel(target);
+                Assert.That(Difference(before, during), Is.GreaterThan(0.08f), $"Nothing was drawn: {before} → {during}.");
+                var shape = GameObject.Find("Afterimage").GetComponent<MeshFilter>().sharedMesh;
+                Assert.That(shape.colors32.Length, Is.EqualTo(shape.vertexCount), "Without vertex colours the shader may draw nothing.");
+                Assert.That(PastUses, Is.EqualTo(1));
+                Assert.That(Root.World.Npcs.TryGet(TestMysteryContent.Resident, out var after) && ReferenceEquals(after, resident), Is.True, "The resident is unchanged.");
+
+                // A wall or anything in front hides the figure like a real person.
+                var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                wall.transform.position = new Vector3(bench.X - 0.8f, 1f, bench.Z);
+                wall.transform.localScale = new Vector3(0.05f, 3f, 3f);
+                yield return Frames(4);
+                var covered = CentrePixel(target);
+                Root.Simulation.SetTimeScale(1000);
+                yield return Wait(() => past.Drawn.Count == 0, "afterimage fades");
+                Root.Simulation.SetTimeScale(1);
+                yield return Frames(4);
+                Assert.That(Difference(covered, CentrePixel(target)), Is.LessThan(0.03f), "The figure showed through the wall.");
+                Object.Destroy(wall);
+                yield return Frames(4);
+                Assert.That(Difference(before, CentrePixel(target)), Is.LessThan(0.03f), "The figure is gone.");
+            }
+            finally
+            {
+                camera.targetTexture = null;
+                target.Release();
+                Object.Destroy(target);
+            }
+
+            PressAndRelease(_keys.fKey);
+            yield return Wait(() => past.LastNotice.Contains("새로 떠오르는 과거가 없습니다"), "nothing left");
+            yield return OpenNotebook();
+            var sources = Labels("information-source");
+            var seen = Labels("information-value").Where((_, i) => sources[i].Contains("과거의 잔상 · 현재 목격 아님"));
+            Assert.That(seen, Is.EqualTo(new[] { TestMysteryContent.BenchAfterimageText }));
+            yield return CloseNotebook();
+        }
+
+        [UnityTest]
+        public IEnumerator Afterimage_WaitsInTheNotebook_SurvivesF5F8_AndF9StartsWithoutIt()
+        {
+            yield return StartMain();
+            yield return ChooseMirror();
+            yield return WalkOut();
+            yield return Advance(GameTime.At(1, 7, 32));
+            var bench = TestMysteryContent.BenchSpot;
+            Look(new Vector3(-0.5f, 0.05f, bench.Z), new Vector3(bench.X, 1f, bench.Z));
+            yield return Frames(3);
+            PressAndRelease(_keys.fKey);
+            var past = Rig.GetComponent<PlayerRetrocognition>();
+            yield return Wait(() => past.Drawn.Count == 1, "afterimage");
+            var notices = past.NoticeSequence;
+            yield return OpenNotebook();
+            Assert.That(past.Drawn, Is.Empty, "Not drawn while paused.");
+            PressAndRelease(_keys.fKey);
+            yield return Frames(3);
+            yield return CloseNotebook();
+            yield return Wait(() => past.Drawn.Count == 1, "the afterimage continues");
+            Assert.That(past.NoticeSequence, Is.EqualTo(notices), "F does nothing in the notebook.");
+
+            yield return Checkpoint();
+            past = Rig.GetComponent<PlayerRetrocognition>();
+            yield return Wait(() => past.Drawn.Count == 1, "still visible after loading");
+            Assert.That(past.LastNotice, Is.Null, "A loaded afterimage is not announced again.");
+            Assert.That(PastUses, Is.EqualTo(1));
+
+            var oldRig = Rig;
+            PressAndRelease(_keys.f9Key);
+            yield return Wait(() => Root.Loop.Id.Sequence == 2 && Ready && Rig != oldRig, "next loop", 20);
+            yield return null;
+            Assert.That(Rig.GetComponent<PlayerRetrocognition>().Drawn, Is.Empty);
+            Assert.That(Root.World.Afterimages.Seen, Is.Empty);
+            yield return OpenNotebook();
+            Assert.That(Labels("information-value"), Is.Empty);
+            Click("tab-past");
+            yield return null;
+            Assert.That(Labels("information-value"), Has.Member(TestMysteryContent.BenchAfterimageText));
+            yield return CloseNotebook();
+        }
+
         private IEnumerator InvestigateAndLink()
         {
             yield return Read();

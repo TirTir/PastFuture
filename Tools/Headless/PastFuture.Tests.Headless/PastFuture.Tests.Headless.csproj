@@ -11,6 +11,7 @@
     <Compile Include="../../../Assets/Tests/EditMode/Abilities/TimeControlTests.cs" Link="TimeControlTests.cs" />
     <Compile Include="../../../Assets/Tests/EditMode/Abilities/XRayTests.cs" Link="XRayTests.cs" />
     <Compile Include="../../../Assets/Tests/EditMode/Abilities/MemoryReadingTests.cs" Link="MemoryReadingTests.cs" />
+    <Compile Include="../../../Assets/Tests/EditMode/Abilities/RetrocognitionTests.cs" Link="RetrocognitionTests.cs" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
     <PackageReference Include="NUnit" Version="4.6.1" />
     <PackageReference Include="NUnit3TestAdapter" Version="6.3.1" />

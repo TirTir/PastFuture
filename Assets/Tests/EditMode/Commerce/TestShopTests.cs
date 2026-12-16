@@ -76,7 +76,7 @@ namespace PastFuture.Tests.EditMode.Commerce
             var loop = session.ActiveLoop;
             loop.Simulation.SetTimeScale(1);
             if (loop.World.Abilities.Status == AbilitySelectionStatus.Completed) return;
-            Execute(loop, loop.Abilities.Select(Player, new EntityId(103)));
+            Execute(loop, loop.Abilities.Select(Player, new EntityId(106)));
         }
 
         private static CommandReceipt Execute(LoopRuntime loop, CommandSubmission submission, bool success = true)
@@ -135,7 +135,7 @@ namespace PastFuture.Tests.EditMode.Commerce
 
         [Test] public void Content_UsesTestIds_AndTheInitialWorldHasTheOpeningMoneyAndOneUnsoldProduct()
         {
-            Assert.That(MainScenarioContent.Version, Is.EqualTo(new ContentVersion("PastFuture.Main", 12)));
+            Assert.That(MainScenarioContent.Version, Is.EqualTo(new ContentVersion("PastFuture.Main", 13)));
             foreach (var id in new[] { Keeper, TestShopContent.Passerby, Product })
                 Assert.That(EntityIdRanges.Classify(id), Is.EqualTo(EntityIdRange.TestFixture));
             Assert.That(Loop.Definition.Npcs.Count, Is.EqualTo(3));

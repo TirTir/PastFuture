@@ -31,6 +31,7 @@ namespace PastFuture.Application.Content
     /// and product 900512, the same approved TestFixture exception.
     /// Version 7 (ADR-607) schedules the test accident at Day 2 19:00 (<see cref="TestAccidentContent"/>, not EVT_010) and
     /// lets the keeper attend on Days 1~7 with one wage per game day.
+    /// Version 13 (ADR-616) enables the mirror and adds the afterimages of the test resident and passerby (TestFixture).
     /// Version 12 (ADR-615) enables the book and adds the readable memories of the test resident and passerby (TestFixture).
     /// Version 11 (ADR-614) enables the glasses, and the passerby waiting behind the room wall can be seen (TestFixture).
     /// Version 10 (ADR-613) enables the clock: stopping one object's time and its initial effect.
@@ -43,7 +44,7 @@ namespace PastFuture.Application.Content
         public const string ScenarioId = "PastFuture.Main";
         public const string LoopDefinitionId = "Loop.Main";
 
-        public static readonly ContentVersion Version = new ContentVersion(ScenarioId, 12);
+        public static readonly ContentVersion Version = new ContentVersion(ScenarioId, 13);
 
         public static readonly EntityId Protagonist = new EntityId(1);
 

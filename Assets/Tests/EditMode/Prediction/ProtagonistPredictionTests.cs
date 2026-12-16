@@ -157,8 +157,8 @@ namespace PastFuture.Tests.EditMode.Prediction
         {
             var session = Start(MainScenarioContent.CreateSessionDefinition());
             var loop = session.ActiveLoop;
-            // Logical fixture choice only: AB_003 has no initial request; this does not expose it in the UI.
-            Execute(loop, loop.Abilities.Select(loop.Protagonist, new EntityId(103)));
+            // Logical fixture choice only: AB_006 has no initial request; this does not expose it in the UI.
+            Execute(loop, loop.Abilities.Select(loop.Protagonist, new EntityId(106)));
             MoveMainPlayer(loop, new WorldPosition(0, 0, -10));
             RunTo(loop, GameTime.At(1, 7, 2));
             var before = Fingerprint(session);

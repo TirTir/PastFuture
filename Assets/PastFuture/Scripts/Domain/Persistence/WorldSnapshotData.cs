@@ -39,6 +39,7 @@ namespace PastFuture.Domain.Persistence
         public TimeStopStoreData TimeStops { get; set; }
         public XRayStoreData XRay { get; set; }
         public MemoryReadStoreData MemoryReads { get; set; }
+        public AfterimageStoreData Afterimages { get; set; }
 
         public LoopStateData LoopState { get; set; }
 

@@ -34,7 +34,7 @@ namespace PastFuture.Tests.EditMode.Abilities
             var abilities = MainScenarioContent.CreateAbilities();
             Assert.That(abilities.Select(a => a.SelectionItem.Value), Is.EqualTo(Enumerable.Range(101, 9).Select(i => (long)i)));
             Assert.That(abilities.Select(a => a.SelectionItemMass.HasValue ? a.SelectionItemMass.Value.Grams : 0L), Is.EqualTo(ExpectedGrams));
-            Assert.That(MainScenarioContent.Version, Is.EqualTo(new ContentVersion("PastFuture.Main", 12)));
+            Assert.That(MainScenarioContent.Version, Is.EqualTo(new ContentVersion("PastFuture.Main", 13)));
             Assert.That(abilities.All(a => a.SelectionItemMass.Value.Grams <= TelekinesisAbility.DefaultMaxMass.Grams), Is.True,
                 "Every start-room object is light enough for telekinesis (5 kg).");
         }
@@ -81,11 +81,11 @@ namespace PastFuture.Tests.EditMode.Abilities
         {
             // The start room refuses unimplemented abilities in its view only (AbilityAvailability); the rule is unchanged.
             _loop = Start(MainScenarioContent.CreateSessionDefinition());
-            _loop.Abilities.Select(_loop.Protagonist, new EntityId(103));
+            _loop.Abilities.Select(_loop.Protagonist, new EntityId(106));
             _loop.Simulation.Tick(0);
             _loop.Simulation.Tick(0);
 
-            Assert.That(_loop.World.Abilities.Selected, Is.EqualTo(new AbilityId("AB_003")));
+            Assert.That(_loop.World.Abilities.Selected, Is.EqualTo(new AbilityId("AB_006")));
             Assert.That(_loop.World.Abilities.Status, Is.EqualTo(AbilitySelectionStatus.Completed));
             Assert.That(_loop.World.Abilities.InitialEffectOutcome, Is.EqualTo(InitialAbilityEffectOutcome.NoEffectDefined));
         }

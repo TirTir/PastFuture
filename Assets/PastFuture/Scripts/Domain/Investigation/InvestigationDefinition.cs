@@ -115,14 +115,34 @@ namespace PastFuture.Domain.Investigation
         public long OccurrenceTime { get; }
     }
 
-    /// <summary>The loop's investigation content (ADR-605, ADR-615): documents, testimonies, sightings, memories and the provisional reach.</summary>
+    /// <summary>
+    /// The afterimage one routine step of an NPC leaves at its place (AB_003, ADR-616): what could be seen there, without a
+    /// reason or an exact time. It exists only after the NPC actually arrived and left.
+    /// </summary>
+    public sealed class AfterimageDefinition
+    {
+        public AfterimageDefinition(EntityId npc, int step, KnowledgeKey key, string text)
+        {
+            if (!npc.IsValid || step < 0 || !key.IsValid || string.IsNullOrEmpty(text))
+                throw new ArgumentException("Invalid afterimage definition.");
+            Npc = npc; Step = step; Key = key; Text = text;
+        }
+
+        public EntityId Npc { get; }
+        public int Step { get; }
+        public KnowledgeKey Key { get; }
+        public string Text { get; }
+    }
+
+    /// <summary>The loop's investigation content (ADR-605, ADR-615, ADR-616): documents, testimonies, sightings, memories, afterimages and the provisional reach.</summary>
     public sealed class InvestigationDefinition
     {
         /// <summary>Provisional reach of talking and reading, metres (same as the start-room choice distance, ADR-601).</summary>
         public const float DefaultReach = 2.5f;
 
         public InvestigationDefinition(IEnumerable<DocumentDefinition> documents, IEnumerable<TestimonyDefinition> testimonies,
-            IEnumerable<SightingDefinition> sightings, float reach = DefaultReach, IEnumerable<MemoryDefinition> memories = null, OldMemoryDefinition oldMemory = null)
+            IEnumerable<SightingDefinition> sightings, float reach = DefaultReach, IEnumerable<MemoryDefinition> memories = null, OldMemoryDefinition oldMemory = null,
+            IEnumerable<AfterimageDefinition> afterimages = null)
         {
             var docs = Copy(documents); var talks = Copy(testimonies); var seen = Copy(sightings);
             if (!(reach > 0) || float.IsInfinity(reach)) throw new ArgumentException("Invalid reach.");
@@ -135,6 +155,9 @@ namespace PastFuture.Domain.Investigation
             var recalled = Copy(memories); var remembered = new HashSet<(EntityId, int)>();
             foreach (var m in recalled) if (!remembered.Add((m.Npc, m.Step)) || !keys.Add(m.Key)) throw new ArgumentException("Duplicate memory.");
             if (oldMemory != null && !keys.Add(oldMemory.Key)) throw new ArgumentException("Duplicate memory.");
+            var past = Copy(afterimages); var places = new HashSet<(EntityId, int)>();
+            foreach (var a in past) if (!places.Add((a.Npc, a.Step)) || !keys.Add(a.Key)) throw new ArgumentException("Duplicate afterimage.");
+            Afterimages = past.AsReadOnly();
             Memories = recalled.AsReadOnly(); OldMemory = oldMemory;
             docs.Sort((a, b) => a.Item.CompareTo(b.Item)); talks.Sort((a, b) => a.Npc.CompareTo(b.Npc));
             seen.Sort((a, b) => a.Npc != b.Npc ? a.Npc.CompareTo(b.Npc) : a.Step.CompareTo(b.Step));
@@ -146,6 +169,7 @@ namespace PastFuture.Domain.Investigation
         public IReadOnlyList<SightingDefinition> Sightings { get; }
         public float Reach { get; }
         public IReadOnlyList<MemoryDefinition> Memories { get; }
+        public IReadOnlyList<AfterimageDefinition> Afterimages { get; }
 
         /// <summary>Null when the content has none.</summary>
         public OldMemoryDefinition OldMemory { get; }
@@ -155,6 +179,8 @@ namespace PastFuture.Domain.Investigation
         public TestimonyDefinition FindTestimony(EntityId npc) { foreach (var t in Testimonies) if (t.Npc == npc) return t; return null; }
 
         public MemoryDefinition FindMemory(EntityId npc, int step) { foreach (var m in Memories) if (m.Npc == npc && m.Step == step) return m; return null; }
+
+        public AfterimageDefinition FindAfterimage(EntityId npc, int step) { foreach (var a in Afterimages) if (a.Npc == npc && a.Step == step) return a; return null; }
 
         private static List<T> Copy<T>(IEnumerable<T> source) where T : class
         {

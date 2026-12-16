@@ -171,6 +171,8 @@ namespace PastFuture.Bootstrap
                     xray.Initialize(_root.Loop.XRay, _root.EntityPresentations, _root.GameplayPause);
                     var memory = panel.GetComponent<PlayerMemoryReading>() ?? panel.gameObject.AddComponent<PlayerMemoryReading>();
                     memory.Initialize(_root.Loop.MemoryReading, _root.GameplayPause);
+                    var past = panel.GetComponent<PlayerRetrocognition>() ?? panel.gameObject.AddComponent<PlayerRetrocognition>();
+                    past.Initialize(_root.Loop.Retrocognition, _root.GameplayPause);
                     panel.Initialize(_root.Notebook, new PastFuture.Application.Knowledge.PlayerHudReader(_root.Loop, _root.Items, _root.Telekinesis));
                 }
 
