@@ -220,8 +220,9 @@ namespace PastFuture.Domain.Abilities
 
             internal override WorldRuleViolation Apply(RuntimeWorldState world, WorldOperationContext context)
             {
-                // A time stop has its own end, which also gives the object its motion back (ADR-613).
-                if (!world.Activations.TryGetActive(_activationId, out var activation) || activation.Ability == TimeControlAbility.Id)
+                // A time stop and an x-ray sight have their own ends (ADR-613, ADR-614).
+                if (!world.Activations.TryGetActive(_activationId, out var activation) || activation.Ability == TimeControlAbility.Id
+                    || activation.Ability == XRayAbility.Id)
                 {
                     return WorldRuleViolation.UnknownActivation;
                 }

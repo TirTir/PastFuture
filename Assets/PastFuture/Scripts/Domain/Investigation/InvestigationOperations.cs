@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using PastFuture.Domain.Abilities;
 using PastFuture.Domain.Entities;
 using PastFuture.Domain.Items;
 using PastFuture.Domain.Knowledge;
@@ -44,7 +45,13 @@ namespace PastFuture.Domain.Investigation
             if (!world.Npcs.TryGet(sighting.Npc, out var npc) || npc.StepIndex != sighting.Step || npc.Status != NpcRoutineStatus.Acting) return false;
             if (!TryGetPlayerPosition(world, protagonist, out var player)) return false;
             var profile = sighting.Profile;
-            return profile.CanSee(profile.Eye(player), profile.Body(npc.PositionAt(time)));
+            var eye = profile.Eye(player);
+            var body = profile.Body(npc.PositionAt(time));
+            if (profile.CanSee(eye, body)) return true;
+
+            // AB_002 only thins the obstacles: the sighting's own distance still applies (ADR-614).
+            return world.XRay.IsActiveFor(protagonist, time) && eye.DistanceTo(body) <= profile.Radius
+                && XRayAbility.SeesThrough(eye, body, profile.Occluders);
         }
 
         private static float Horizontal(WorldPosition a, WorldPosition b)

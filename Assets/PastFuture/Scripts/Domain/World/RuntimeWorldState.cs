@@ -68,6 +68,7 @@ namespace PastFuture.Domain.World
             PhysicalEffects = new PhysicalEffectStore();
             Wind = new WindBurstStore();
             TimeStops = new TimeStopStore();
+            XRay = new XRayVisionStore();
             LoopState = new LoopStateStore();
             Health = new HealthStore();
             Knowledge = new KnowledgeStore();
@@ -123,6 +124,9 @@ namespace PastFuture.Domain.World
 
         /// <summary>The one object whose own time is stopped (AB_001, ADR-613).</summary>
         public TimeStopStore TimeStops { get; }
+
+        /// <summary>The protagonist's running x-ray sight (AB_002, ADR-614).</summary>
+        public XRayVisionStore XRay { get; }
 
         /// <summary>The protagonist and the requested termination of this loop (ADR-585).</summary>
         public LoopStateStore LoopState { get; }

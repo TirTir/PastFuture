@@ -68,6 +68,7 @@ namespace PastFuture.Domain.World
         WindRequested = 42,
         WindResolved = 43,
         TimeStopChanged = 44,
+        XRayVisionChanged = 45,
     }
 
     /// <summary>

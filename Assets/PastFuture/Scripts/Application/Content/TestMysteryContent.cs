@@ -29,6 +29,8 @@ namespace PastFuture.Application.Content
         public static readonly KnowledgeKey SightingKey = new KnowledgeKey("TestMystery.Sighting.Bench");
         public const string NoteText = "07:15, 골목 가운데 벤치에서 기다릴게. — 테스트 주민";
         public const string TestimonyText = "테스트 주민: \"07:10부터 07:30까지 집 밖으로 나가지 않았어요.\"";
+        public static readonly KnowledgeKey PasserbyKey = new KnowledgeKey("TestMystery.Sighting.Passerby");
+        public const string PasserbyText = "테스트 행인이 시작 방 벽 바로 바깥에 서 있었다.";
         public const string SightingText = "테스트 주민이 골목 가운데 벤치 옆에 서 있었다.";
 
         /// <summary>The resident's door at the lane's south end, and the spot next to the middle bench (lane builder geometry).</summary>
@@ -52,6 +54,12 @@ namespace PastFuture.Application.Content
         /// <summary>Sighting rule: the ADR-600 radius/eye/body values; no rescue credit is involved.</summary>
         public static PerceptionProfile SightingProfile => new PerceptionProfile(15f, 1.6f, 1.0f, Occluders, 0);
 
+        /// <summary>
+        /// The passerby's stop just outside the room (07:08~07:18), recognised only from close by: in the open, or from the
+        /// room through its wall with AB_002 (ADR-614).
+        /// </summary>
+        public static PerceptionProfile PasserbyProfile => new PerceptionProfile(4f, 1.6f, 1.0f, Occluders, 0);
+
         public static NpcRoutineDefinition CreateRoutine() => new NpcRoutineDefinition("TestMystery.Resident", Resident, Home, new[]
         {
             new NpcRoutineStep("TestMystery.WaitAtBench", LeavesHome, BenchSpot, new GameDuration(60_000), LeavesBench - (LeavesHome + new GameDuration(60_000))),
@@ -61,7 +69,11 @@ namespace PastFuture.Application.Content
         public static InvestigationDefinition CreateInvestigation() => new InvestigationDefinition(
             new[] { new DocumentDefinition(NoteEvidenceId, NoteName, Note, NoteMass, Resident, NoteKey, NoteText, -10L * 60 * 60 * 1000) },
             new[] { new TestimonyDefinition(Resident, TestimonyKey, TestimonyText, KnowledgeTemporalScope.CurrentLoop, LeavesHome.Milliseconds, AnswersFrom) },
-            new[] { new SightingDefinition(Resident, 0, SightingKey, SightingText, SightingProfile) });
+            new[]
+            {
+                new SightingDefinition(Resident, 0, SightingKey, SightingText, SightingProfile),
+                new SightingDefinition(TestShopContent.Passerby, 0, PasserbyKey, PasserbyText, PasserbyProfile),
+            });
 
         public static ItemSpatialDefinition CreateNoteSpatial() =>
             new ItemSpatialDefinition(Note, ItemSpatialPose.At(NotePosition), NoteSize);

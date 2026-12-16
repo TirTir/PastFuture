@@ -36,9 +36,13 @@ namespace PastFuture.Domain.Perception
         public WorldPosition Max { get; }
 
         /// <summary>True when the closed segment from <paramref name="a"/> to <paramref name="b"/> touches the box (slab test).</summary>
-        public bool Blocks(WorldPosition a, WorldPosition b)
+        public bool Blocks(WorldPosition a, WorldPosition b) => TryIntersect(a, b, out _, out _);
+
+        /// <summary>The part of the segment inside the box, as fractions of its length (0 at <paramref name="a"/>).</summary>
+        public bool TryIntersect(WorldPosition a, WorldPosition b, out double t0, out double t1)
         {
-            double t0 = 0, t1 = 1;
+            t0 = 0;
+            t1 = 1;
             return Slab(a.X, b.X, Min.X, Max.X, ref t0, ref t1) && Slab(a.Y, b.Y, Min.Y, Max.Y, ref t0, ref t1)
                 && Slab(a.Z, b.Z, Min.Z, Max.Z, ref t0, ref t1);
         }

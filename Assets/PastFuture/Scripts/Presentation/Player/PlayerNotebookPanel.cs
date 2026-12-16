@@ -25,6 +25,8 @@ namespace PastFuture.Presentation.Player
         private string _lastWindNotice;
         private PlayerTimeControl _timeControl;
         private int _lastTimeNotice;
+        private PlayerXRay _xray;
+        private int _lastXRayNotice;
         private PlayerInvestigation _investigation;
         private int _lastInvestigationNotice;
         private int _lastShopNotice;
@@ -59,7 +61,7 @@ namespace PastFuture.Presentation.Player
             Release(); _service = service; _hud = hud; _lastEndingCount = hud.EndingCount;
             _rig = GetComponent<FirstPersonPlayerRig>(); _loops = GetComponent<PlayerLoopControls>();
             _selection = GetComponent<PlayerAbilitySelection>(); _items = GetComponent<PlayerItemInteraction>();
-            _telekinesis = GetComponent<PlayerTelekinesis>(); _wind = GetComponent<PlayerAerokinesis>(); _timeControl = GetComponent<PlayerTimeControl>(); _investigation = GetComponent<PlayerInvestigation>(); _camera = GetComponentInChildren<UnityEngine.Camera>(true).transform;
+            _telekinesis = GetComponent<PlayerTelekinesis>(); _wind = GetComponent<PlayerAerokinesis>(); _timeControl = GetComponent<PlayerTimeControl>(); _xray = GetComponent<PlayerXRay>(); _investigation = GetComponent<PlayerInvestigation>(); _camera = GetComponentInChildren<UnityEngine.Camera>(true).transform;
             _binding = service.Bind(() => _rig != null && _rig.isActiveAndEnabled && !_rig.IsStreamingInputBlocked
                 && _hud.IsActive && (_loops == null || !_loops.IsAskingToRestart));
             EnsureDocument();
@@ -203,6 +205,8 @@ namespace PastFuture.Presentation.Player
             { _lastWindNotice = _wind.NoticeText; Notice(_lastWindNotice); }
             if (_timeControl != null && _timeControl.NoticeSequence != _lastTimeNotice)
             { _lastTimeNotice = _timeControl.NoticeSequence; Notice(_timeControl.LastNotice); }
+            if (_xray != null && _xray.NoticeSequence != _lastXRayNotice)
+            { _lastXRayNotice = _xray.NoticeSequence; Notice(_xray.LastNotice); }
             if (_telekinesis?.LastReceipt != null && !ReferenceEquals(_lastTelekinesisReceipt, _telekinesis.LastReceipt))
             { _lastTelekinesisReceipt = _telekinesis.LastReceipt; Notice(_telekinesis.LastReceipt.IsCompleted ? "염력 조작 변경 완료" : "현재 염력을 사용할 수 없습니다."); }
             if (_investigation != null && _investigation.NoticeSequence != _lastInvestigationNotice)

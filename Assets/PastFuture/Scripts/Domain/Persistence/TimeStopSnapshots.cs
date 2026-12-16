@@ -112,9 +112,9 @@ namespace PastFuture.Domain.Persistence
                 var elapsed = activation.EndReason == AbilityActivationEndReason.DurationElapsed;
                 if (activation.Ability != TimeControlAbility.Id)
                 {
-                    if (elapsed)
+                    if (elapsed && activation.Ability != XRayAbility.Id)
                     {
-                        errors.Add($"Activation {activation.Id} uses the time stop's end reason.");
+                        errors.Add($"Activation {activation.Id} uses the end reason of an ability with a duration.");
                     }
 
                     continue;

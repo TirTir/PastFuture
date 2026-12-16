@@ -52,7 +52,7 @@ namespace PastFuture.Tests.EditMode.Streaming
 
         [Test]public void InitialDefinitions_SeedNineSpatialItemsWithoutInventingOtherFixturePositions()
         {
-            Assert.That(Loop.World.Items.SpatialItems.Count,Is.EqualTo(11));Assert.That(MainScenarioContent.Version.Version,Is.EqualTo(10));
+            Assert.That(Loop.World.Items.SpatialItems.Count,Is.EqualTo(11));Assert.That(MainScenarioContent.Version.Version,Is.EqualTo(11));
             Assert.That(InitialWorldBuilder.Validate(Loop.World,_session.Definition),Is.Empty);
             using var other=SessionRuntime.CreateNew(NpcRoutineTestContent.CreateSession());other.StartFirstLoop();
             Assert.That(other.ActiveLoop.World.Items.SpatialItems,Is.Empty);

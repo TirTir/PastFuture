@@ -28,7 +28,7 @@ namespace PastFuture.Domain.Abilities
         /// <summary>An approved one-shot use ended; this does not guarantee a forecast or physical outcome (ADR-610·612).</summary>
         InstantUse = 4,
 
-        /// <summary>The use lasted its full game time (AB_001, ADR-613).</summary>
+        /// <summary>The use lasted its full game time (AB_001, ADR-613; AB_002, ADR-614).</summary>
         DurationElapsed = 5,
     }
 

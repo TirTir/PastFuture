@@ -167,6 +167,8 @@ namespace PastFuture.Bootstrap
                     wind.Initialize(_root.Loop.Aerokinesis, _root.EntityPresentations, _root.GameplayPause);
                     var timeControl = panel.GetComponent<PlayerTimeControl>() ?? panel.gameObject.AddComponent<PlayerTimeControl>();
                     timeControl.Initialize(_root.Loop.TimeControl, _root.EntityPresentations, _root.GameplayPause);
+                    var xray = panel.GetComponent<PlayerXRay>() ?? panel.gameObject.AddComponent<PlayerXRay>();
+                    xray.Initialize(_root.Loop.XRay, _root.EntityPresentations, _root.GameplayPause);
                     panel.Initialize(_root.Notebook, new PastFuture.Application.Knowledge.PlayerHudReader(_root.Loop, _root.Items, _root.Telekinesis));
                 }
 

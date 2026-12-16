@@ -570,6 +570,161 @@ namespace PastFuture.Tests.PlayMode.Scenes
             Assert.That(ItemViewOf(Book).IsTimeStopped, Is.False);
         }
 
+        [UnityTest]
+        public IEnumerator GlassesChoice_ShowsHiddenThingsForAMoment_WithoutCountingAUse()
+        {
+            yield return ChooseGlasses();
+            var view = _rig.GetComponent<PlayerXRay>();
+            Assert.That(_root.Loop.XRay.Active.IsInitial, Is.True);
+            yield return WaitSeconds(() => view.LastNotice != null, 5);
+            Assert.That(view.LastNotice, Does.Contain("첫 투시"));
+            PressAndRelease(_keyboard.fKey);
+            yield return new UnityEngine.WaitForSeconds(0.2f);
+            Assert.That(_root.Loop.XRay.Active?.IsInitial, Is.True);
+
+            AdvanceLogicalTimeTo(_root.Simulation.Now + XRayAbility.InitialDuration);
+            yield return WaitSeconds(() => view.LastNotice.Contains("끝났습니다"), 5);
+            Assert.That(view.LastNotice, Does.Contain("끝났습니다"));
+            Assert.That(view.Outlined, Is.Empty);
+            Assert.That(XRayUses(), Is.Zero);
+        }
+
+        /// <summary>Handover UNITY_T028 "AB_002 → 허용 정보만 표시": the silhouette behind the wall, and nothing in plain view.</summary>
+        [UnityTest]
+        public IEnumerator UNITY_T028_GlassesFKey_DrawsOnlyWhatTheThinWallHides_AndThePasserbyIsWitnessed()
+        {
+            yield return ChooseGlasses();
+            AdvanceLogicalTimeTo(PastFuture.Domain.Time.GameTime.At(1, 7, 9));
+            yield return FaceWall();
+            var view = _rig.GetComponent<PlayerXRay>();
+            var passerby = TestShopContent.Passerby;
+            yield return WaitSeconds(() => _root.EntityPresentations.TryGetPresentation(passerby, out _), 10);
+            Assert.That(_root.EntityPresentations.TryGetPresentation(passerby, out _), Is.True);
+            Assert.That(view.Outlined, Is.Empty);
+            Assert.That(_root.World.Investigation.Sightings.Count, Is.Zero);
+
+            var camera = _rig.GetComponentInChildren<UnityEngine.Camera>();
+            var target = new UnityEngine.RenderTexture(160, 90, 24);
+            camera.targetTexture = target;
+            try
+            {
+                for (var i = 0; i < 3; i++) yield return null;
+                var point = camera.WorldToViewportPoint(new UnityEngine.Vector3(1.2f, 1f, -5f));
+                var before = PixelAt(target, point);
+
+                PressAndRelease(_keyboard.fKey);
+                yield return WaitSeconds(() => view.Outlined.Contains(passerby), 5);
+                Assert.That(view.Outlined, Has.Member(passerby));
+                Assert.That(view.Outlined, Has.No.Member(Book), "In plain view from here.");
+                for (var i = 0; i < 3; i++) yield return null;
+                var during = PixelAt(target, point);
+                Assert.That(during.r - before.r, Is.GreaterThan(0.05f), $"Nothing was drawn over the wall: {before} → {during}.");
+
+                yield return WaitSeconds(() => _root.World.Investigation.Sightings.Count == 1, 5);
+                Assert.That(_root.World.Investigation.Sightings.Single().Npc, Is.EqualTo(passerby));
+                var known = _root.Loop.Knowledge.ForActor(Protagonist).Reader.GetAll();
+                Assert.That(known.Select(k => k.Key), Is.EqualTo(new[] { TestMysteryContent.PasserbyKey }));
+
+                PressAndRelease(_keyboard.fKey);
+                yield return WaitSeconds(() => _root.Loop.XRay.Active == null && view.Outlined.Count == 0, 5);
+                Assert.That(view.Outlined, Is.Empty);
+                for (var i = 0; i < 3; i++) yield return null;
+                Assert.That(PixelAt(target, point).r, Is.EqualTo(before.r).Within(0.02f));
+                Assert.That(XRayUses(), Is.EqualTo(1));
+            }
+            finally
+            {
+                camera.targetTexture = null;
+                target.Release();
+                UnityEngine.Object.Destroy(target);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator GlassesSight_WaitsInTheNotebook_SurvivesF5F8_AndF9StartsWithoutIt()
+        {
+            yield return ChooseGlasses();
+            AdvanceLogicalTimeTo(PastFuture.Domain.Time.GameTime.At(1, 7, 9));
+            yield return FaceWall();
+            PressAndRelease(_keyboard.fKey);
+            yield return WaitSeconds(() => _root.Loop.XRay.Active != null, 5);
+            Assert.That(_root.Loop.XRay.Active?.IsInitial, Is.False);
+            yield return WaitSeconds(() => _rig.GetComponent<PlayerXRay>().Outlined.Contains(TestShopContent.Passerby), 10);
+            Assert.That(_rig.GetComponent<PlayerXRay>().Outlined, Has.Member(TestShopContent.Passerby));
+
+            PressAndRelease(_keyboard.jKey);
+            yield return WaitSeconds(() => _rig.GetComponent<PlayerNotebookPanel>().IsOpen, 5);
+            yield return null;
+            var remaining = _root.Loop.XRay.Remaining;
+            PressAndRelease(_keyboard.fKey);
+            yield return new UnityEngine.WaitForSeconds(0.3f);
+            Assert.That(_root.Loop.XRay.Remaining, Is.EqualTo(remaining));
+            Assert.That(_rig.GetComponent<PlayerXRay>().Outlined, Is.Empty);
+            PressAndRelease(_keyboard.escapeKey);
+            yield return WaitSeconds(() => _rig.IsInputCaptured && !_rig.GetComponent<PlayerNotebookPanel>().IsOpen, 5);
+            yield return null;
+
+            PressAndRelease(_keyboard.f5Key);
+            yield return WaitSeconds(() => _root.LastSave?.IsSaved == true, 5);
+            Assert.That(_root.LastSave?.IsSaved, Is.True);
+            var oldRig = _rig;
+            PressAndRelease(_keyboard.f8Key);
+            yield return WaitSeconds(() => FindRig() != null && FindRig() != oldRig, 10);
+            yield return null;
+            FindViews();
+            yield return WaitSeconds(() => _rig.IsInputCaptured, 5);
+            Assert.That(_root.Loop.XRay.Active?.IsInitial, Is.False);
+            Assert.That(_root.Loop.XRay.Remaining.Milliseconds, Is.GreaterThan(0).And.LessThanOrEqualTo(remaining.Milliseconds));
+            Assert.That(XRayUses(), Is.EqualTo(1));
+
+            oldRig = _rig;
+            PressAndRelease(_keyboard.f9Key);
+            yield return WaitSeconds(() => _root.Loop.Id.Sequence == 2 && FindRig() != null && FindRig() != oldRig, 10);
+            Assert.That(_root.Loop.Id.Sequence, Is.EqualTo(2));
+            Assert.That(_root.World.XRay.Active, Is.Null);
+            Assert.That(XRayUses(), Is.Zero);
+        }
+
+        private long XRayUses() => _root.World.Activations.GetUseCount(Protagonist, XRayAbility.Id);
+
+        private static UnityEngine.Color PixelAt(UnityEngine.RenderTexture source, UnityEngine.Vector3 viewport)
+        {
+            var previous = UnityEngine.RenderTexture.active;
+            UnityEngine.RenderTexture.active = source;
+            var copy = new UnityEngine.Texture2D(source.width, source.height, UnityEngine.TextureFormat.RGBA32, false);
+            copy.ReadPixels(new UnityEngine.Rect(0, 0, source.width, source.height), 0, 0);
+            copy.Apply();
+            UnityEngine.RenderTexture.active = previous;
+            var color = copy.GetPixel((int)(viewport.x * source.width), (int)(viewport.y * source.height));
+            UnityEngine.Object.Destroy(copy);
+            return color;
+        }
+
+        private IEnumerator ChooseGlasses()
+        {
+            yield return OpenThroughBootstrap();
+            _root.Simulation.SetTimeScale(1);
+            // Beside the bed, facing west and down to the glasses on the nightstand, in front of the clock.
+            var glasses = ItemViewOf(new EntityId(102)).transform.position;
+            var eye = new UnityEngine.Vector3(-1.2f, 1.65f, glasses.z);
+            var pitch = UnityEngine.Mathf.Atan2(eye.y - glasses.y, eye.x - glasses.x) * UnityEngine.Mathf.Rad2Deg;
+            _rig.RestoreWorldPose(PastFuture.Domain.Player.PlayerPose.At(new PastFuture.Domain.Spatial.WorldPosition(-1.2f, 0.05f, glasses.z), 270f, pitch));
+            yield return WaitSeconds(() => _selection.Target?.Id == XRayAbility.Id, 5);
+            Assert.That(_selection.Target?.Id, Is.EqualTo(XRayAbility.Id));
+            Assert.That(_selection.IsTargetPlayable, Is.True);
+            PressAndRelease(_keyboard.eKey);
+            yield return WaitSeconds(() => _root.Loop.Lifecycle == LoopLifecycleState.Running && _root.Loop.XRay.Active != null, 5);
+            Assert.That(_root.World.Abilities.Selected, Is.EqualTo(XRayAbility.Id));
+        }
+
+        /// <summary>In the room at its south wall; the passerby waits 3.4 m away outside.</summary>
+        private IEnumerator FaceWall()
+        {
+            _rig.RestoreWorldPose(PastFuture.Domain.Player.PlayerPose.At(new PastFuture.Domain.Spatial.WorldPosition(1.2f, 0.05f, -1.6f), 180f, 0f));
+            yield return null;
+            yield return null;
+        }
+
         private long TimeUses() => _root.World.Activations.GetUseCount(Protagonist, TimeControlAbility.Id);
 
         private IEnumerator ChooseClock()

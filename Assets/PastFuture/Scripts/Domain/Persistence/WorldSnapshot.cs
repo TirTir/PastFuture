@@ -50,7 +50,7 @@ namespace PastFuture.Domain.Persistence
     public static class WorldSnapshot
     {
         /// <summary>Schema of <see cref="WorldSnapshotData"/>. Increase it when a field changes.</summary>
-        public const int SchemaVersion = 16;
+        public const int SchemaVersion = 17;
 
         public static WorldSnapshotData Capture(RuntimeWorldState world, IScheduledEventPayloadCodec payloads)
         {
@@ -111,6 +111,7 @@ namespace PastFuture.Domain.Persistence
                 PhysicalEffects = CapturePhysicalEffects(world.PhysicalEffects),
                 Wind = WindSnapshots.Capture(world.Wind),
                 TimeStops = TimeStopSnapshots.Capture(world.TimeStops),
+                XRay = XRaySnapshots.Capture(world.XRay),
                 LoopState = new LoopStateData
                 {
                     Protagonist = world.LoopState.Protagonist.Value,
@@ -236,6 +237,7 @@ namespace PastFuture.Domain.Persistence
             ValidateActivations(world, errors);
             WindSnapshots.Validate(world, errors);
             TimeStopSnapshots.Validate(world, errors);
+            XRaySnapshots.Validate(world, errors);
 
             foreach (var request in world.PhysicalEffects.GetAll())
             {
@@ -502,6 +504,7 @@ namespace PastFuture.Domain.Persistence
             EndingSnapshots.Restore(world.Endings, data.Endings);
             WindSnapshots.Restore(world.Wind,data.Wind);
             TimeStopSnapshots.Restore(world.TimeStops, data.TimeStops);
+            XRaySnapshots.Restore(world.XRay, data.XRay);
 
             foreach (var npc in Require(data.Npcs, "NPCs"))
             {
@@ -933,7 +936,9 @@ namespace PastFuture.Domain.Persistence
                     errors.Add($"Activation {activation.Id} has no actor.");
                 }
 
-                if (!world.Items.TryGetPlacement(activation.Target, out var placement) || placement.Kind != ItemPlacementKind.InWorld)
+                // AB_002 acts on the actor's own sight; XRaySnapshots checks it.
+                if (activation.Ability != XRayAbility.Id
+                    && (!world.Items.TryGetPlacement(activation.Target, out var placement) || placement.Kind != ItemPlacementKind.InWorld))
                 {
                     errors.Add($"Activation {activation.Id} controls {activation.Target}, which does not lie in the world.");
                 }

@@ -185,5 +185,8 @@ namespace PastFuture.Domain.World
 
         /// <summary>A report or expiry that does not fit the current time stop (ADR-613).</summary>
         InvalidTimeStop = 75,
+
+        /// <summary>The x-ray vision has not reached its end yet (ADR-614).</summary>
+        XRayNotExpired = 76,
     }
 }

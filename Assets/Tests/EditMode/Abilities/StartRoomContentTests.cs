@@ -34,7 +34,7 @@ namespace PastFuture.Tests.EditMode.Abilities
             var abilities = MainScenarioContent.CreateAbilities();
             Assert.That(abilities.Select(a => a.SelectionItem.Value), Is.EqualTo(Enumerable.Range(101, 9).Select(i => (long)i)));
             Assert.That(abilities.Select(a => a.SelectionItemMass.HasValue ? a.SelectionItemMass.Value.Grams : 0L), Is.EqualTo(ExpectedGrams));
-            Assert.That(MainScenarioContent.Version, Is.EqualTo(new ContentVersion("PastFuture.Main", 10)));
+            Assert.That(MainScenarioContent.Version, Is.EqualTo(new ContentVersion("PastFuture.Main", 11)));
             Assert.That(abilities.All(a => a.SelectionItemMass.Value.Grams <= TelekinesisAbility.DefaultMaxMass.Grams), Is.True,
                 "Every start-room object is light enough for telekinesis (5 kg).");
         }
