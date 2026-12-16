@@ -77,14 +77,52 @@ namespace PastFuture.Domain.Investigation
         public PerceptionProfile Profile { get; }
     }
 
-    /// <summary>The loop's investigation content (ADR-605): documents, testimonies, sightings and the provisional reach.</summary>
+    /// <summary>
+    /// What an NPC's memory of one routine step feels like when it is read (AB_004, ADR-615): hazy, without an exact time.
+    /// It can be read only after the NPC actually arrived at that step.
+    /// </summary>
+    public sealed class MemoryDefinition
+    {
+        public MemoryDefinition(EntityId npc, int step, KnowledgeKey key, string text)
+        {
+            if (!npc.IsValid || step < 0 || !key.IsValid || string.IsNullOrEmpty(text))
+                throw new ArgumentException("Invalid memory definition.");
+            Npc = npc; Step = step; Key = key; Text = text;
+        }
+
+        public EntityId Npc { get; }
+        public int Step { get; }
+        public KnowledgeKey Key { get; }
+        public string Text { get; }
+    }
+
+    /// <summary>The old memory AB_004's chosen object gives once (GDD 5.2 "책의 오래된 기억", ADR-615), from before the loop.</summary>
+    public sealed class OldMemoryDefinition
+    {
+        public OldMemoryDefinition(EntityId owner, KnowledgeKey key, string text, long occurrenceTime)
+        {
+            if (!owner.IsValid || !key.IsValid || string.IsNullOrEmpty(text) || occurrenceTime > 0)
+                throw new ArgumentException("Invalid old memory definition.");
+            Owner = owner; Key = key; Text = text; OccurrenceTime = occurrenceTime;
+        }
+
+        /// <summary>Whose memory it is.</summary>
+        public EntityId Owner { get; }
+        public KnowledgeKey Key { get; }
+        public string Text { get; }
+
+        /// <summary>Signed milliseconds relative to loop start (Historical: not after the start).</summary>
+        public long OccurrenceTime { get; }
+    }
+
+    /// <summary>The loop's investigation content (ADR-605, ADR-615): documents, testimonies, sightings, memories and the provisional reach.</summary>
     public sealed class InvestigationDefinition
     {
         /// <summary>Provisional reach of talking and reading, metres (same as the start-room choice distance, ADR-601).</summary>
         public const float DefaultReach = 2.5f;
 
         public InvestigationDefinition(IEnumerable<DocumentDefinition> documents, IEnumerable<TestimonyDefinition> testimonies,
-            IEnumerable<SightingDefinition> sightings, float reach = DefaultReach)
+            IEnumerable<SightingDefinition> sightings, float reach = DefaultReach, IEnumerable<MemoryDefinition> memories = null, OldMemoryDefinition oldMemory = null)
         {
             var docs = Copy(documents); var talks = Copy(testimonies); var seen = Copy(sightings);
             if (!(reach > 0) || float.IsInfinity(reach)) throw new ArgumentException("Invalid reach.");
@@ -94,6 +132,10 @@ namespace PastFuture.Domain.Investigation
             foreach (var t in talks) if (!npcs.Add(t.Npc) || !keys.Add(t.Key)) throw new ArgumentException("Duplicate testimony.");
             var steps = new HashSet<(EntityId, int)>();
             foreach (var s in seen) if (!steps.Add((s.Npc, s.Step)) || !keys.Add(s.Key)) throw new ArgumentException("Duplicate sighting.");
+            var recalled = Copy(memories); var remembered = new HashSet<(EntityId, int)>();
+            foreach (var m in recalled) if (!remembered.Add((m.Npc, m.Step)) || !keys.Add(m.Key)) throw new ArgumentException("Duplicate memory.");
+            if (oldMemory != null && !keys.Add(oldMemory.Key)) throw new ArgumentException("Duplicate memory.");
+            Memories = recalled.AsReadOnly(); OldMemory = oldMemory;
             docs.Sort((a, b) => a.Item.CompareTo(b.Item)); talks.Sort((a, b) => a.Npc.CompareTo(b.Npc));
             seen.Sort((a, b) => a.Npc != b.Npc ? a.Npc.CompareTo(b.Npc) : a.Step.CompareTo(b.Step));
             Documents = docs.AsReadOnly(); Testimonies = talks.AsReadOnly(); Sightings = seen.AsReadOnly(); Reach = reach;
@@ -103,10 +145,16 @@ namespace PastFuture.Domain.Investigation
         public IReadOnlyList<TestimonyDefinition> Testimonies { get; }
         public IReadOnlyList<SightingDefinition> Sightings { get; }
         public float Reach { get; }
+        public IReadOnlyList<MemoryDefinition> Memories { get; }
+
+        /// <summary>Null when the content has none.</summary>
+        public OldMemoryDefinition OldMemory { get; }
 
         public DocumentDefinition FindDocument(EntityId item) { foreach (var d in Documents) if (d.Item == item) return d; return null; }
         public DocumentDefinition FindDocument(KnowledgeKey key) { foreach (var d in Documents) if (d.Key == key) return d; return null; }
         public TestimonyDefinition FindTestimony(EntityId npc) { foreach (var t in Testimonies) if (t.Npc == npc) return t; return null; }
+
+        public MemoryDefinition FindMemory(EntityId npc, int step) { foreach (var m in Memories) if (m.Npc == npc && m.Step == step) return m; return null; }
 
         private static List<T> Copy<T>(IEnumerable<T> source) where T : class
         {

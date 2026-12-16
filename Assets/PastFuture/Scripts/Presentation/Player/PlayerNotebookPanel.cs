@@ -27,6 +27,8 @@ namespace PastFuture.Presentation.Player
         private int _lastTimeNotice;
         private PlayerXRay _xray;
         private int _lastXRayNotice;
+        private PlayerMemoryReading _memory;
+        private int _lastMemoryNotice;
         private PlayerInvestigation _investigation;
         private int _lastInvestigationNotice;
         private int _lastShopNotice;
@@ -61,7 +63,7 @@ namespace PastFuture.Presentation.Player
             Release(); _service = service; _hud = hud; _lastEndingCount = hud.EndingCount;
             _rig = GetComponent<FirstPersonPlayerRig>(); _loops = GetComponent<PlayerLoopControls>();
             _selection = GetComponent<PlayerAbilitySelection>(); _items = GetComponent<PlayerItemInteraction>();
-            _telekinesis = GetComponent<PlayerTelekinesis>(); _wind = GetComponent<PlayerAerokinesis>(); _timeControl = GetComponent<PlayerTimeControl>(); _xray = GetComponent<PlayerXRay>(); _investigation = GetComponent<PlayerInvestigation>(); _camera = GetComponentInChildren<UnityEngine.Camera>(true).transform;
+            _telekinesis = GetComponent<PlayerTelekinesis>(); _wind = GetComponent<PlayerAerokinesis>(); _timeControl = GetComponent<PlayerTimeControl>(); _xray = GetComponent<PlayerXRay>(); _memory = GetComponent<PlayerMemoryReading>(); _investigation = GetComponent<PlayerInvestigation>(); _camera = GetComponentInChildren<UnityEngine.Camera>(true).transform;
             _binding = service.Bind(() => _rig != null && _rig.isActiveAndEnabled && !_rig.IsStreamingInputBlocked
                 && _hud.IsActive && (_loops == null || !_loops.IsAskingToRestart));
             EnsureDocument();
@@ -194,6 +196,8 @@ namespace PastFuture.Presentation.Player
                 if (shop.TryGetWorkTarget(out var keeper, out var keeperDistance)) hint = _hud.WorkHint(keeper, keeperDistance) ?? hint;
                 if (shop.TryGetProductTarget(out var product, out var productDistance)) hint = _hud.BuyHint(product, productDistance) ?? hint;
             }
+            if (_rig.IsInputCaptured && _memory != null && _memory.CanReadTarget)
+                hint = hint == null || hint.StartsWith("[F]", System.StringComparison.Ordinal) ? "[F] 기억 읽기" : hint + "   [F] 기억 읽기";
             _hint.text = selectionShown ? "" : notice ?? hint ?? "";
             _dot.style.display = !selectionShown && !string.IsNullOrEmpty(hint) ? DisplayStyle.Flex : DisplayStyle.None;
         }
@@ -207,6 +211,8 @@ namespace PastFuture.Presentation.Player
             { _lastTimeNotice = _timeControl.NoticeSequence; Notice(_timeControl.LastNotice); }
             if (_xray != null && _xray.NoticeSequence != _lastXRayNotice)
             { _lastXRayNotice = _xray.NoticeSequence; Notice(_xray.LastNotice); }
+            if (_memory != null && _memory.NoticeSequence != _lastMemoryNotice)
+            { _lastMemoryNotice = _memory.NoticeSequence; Notice(_memory.LastNotice); _noticeUntil += 3; }
             if (_telekinesis?.LastReceipt != null && !ReferenceEquals(_lastTelekinesisReceipt, _telekinesis.LastReceipt))
             { _lastTelekinesisReceipt = _telekinesis.LastReceipt; Notice(_telekinesis.LastReceipt.IsCompleted ? "염력 조작 변경 완료" : "현재 염력을 사용할 수 없습니다."); }
             if (_investigation != null && _investigation.NoticeSequence != _lastInvestigationNotice)
@@ -330,7 +336,7 @@ namespace PastFuture.Presentation.Player
         {
             if (source.PredictionNoteId > 0)
                 return $"{(past ? "이전 회차의 예지 · 현재 회차 확인 아님 · " : "")}예측 · 미검증 · 실제 세계 미확인 · 회차 {source.Loop.Sequence:000} · 기록 {Format(source.AcquiredAt)} · 예측 대상 {new Domain.Time.GameTime(source.OccurrenceTime)}";
-            var verification = source.Verification == KnowledgeVerification.DirectObservation ? "직접 관찰" : source.Verification == KnowledgeVerification.Reported ? "전달받음" : "미검증";
+            var verification = source.Verification == KnowledgeVerification.DirectObservation ? "직접 관찰" : source.Verification == KnowledgeVerification.Reported ? "전달받음" : source.Verification == KnowledgeVerification.Recalled ? "타인의 기억 · 불완전할 수 있음" : "미검증";
             var scope = !source.Scope.HasValue ? "입수 기록" : source.Scope == KnowledgeTemporalScope.Historical ? "과거에 관한 정보" : source.Scope == KnowledgeTemporalScope.Predictive ? "예측에 관한 주장" : "당시 회차에 관한 정보";
             return $"{(past ? "이전 회차의 기억 · 현재 회차 확인 아님 · " : "")}회차 {source.Loop.Sequence:000} · {Format(source.AcquiredAt)} · {verification} · {scope}";
         }

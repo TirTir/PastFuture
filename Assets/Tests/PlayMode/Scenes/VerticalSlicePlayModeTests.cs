@@ -7,6 +7,7 @@ using PastFuture.Application.Content;
 using PastFuture.Application.Simulation;
 using PastFuture.Application.Streaming;
 using PastFuture.Bootstrap;
+using PastFuture.Domain.Abilities;
 using PastFuture.Domain.Commerce;
 using PastFuture.Domain.Endings;
 using PastFuture.Domain.Knowledge;
@@ -253,6 +254,81 @@ namespace PastFuture.Tests.PlayMode.Scenes
             Assert.That(Labels("ending-item"), Is.Empty, "Debug death is not the test accident.");
             yield return CloseNotebook();
         }
+
+        private IEnumerator ChooseBook()
+        {
+            yield return Aim(0.65f, 0.7f, new EntityId(104));
+            yield return Wait(() => Rig.GetComponent<PlayerAbilitySelection>().IsTargetPlayable, "aim at book");
+            PressAndRelease(_keys.eKey);
+            yield return Wait(() => Root.Loop.Lifecycle == LoopLifecycleState.Running && !Root.Simulation.Clock.IsHeld, "choose the book");
+            Assert.That(Root.World.Abilities.Selected, Is.EqualTo(MemoryReadingAbility.Id));
+            Root.Simulation.SetTimeScale(1);
+        }
+
+        /// <summary>Handover UNITY_T030 "AB_004 → 허용 기억만 전달" (ADR-615).</summary>
+        [UnityTest]
+        public IEnumerator UNITY_T030_BookFKey_GivesOnlyTheResidentsOwnMemories_OneByOne_AndTheSaveKeepsThem()
+        {
+            yield return StartMain();
+            yield return ChooseBook();
+            var memory = Rig.GetComponent<PlayerMemoryReading>();
+            yield return Wait(() => memory.LastNotice?.Contains(TestMysteryContent.BookMemoryText) == true, "old memory");
+            Assert.That(Uses, Is.Zero);
+
+            yield return WalkOut();
+            PressAndRelease(_keys.fKey);
+            yield return Wait(() => memory.LastNotice.Contains("사람이 없습니다"), "nobody aimed at");
+            yield return Advance(GameTime.At(1, 7, 32));
+            yield return Aim(0.3f, -29.8f, TestMysteryContent.Resident, 1);
+            PressAndRelease(_keys.fKey);
+            yield return Wait(() => memory.LastNotice.Contains("더 가까이"), "too far");
+            Assert.That(Uses, Is.Zero);
+
+            yield return Aim(0.3f, -31.8f, TestMysteryContent.Resident, 1);
+            Assert.That(memory.CanReadTarget, Is.True);
+            PressAndRelease(_keys.fKey);
+            yield return Wait(() => memory.LastNotice.Contains(TestMysteryContent.HomeMemoryText), "newest memory");
+            Assert.That(Uses, Is.EqualTo(1));
+            yield return null;
+            PressAndRelease(_keys.fKey);
+            yield return Wait(() => memory.LastNotice.Contains(TestMysteryContent.BenchMemoryText), "older memory");
+            yield return null;
+            PressAndRelease(_keys.fKey);
+            yield return Wait(() => memory.LastNotice.Contains("새로 떠오르는 기억이 없습니다"), "nothing left");
+            Assert.That(Uses, Is.EqualTo(2));
+            PressAndRelease(_keys.eKey);
+            yield return Wait(() => Rig.GetComponent<PlayerInvestigation>().LastNotice == TestMysteryContent.TestimonyText, "talk");
+
+            yield return Checkpoint();
+            memory = Rig.GetComponent<PlayerMemoryReading>();
+            yield return null;
+            Assert.That(memory.LastNotice, Is.Null, "A loaded memory is not announced again.");
+            Assert.That(Uses, Is.EqualTo(2));
+            yield return OpenNotebook();
+            // Walking down the lane also witnesses people; each item must keep its own kind of source.
+            var sources = Labels("information-source");
+            var memories = Labels("information-value").Where((_, i) => sources[i].Contains("타인의 기억 · 불완전할 수 있음"));
+            Assert.That(memories, Is.EquivalentTo(new[] { TestMysteryContent.BookMemoryText, TestMysteryContent.HomeMemoryText, TestMysteryContent.BenchMemoryText }));
+            var told = Labels("information-value").Where((_, i) => sources[i].Contains("전달받음"));
+            Assert.That(told, Is.EqualTo(new[] { TestMysteryContent.TestimonyText }));
+            PressAndRelease(_keys.fKey);
+            yield return null;
+            yield return CloseNotebook();
+            Assert.That(memory.LastNotice, Is.Null, "F does nothing in the notebook.");
+
+            var oldRig = Rig;
+            PressAndRelease(_keys.f9Key);
+            yield return Wait(() => Root.Loop.Id.Sequence == 2 && Ready && Rig != oldRig, "next loop", 20);
+            Assert.That(Root.World.MemoryReads.Reads, Is.Empty);
+            yield return OpenNotebook();
+            Assert.That(Labels("information-value"), Is.Empty);
+            Click("tab-past");
+            yield return null;
+            Assert.That(Labels("information-value"), Has.Member(TestMysteryContent.BenchMemoryText));
+            yield return CloseNotebook();
+        }
+
+        private long Uses => Root.World.Activations.GetUseCount(Player, MemoryReadingAbility.Id);
 
         private IEnumerator InvestigateAndLink()
         {

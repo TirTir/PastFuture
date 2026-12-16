@@ -35,7 +35,6 @@ namespace PastFuture.Tests.EditMode.Endings
     public sealed class TestEndingTests
     {
         private static readonly EntityId Player = MainScenarioContent.Protagonist;
-        private static readonly EntityId Book = new EntityId(104);
         private static readonly WorldPosition AtPoint = TestAccidentContent.Point;
         private static readonly WorldPosition JustOutside = new WorldPosition(0f, 0f, -32f + TestAccidentContent.Radius + 0.5f);
         private static readonly GameTime Accident = GameTime.At(2, 19, 0);
@@ -83,7 +82,7 @@ namespace PastFuture.Tests.EditMode.Endings
             var loop = session.ActiveLoop;
             loop.Simulation.SetTimeScale(1);
             if (loop.World.Abilities.Status == AbilitySelectionStatus.Completed) return;
-            Execute(loop, loop.Abilities.Select(Player, Book));
+            Execute(loop, loop.Abilities.Select(Player, new EntityId(103)));
             loop.Simulation.Tick(0); // the selection's lifecycle completes and the 07:00 hold is released
             Assert.That(loop.Simulation.Clock.IsHeld, Is.False);
         }

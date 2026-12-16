@@ -69,6 +69,7 @@ namespace PastFuture.Domain.World
             Wind = new WindBurstStore();
             TimeStops = new TimeStopStore();
             XRay = new XRayVisionStore();
+            MemoryReads = new MemoryReadStore();
             LoopState = new LoopStateStore();
             Health = new HealthStore();
             Knowledge = new KnowledgeStore();
@@ -127,6 +128,9 @@ namespace PastFuture.Domain.World
 
         /// <summary>The protagonist's running x-ray sight (AB_002, ADR-614).</summary>
         public XRayVisionStore XRay { get; }
+
+        /// <summary>The NPC memories the protagonist read (AB_004, ADR-615).</summary>
+        public MemoryReadStore MemoryReads { get; }
 
         /// <summary>The protagonist and the requested termination of this loop (ADR-585).</summary>
         public LoopStateStore LoopState { get; }

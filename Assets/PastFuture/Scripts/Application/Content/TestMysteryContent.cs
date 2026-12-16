@@ -31,6 +31,16 @@ namespace PastFuture.Application.Content
         public const string TestimonyText = "테스트 주민: \"07:10부터 07:30까지 집 밖으로 나가지 않았어요.\"";
         public static readonly KnowledgeKey PasserbyKey = new KnowledgeKey("TestMystery.Sighting.Passerby");
         public const string PasserbyText = "테스트 행인이 시작 방 벽 바로 바깥에 서 있었다.";
+
+        // Readable memories (AB_004, ADR-615): what the routine steps above were like for the NPC, hazy and without a time.
+        public static readonly KnowledgeKey BenchMemoryKey = new KnowledgeKey("TestMystery.Memory.Bench");
+        public const string BenchMemoryText = "테스트 주민의 흐릿한 기억: 아침 무렵, 골목의 벤치 옆에 서서 누군가를 기다렸다.";
+        public static readonly KnowledgeKey HomeMemoryKey = new KnowledgeKey("TestMystery.Memory.Home");
+        public const string HomeMemoryText = "테스트 주민의 흐릿한 기억: 골목을 지나 집 문 앞으로 돌아왔다.";
+        public static readonly KnowledgeKey PasserbyMemoryKey = new KnowledgeKey("TestMystery.Memory.Passerby");
+        public const string PasserbyMemoryText = "테스트 행인의 흐릿한 기억: 어느 벽 앞에서 잠시 걸음을 멈췄다.";
+        public static readonly KnowledgeKey BookMemoryKey = new KnowledgeKey("TestMystery.Memory.Book");
+        public const string BookMemoryText = "책에 남은 오래된 기억(테스트): 테스트 주민이 이 책을 천천히 넘기고 있었다. 언제였는지는 알 수 없다.";
         public const string SightingText = "테스트 주민이 골목 가운데 벤치 옆에 서 있었다.";
 
         /// <summary>The resident's door at the lane's south end, and the spot next to the middle bench (lane builder geometry).</summary>
@@ -73,7 +83,14 @@ namespace PastFuture.Application.Content
             {
                 new SightingDefinition(Resident, 0, SightingKey, SightingText, SightingProfile),
                 new SightingDefinition(TestShopContent.Passerby, 0, PasserbyKey, PasserbyText, PasserbyProfile),
-            });
+            },
+            memories: new[]
+            {
+                new MemoryDefinition(Resident, 0, BenchMemoryKey, BenchMemoryText),
+                new MemoryDefinition(Resident, 1, HomeMemoryKey, HomeMemoryText),
+                new MemoryDefinition(TestShopContent.Passerby, 0, PasserbyMemoryKey, PasserbyMemoryText),
+            },
+            oldMemory: new OldMemoryDefinition(Resident, BookMemoryKey, BookMemoryText, -365L * 24 * 60 * 60 * 1000));
 
         public static ItemSpatialDefinition CreateNoteSpatial() =>
             new ItemSpatialDefinition(Note, ItemSpatialPose.At(NotePosition), NoteSize);

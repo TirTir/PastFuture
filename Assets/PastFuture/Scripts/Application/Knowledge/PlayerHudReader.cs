@@ -63,7 +63,7 @@ namespace PastFuture.Application.Knowledge
         public bool IsChoosing => _loop.Lifecycle == LoopLifecycleState.AwaitingAbilitySelection;
         public bool IsActive => _loop.IsActive && !_loop.IsTerminationRequested;
         public string AbilityName => _loop.Abilities.TryGetDefinition(_loop.World.Abilities.Selected, out var definition) ? definition.AbilityName : null;
-        public string AbilityHint => _loop.XRay.IsAvailable ? XRayHint : _loop.TimeControl.IsAvailable ? TimeControlHint : _loop.Precognition.IsAvailable ? "[F] 미래 예지"
+        public string AbilityHint => _loop.MemoryReading.IsAvailable ? "[F] 기억 탐색 · 사람에게 " + Domain.Abilities.MemoryReadingAbility.Reach.ToString("0") + " m 이내로" : _loop.XRay.IsAvailable ? XRayHint : _loop.TimeControl.IsAvailable ? TimeControlHint : _loop.Precognition.IsAvailable ? "[F] 미래 예지"
             : _loop.Aerokinesis.IsAvailable ? (_loop.Aerokinesis.Pending != null ? "바람 처리 중" : "[F] 돌풍 · 전방 6 m의 물체를 밀기") : null;
         /// <summary>The running sight and its remaining game time, or how to use the ability (ADR-614).</summary>
         private string XRayHint

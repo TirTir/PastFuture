@@ -85,6 +85,7 @@ namespace PastFuture.Application.Loops
             Aerokinesis = new AerokinesisService(this);
             TimeControl = new TimeControlService(this);
             XRay = new XRayService(this);
+            MemoryReading = new MemoryReadingService(this);
             if (Abilities.TryGetDefinition(TelekinesisAbility.Id, out _))
             {
                 // AB_009's physical initial effect (ADR-584); AB_007 registers its information request above (ADR-610).
@@ -129,6 +130,7 @@ namespace PastFuture.Application.Loops
         public AerokinesisService Aerokinesis { get; }
         public TimeControlService TimeControl { get; }
         public XRayService XRay { get; }
+        public MemoryReadingService MemoryReading { get; }
 
         /// <summary>Restart, debug death and the test accident (ADR-585).</summary>
         public LoopTerminationService Termination { get; }

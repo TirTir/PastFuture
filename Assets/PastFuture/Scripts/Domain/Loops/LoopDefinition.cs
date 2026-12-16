@@ -201,6 +201,16 @@ namespace PastFuture.Domain.Loops
                     if (routine == null || sighting.Step >= routine.Steps.Count)
                         throw new ArgumentException("Sightings must name a step of an NPC routine.", nameof(investigation));
                 }
+
+                foreach (var memory in investigation.Memories)
+                {
+                    var routine = routines.Find(r => r.Actor == memory.Npc);
+                    if (routine == null || memory.Step >= routine.Steps.Count)
+                        throw new ArgumentException("Memories must name a step of an NPC routine.", nameof(investigation));
+                }
+
+                if (investigation.OldMemory != null && (investigation.OldMemory.Owner == protagonist || Array.IndexOf(_initialActors, investigation.OldMemory.Owner) < 0))
+                    throw new ArgumentException("The old memory must belong to another initial actor.", nameof(investigation));
             }
 
             // The test shop (ADR-606): its keeper is an NPC attending a step of its routine; products are new items.

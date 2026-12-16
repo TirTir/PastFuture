@@ -188,5 +188,11 @@ namespace PastFuture.Domain.World
 
         /// <summary>The x-ray vision has not reached its end yet (ADR-614).</summary>
         XRayNotExpired = 76,
+
+        /// <summary>The NPC is too far away to read its memory (ADR-615).</summary>
+        MemoryOutOfReach = 77,
+
+        /// <summary>The NPC has no unread experience (ADR-615).</summary>
+        NoMemoryToRead = 78,
     }
 }

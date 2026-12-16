@@ -7,7 +7,8 @@ using PastFuture.Domain.Time;
 namespace PastFuture.Domain.Knowledge
 {
     public enum KnowledgeTemporalScope { Historical = 1, CurrentLoop = 2, Predictive = 3 }
-    public enum KnowledgeVerification { Unverified = 1, DirectObservation = 2, Reported = 3 }
+    /// <summary>Recalled (ADR-615): someone else's memory read with AB_004; not a fact and possibly incomplete.</summary>
+    public enum KnowledgeVerification { Unverified = 1, DirectObservation = 2, Reported = 3, Recalled = 4 }
 
     /// <summary>A recorded first-person experience, not a lookup of hidden truth. Only self-arrival is implemented (ADR-594).</summary>
     public sealed class ObservationRecord

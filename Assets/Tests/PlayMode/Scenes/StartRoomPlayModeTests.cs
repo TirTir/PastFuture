@@ -101,21 +101,21 @@ namespace PastFuture.Tests.PlayMode.Scenes
             Assert.That(_panel.IsShown && _panel.ShownText.Contains("방의 물건 하나를"), Is.True, _panel.ShownText);
 
             // An ability this build cannot play: shown as not implemented, not submitted, the object not picked up.
-            yield return StandAndLookAt(BookStand, BookTop);
-            Assert.That(_selection.Target?.Id, Is.EqualTo(new AbilityId("AB_004")));
+            yield return StandAndLookAt(new UnityEngine.Vector3(0.15f, 0.05f, 0.7f), new UnityEngine.Vector3(0.15f, 1f, 1.74f));
+            Assert.That(_selection.Target?.Id, Is.EqualTo(new AbilityId("AB_005")));
             Assert.That(_selection.IsTargetPlayable, Is.False);
-            Assert.That(_panel.ShownText, Does.Contain("책 — 기억 탐색 (미구현"));
-            LogAssert.Expect(UnityEngine.LogType.Log, new System.Text.RegularExpressions.Regex("AB_004 기억 탐색 is not implemented"));
+            Assert.That(_panel.ShownText, Does.Contain("모니터 — 전자기기 제어 (미구현"));
+            LogAssert.Expect(UnityEngine.LogType.Log, new System.Text.RegularExpressions.Regex("AB_005 전자기기 제어 is not implemented"));
             PressAndRelease(_keyboard.eKey);
             for (var i = 0; i < 5; i++)
             {
                 yield return null;
             }
 
-            Assert.That(_selection.LastRefused?.Id, Is.EqualTo(new AbilityId("AB_004")));
+            Assert.That(_selection.LastRefused?.Id, Is.EqualTo(new AbilityId("AB_005")));
             Assert.That(_selection.LastReceipt, Is.Null, "Nothing was submitted.");
             Assert.That(_root.Loop.Lifecycle, Is.EqualTo(LoopLifecycleState.AwaitingAbilitySelection));
-            Assert.That(Placement(Book), Is.EqualTo(ItemPlacement.InWorld), "Interact on an offered object does not pick it up.");
+            Assert.That(Placement(new EntityId(105)), Is.EqualTo(ItemPlacement.InWorld), "Interact on an offered object does not pick it up.");
 
             // AB_009: chosen, its lift applied once, then time flows.
             yield return StandAndLookAt(PencilHolderStand, PencilHolderTop);
