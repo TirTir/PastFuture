@@ -58,3 +58,4 @@
 | [ADR-613](ADR-613.md) | AB_001 시간 조작: 조준한 물체 하나의 정지·재개·저장·UI | Validated (5단계 자동 검증. 직접 조작감·한글/IME·Windows NotRun) | 2026-12-16 |
 | [ADR-614](ADR-614.md) | AB_002 투시: 얇은 장애물 너머의 윤곽과 실제 목격·저장·UI | Validated (6단계 자동 검증. 직접 조작감·한글/IME·Player 빌드·Windows NotRun) | 2026-12-16 |
 | [ADR-615](ADR-615.md) | AB_004 기억 탐색: NPC가 실제로 겪은 일의 흐릿한 단편·저장·UI | Validated (7단계 자동 검증. 직접 조작감·한글/IME·Windows NotRun) | 2026-12-17 |
+| [ADR-616](ADR-616.md) | AB_003 과거 관찰: 그 자리에 실제로 있었던 일의 잔상·저장·UI | Validated (8단계 자동 검증. 직접 조작감·한글/IME·Player 빌드·Windows NotRun) | 2026-12-17 |
