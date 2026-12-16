@@ -460,7 +460,7 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 메모 출처·가설 2~4개 링크에 사용할 수 있으며 `JournalSource`의 예지 ID/index로 실제 정보와 구별한다. 가설 지지/기각은 플레이어 판단이다. 복원은 참조의 모든 공개 값이 원본 기록과 일치하는지 검사한다.
 - owner thread·활성 scope·safe point에서만 기록/삭제한다. producer와 workspace의 세션/회차를 확인하고 source 중복을 막는다. 삭제한 기록을 예전 preview callback으로 되살리지 않는다. 참조 중 삭제는 거부하고 ID를 재사용하지 않는다.
 - 상한은 200건·건당 64개 단편·값 2,000자다. 넘으면 batch 전체를 거부하고 UI로 알린다. 자동 절단/삭제하지 않는다. F5/F8·전환 A/C·다음 회차에서도 원본 기록/참조를 유지하며 실제 회차 종료 뒤의 예측 대상 시각도 허용한다.
-- 세션 v6, 이전 세션 v1~v5 Unsupported(사용자 승인). ADR-611 당시 세계 v14·Main v8·simulation module v2·file format v1 유지(현행은 7.36절). DTO/SaveModules 분할/복원·검증을 함께 갱신한다. `PredictionJournalTests`는 같은 소스를 headless에 연결한다. 직접 조작감·한글/IME·Windows는 자동 검사와 구분한다.
+- 세션 v6, 이전 세션 v1~v5 Unsupported(사용자 승인). ADR-611 당시 세계 v14·Main v8·simulation module v2·file format v1 유지(현행은 7.37절). DTO/SaveModules 분할/복원·검증을 함께 갱신한다. `PredictionJournalTests`는 같은 소스를 headless에 연결한다. 직접 조작감·한글/IME·Windows는 자동 검사와 구분한다.
 
 ## 7.35 AB_008 실제 바람·물리 보고·저장 (ADR-612)
 
@@ -470,7 +470,7 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - adapter는 해당 PhysicsScene의 자유 동적 ItemView에만 즉시 충격량에 따른 속도 변화를 가한다. collider 중복을 합치고 벽 뒤/held/kinematic/NPC 몸을 직접 밀지 않는다. 대상/검사 buffer가 넘으면 전체를 거부하며 조용히 잘라 적용하지 않는다. 게임 시간 배율로 물리 힘을 곱하지 않는다.
 - 적용 보고가 처리되기 전 재적용하지 않는다. 저장은 보고 처리 후 item/hazard의 현재 위치/속도를 checkpoint한다. pending은 로드 후 한 번, 완료는 재생하지 않는다. binding 소실은 중단 보고로 정리하며 교체 view에 힘을 다시 가하지 않는다.
 - 실제 적용 현상만 Perception/목격·인과 trace로 연결하고, 실제 충돌은 기존 FallingHazard/Health/일정 경로를 따른다. 힘 적용 자체로 피해/구조 credit/지식/관계를 부여하지 않는다. sandbox pending 바람은 PhysicsUnavailable이며 실제 adapter에 접근하지 않는다.
-- J·streaming·재시작 질문 중 입력/물리 적용을 억제하고 HUD에 처리 상태/적용 수·대상 없음·중단을 표시한다. ADR-612 당시 세계 v15·Main v9, 세션 v6·simulation v2·file format v1이다(현행은 7.36절). 기존 승인 정책대로 이전 세계 v1~v14/세션 v1~v5는 Unsupported·변환 없음이다. `AerokinesisTests`는 같은 소스를 headless에 연결하며 실제 물리는 PlayMode에서 검증한다.
+- J·streaming·재시작 질문 중 입력/물리 적용을 억제하고 HUD에 처리 상태/적용 수·대상 없음·중단을 표시한다. ADR-612 당시 세계 v15·Main v9, 세션 v6·simulation v2·file format v1이다(현행은 7.37절). 기존 승인 정책대로 이전 세계 v1~v14/세션 v1~v5는 Unsupported·변환 없음이다. `AerokinesisTests`는 같은 소스를 headless에 연결하며 실제 물리는 PlayMode에서 검증한다.
 
 ## 7.36 AB_001 물체 정지·재개·저장 (ADR-613)
 
@@ -481,7 +481,18 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 물체를 움직이는 새 adapter는 `ItemView.IsTimeStopped`인 물체를 움직이거나 정착 완료로 보고하지 않는다.
 - 게임 시각은 1초 단위로 진행되므로, 정확한 만료 경계를 검사할 때는 초 사이에서 시작하는 정지를 쓴다.
 - 거리 8 m·60초·첫 효과 20초는 잠정값이다. 저장에 만료 시각이 들어가므로 지속 시간을 바꾸면 저장 호환성도 검토한다.
-- 현행 저장은 세계 v16·Main v10, 세션 v6·simulation v2·file format v1이다. 이전 세계 v1~v15·세션 v1~v5는 변환 없이 거부한다(사용자 승인).
+- ADR-613 당시 저장은 세계 v16·Main v10(현행은 7.37절), 세션 v6·simulation v2·file format v1이다. 이전 세계 v1~v15·세션 v1~v5는 변환 없이 거부한다(사용자 승인).
+
+## 7.37 AB_002 투시·윤곽·목격 (ADR-614)
+
+- 투시 여부와 만료는 `XRayVisionStore`와 `XRayOperations`만 정한다. UI는 켜고 끄는 Command만 보낸다.
+- 화면의 윤곽(`PlayerXRay`, `XRayProbe`)은 표시일 뿐이다. 윤곽이 보였다는 이유로 지식·증거를 만들지 않는다. 지식은 `InvestigationOperations.CanSee`를 거친 목격만 만든다.
+- 윤곽에 이름·문서 내용·진실을 표시하지 않는다. 투시로 문서를 읽거나 잠금·소유를 바꾸지 않는다.
+- 거리와 두께 값은 `XRayAbility`에만 둔다. 두께는 시선이 지나는 구간을 합치며 겹친 구간은 한 번만 센다.
+- 투시에서 볼 수 있어야 하는 새 NPC 장면은 `SightingDefinition`으로 추가한다. 인식 반경이 크면 투시 없이 문틈으로도 목격되므로 시작 방에서의 시선을 확인한다.
+- 그리기를 바꾸면 대상 목록만 검사하지 말고 렌더링 결과(픽셀)로 확인한다.
+- 거리 10 m·두께 0.5 m·120초·첫 효과 40초는 잠정값이다. 저장에 만료 시각이 들어가므로 지속 시간을 바꾸면 저장 호환성도 검토한다.
+- 현행 저장은 세계 v17·Main v11, 세션 v6·simulation v2·file format v1이다. 이전 세계 v1~v16·세션 v1~v5는 변환 없이 거부한다(사용자 승인).
 
 ## 8. Windows 빌드 (ADR-571)
 
