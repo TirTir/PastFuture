@@ -256,10 +256,10 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 ## 7.15 예측 sandbox와 시간 실험 (ADR-591, ADR-592)
 
 - 예측은 `PredictionSandbox`로만 한다. 실제 세계를 복사해 별도 `LoopRuntime`에서 돌린다. 실제 세계·시계·Coordinator에 Tick·Commit·구독을 하지 않는다. 안정 경계에서만 부른다.
-- 예측 결과(`PredictionResult`)는 데이터이다. 세계·지식·저장·기록에 넣지 않는다. 지식으로 가져오는 규칙은 M3에서 정한다. 결과를 쓰기 전에 `CheckFreshness`로 출처를 확인한다.
+- raw 예측 결과(`PredictionResult`)는 데이터이며 세계·실제 지식에 넣지 않는다. AB_007의 허용 단편을 별도 세션 노트로 복사하는 규칙은 7.34절을 따른다. 결과를 쓰기 전에 `CheckFreshness`로 출처를 확인한다.
 - 새 세계 규칙(Command handler 말고 lifecycle work·예정 이벤트 handler)은 `LoopRuntime` 생성자에서 등록한다. 그래야 sandbox도 같은 규칙으로 돈다. 다른 곳에서 등록하면 예측에 빠진다.
 - 예측에서 내보낼 관찰 종류를 늘릴 때는 실제 사실이 새지 않는지 테스트를 같이 더한다(`PredictionSandboxTests`).
-- AB_001 실험 코드(`LocalTimeExperimentTests`의 `LocalTimeControl`)는 테스트 전용이다. 제품 코드로 옮기지 않는다. 물체별 시간은 Domain 시간 정책을 정한 뒤 새로 만든다. `Time.timeScale`은 쓰지 않는다.
+- AB_001 실험 코드(`LocalTimeExperimentTests`의 `LocalTimeControl`)는 테스트 전용이다. 제품 코드로 옮기지 않는다. 제품의 물체 정지는 7.36절을 따르며 감속은 아직 없다. `Time.timeScale`은 쓰지 않는다.
 - 물리를 수동으로 진행하는 테스트(`SimulationMode.Script`)는 끝날 때 원래 모드로 되돌린다.
 
 ## 7.16 NPC 기본 일과와 논리 이동 (ADR-593)
@@ -434,6 +434,54 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - [VerticalSliceTests](../Assets/Tests/EditMode/Loops/VerticalSliceTests.cs)는 EditMode와 headless가 공유한다. [VerticalSlicePlayModeTests](../Assets/Tests/PlayMode/Scenes/VerticalSlicePlayModeTests.cs)는 Bootstrap에서 시작해 게임 입력과 노트 표시를 확인한다. 가속 시 시계에 남은 처리 시간과 확정된 시각을 구분하고, NPC를 조준하기 전에 실제 위치가 반영됐는지 확인한다.
 - 정식 사고 해결이나 증거 제출을 포함하지 않는 T_004·T_007은 Reduced로 표시한다. 테스트용 사고·자료로 정식 콘텐츠의 검증을 대체하지 않는다.
 - QG_007은 [직접 플레이 기록표](M4Playtest.md)에 자유 플레이와 안내 후 재현을 구분해 기록한다. 자동 검사로는 재미와 반복 의향, 실제 한글 표시와 입력을 판정할 수 없다.
+
+## 7.32 주인공 관찰 범위의 미래 예측 결과 (ADR-609)
+
+- `PredictionSandbox.Predict`는 NPC 사망·내부 원인 key가 있는 개발용 실험 결과다. 플레이 화면·HUD·노트의 공급원으로 쓰지 않는다. 주인공용 계산은 같은 실행 경로의 `PredictForProtagonist`를 쓴다. 관찰자를 임의의 NPC로 지정하는 API를 추가하지 않는다.
+- `ProtagonistPredictionResult`와 `PredictedKnowledgeFragment`는 불변 값 사본이다. 새 직접 관찰은 sandbox 주인공의 observer-scoped Reader에서만 얻고, 계산 시작 전에 이미 알고 있던 acquisition은 제외한다. 본인 사망은 시각과 결과만 한 번 반환한다. 원인 key·원거리 NPC 사망·타인의 관찰·미열람 body·private provenance·sandbox claim/observation ID와 live view를 내보내지 않는다.
+- 단편의 Classification/Scope는 Predictive, Verification은 Unverified다. 예측 안에서 직접 봤다는 이유로 실제 세계의 DirectObservation으로 바꾸거나 실제 Knowledge에 편입하지 않는다. 별도 예지 노트의 저장·계승은 7.34절을 따른다. 단편이 비었다고 안전·조사 완료로 판정하지 않는다.
+- Faulted/Refused에는 단편과 내부 예외 메시지를 반환하지 않는다. 부분 결과는 상태·실제 도달 시각·기존 NoPlayerCommands/NoPhysics/NoRandomStreams 가정을 유지한다. 주인공 결과와 개발용 결과의 Freshness는 같은 출처 검사이며 시간만 달라져도 TimeMoved다.
+- ADR-609 단계는 읽기 전용 기반이다. 당시 플레이 가능한 능력은 AB_009뿐이고 세계 v13·세션 v5·Main v7·simulation module v2·file format v1을 유지했다. 실제 발동·초기 효과·UI와 현재 저장 형식은 7.33절을 따른다. 예측 정보의 노트 편입은 7.34절을 따른다.
+- `ProtagonistPredictionTests` 24개와 기존 `PredictionSandboxTests` 9개는 headless에 같은 소스로 연결한다. 예측 단편의 내용·시각을 실제 관찰 결과와 대조하고 저장 바이트·시계/receipt/ID/일정·실제 지식과 세션의 불변성을 함께 검사한다.
+
+## 7.33 AB_007 실제 발동·초기 효과·예지 안내 (ADR-610)
+
+- `LoopRuntime`이 `PrecognitionService`와 AB_007 초기 효과를 등록한다. 종이 선택 완료의 기존 Applied 이벤트는 초기 예지 요청이며 직접 사용 횟수에 넣지 않는다. 로드된 완료 상태를 생성자에서 새 요청으로 만들지 않는다. sandbox는 같은 규칙을 등록하되 예지 계산을 재귀 실행하지 않는다.
+- 직접 사용은 `Precognition.Activate` Player Command → `PrecognitionOperations` → 기존 Activation store 한 change다. 소유자·선택 완료·능력·살아 있는 actor·유효한 Command를 검사한다. 종료 이유 InstantUse(4)는 일회성 사용 시도의 종료이며 예측 성공 보장이 아니다. 같은 처리 경계 또는 미처리 요청의 중복 사용은 거부한다. 비용/쿨다운을 추가하지 않는 현 상태는 프로토타입 잠정안이다.
+- 현재 프레임의 pose/item/hazard checkpoint와 발동 이력 commit을 마친 뒤 safe point에서 `PrecognitionPreviewService`가 주인공용 결과를 계산한다. 결과 생성 후 bookkeeping commit으로 source revision을 바꾸지 않는다. pending Command·노트 pause·streaming 준비 전에는 계산하지 않는다. checkpoint/계산 실패는 일반 안내로만 표시하며 내부 예외를 UI에 전달하지 않는다.
+- 예지 UI는 읽기 전용이며 이동/게임 시간을 멈추지 않는다. F 재사용·Esc 안내 닫기, 당시 시각과 최대 10게임분·같은 위치 가정·물리 미계산·부분 결과·실제 미확인·stale를 표시한다. 노트/streaming/재시작 질문 중 입력을 억제한다. 노트의 Close가 pause를 먼저 해제할 수 있으므로 rig의 노트 입력 차단과 복귀 프레임도 함께 검사해 같은 Esc가 예지 안내까지 닫지 않게 한다.
+- 결과와 표시 요청은 현재 loop/실행 세대의 임시 상태다. F8/F9·세션 교체·scope 종료에 폐기한다. 적용된 초기 효과와 직접 사용 횟수는 저장한다. 실제 Knowledge·계승 지식으로는 편입하지 않으며 별도 예지 노트·메모/가설 참조는 7.34절을 따른다. 동기 계산 중의 동시 저장은 발생하지 않으므로 저장 검사의 축소 사례는 Reduced로 표시한다.
+- ADR-610 당시 세계 v14·Main v8, 세션 v5·simulation module v2·file format v1 유지. 현행 저장 버전은 7.36절을 따른다. 기존 Activation DTO의 Capture/Restore를 재사용하고 새 종료 이유의 actor/target/time/Command/능력을 Validate한다. 세계 v1~v13은 Unsupported·마이그레이션 없음(2026-12-15 승인)이며 SAVE_T047은 이전 전부와 다음 버전을 검사한다. 다른 능력·사건 ID와 패키지/asmdef/장면은 변경하지 않는다.
+
+## 7.34 AB_007 예지 노트·출처 참조·저장·계승 (ADR-611)
+
+- 실제 초기/직접 예지의 허용 단편만 계산 뒤 `JournalWorkspace.RecordPrediction`으로 불변 `PredictionNoteState`에 복사한다. raw sandbox와 실제 Knowledge·NPC 판단/관계·엔딩에는 편입하지 않는다. 빈/실패 결과는 기록하지 않는다.
+- J “예지 기록”은 원래 Session/Loop/실행 세대/revision/시각·가정·horizon/도달 시각·상태를 보존하며 언제나 예측/미검증이다. 이전 실행·이전 회차·이전 상태를 구분하고 실제 관찰 후에도 자동 확인하지 않는다.
+- 메모 출처·가설 2~4개 링크에 사용할 수 있으며 `JournalSource`의 예지 ID/index로 실제 정보와 구별한다. 가설 지지/기각은 플레이어 판단이다. 복원은 참조의 모든 공개 값이 원본 기록과 일치하는지 검사한다.
+- owner thread·활성 scope·safe point에서만 기록/삭제한다. producer와 workspace의 세션/회차를 확인하고 source 중복을 막는다. 삭제한 기록을 예전 preview callback으로 되살리지 않는다. 참조 중 삭제는 거부하고 ID를 재사용하지 않는다.
+- 상한은 200건·건당 64개 단편·값 2,000자다. 넘으면 batch 전체를 거부하고 UI로 알린다. 자동 절단/삭제하지 않는다. F5/F8·전환 A/C·다음 회차에서도 원본 기록/참조를 유지하며 실제 회차 종료 뒤의 예측 대상 시각도 허용한다.
+- 세션 v6, 이전 세션 v1~v5 Unsupported(사용자 승인). ADR-611 당시 세계 v14·Main v8·simulation module v2·file format v1 유지(현행은 7.36절). DTO/SaveModules 분할/복원·검증을 함께 갱신한다. `PredictionJournalTests`는 같은 소스를 headless에 연결한다. 직접 조작감·한글/IME·Windows는 자동 검사와 구분한다.
+
+## 7.35 AB_008 실제 바람·물리 보고·저장 (ADR-612)
+
+- `LoopRuntime.Aerokinesis`가 초기 효과와 Player/PhysicsAdapter 명령을 등록한다. 선풍기 E의 초기 방사 바람과 F의 전방 돌풍을 구분하며 초기 효과는 사용 횟수에 넣지 않는다. 한 회차 한 능력·기존 ID를 보존한다.
+- 잠정값은 전방 6 m/반각 30도/12 N·s, 초기 3.5 m/0.02 N·s, 물체당 속도 변화 상한 6 m/s다. 실제 질량과 거리 감쇠·가림막을 반영하며 유체/재질별 공기 저항 모델을 확정하지 않는다.
+- `WindBurstStore`는 pending 1건·최근 32건·건당 최대 64대상을 보관하고 ID를 재사용하지 않는다. owner/선택/사망·방향/위치·현재 binding·실행 scope/중복/보고를 검사한다. 새 세대는 새 WindContext를 쓰고 이전 callback을 거부한다.
+- adapter는 해당 PhysicsScene의 자유 동적 ItemView에만 즉시 충격량에 따른 속도 변화를 가한다. collider 중복을 합치고 벽 뒤/held/kinematic/NPC 몸을 직접 밀지 않는다. 대상/검사 buffer가 넘으면 전체를 거부하며 조용히 잘라 적용하지 않는다. 게임 시간 배율로 물리 힘을 곱하지 않는다.
+- 적용 보고가 처리되기 전 재적용하지 않는다. 저장은 보고 처리 후 item/hazard의 현재 위치/속도를 checkpoint한다. pending은 로드 후 한 번, 완료는 재생하지 않는다. binding 소실은 중단 보고로 정리하며 교체 view에 힘을 다시 가하지 않는다.
+- 실제 적용 현상만 Perception/목격·인과 trace로 연결하고, 실제 충돌은 기존 FallingHazard/Health/일정 경로를 따른다. 힘 적용 자체로 피해/구조 credit/지식/관계를 부여하지 않는다. sandbox pending 바람은 PhysicsUnavailable이며 실제 adapter에 접근하지 않는다.
+- J·streaming·재시작 질문 중 입력/물리 적용을 억제하고 HUD에 처리 상태/적용 수·대상 없음·중단을 표시한다. ADR-612 당시 세계 v15·Main v9, 세션 v6·simulation v2·file format v1이다(현행은 7.36절). 기존 승인 정책대로 이전 세계 v1~v14/세션 v1~v5는 Unsupported·변환 없음이다. `AerokinesisTests`는 같은 소스를 headless에 연결하며 실제 물리는 PlayMode에서 검증한다.
+
+## 7.36 AB_001 물체 정지·재개·저장 (ADR-613)
+
+- 정지 여부와 만료는 `TimeStopStore`와 `TimeControlOperations`만 정한다. `TimeStopApplier`는 물체를 고정하고 그때의 위치·속도를 한 번 보고한다. adapter나 UI가 정지를 직접 시작하거나 끝내지 않는다.
+- 동시에 하나만 멈춘다. 정지 중 받은 힘은 저장하지 않으며, 재개할 때는 보고된 속도만 되돌린다. 줍기로 끝난 정지는 속도를 되돌리지 않는다.
+- 첫 효과(시계 자체의 정지)는 사용 횟수에 넣지 않고 플레이어가 해제할 수 없다.
+- AB_001의 활성화는 `TimeControlOperations`로만 끝낸다. `TelekinesisOperations.End`는 이를 거부한다. `FallingHazardService.IsControlled`는 정지한 물체를 조종 중으로 보지 않는다.
+- 물체를 움직이는 새 adapter는 `ItemView.IsTimeStopped`인 물체를 움직이거나 정착 완료로 보고하지 않는다.
+- 게임 시각은 1초 단위로 진행되므로, 정확한 만료 경계를 검사할 때는 초 사이에서 시작하는 정지를 쓴다.
+- 거리 8 m·60초·첫 효과 20초는 잠정값이다. 저장에 만료 시각이 들어가므로 지속 시간을 바꾸면 저장 호환성도 검토한다.
+- 현행 저장은 세계 v16·Main v10, 세션 v6·simulation v2·file format v1이다. 이전 세계 v1~v15·세션 v1~v5는 변환 없이 거부한다(사용자 승인).
 
 ## 8. Windows 빌드 (ADR-571)
 
