@@ -365,6 +365,30 @@ namespace PastFuture.Tests.PlayMode.Scenes
 
         private static float Difference(Color a, Color b) => Mathf.Abs(a.r - b.r) + Mathf.Abs(a.g - b.g) + Mathf.Abs(a.b - b.b);
 
+        /// <summary>
+        /// Waits until physics has caught up with the game clock: several frames can pass without one physics step, and until
+        /// then the NPC body is where it was before a time jump and the repositioned rig is still landing.
+        /// </summary>
+        private IEnumerator Settle(EntityId npc)
+        {
+            yield return Wait(() => Root.EntityPresentations.TryGetPresentation(npc, out _), "bind " + npc);
+            Root.EntityPresentations.TryGetPresentation(npc, out var view);
+            var body = ((EntityView)view).transform;
+            var camera = Rig.GetComponentInChildren<Camera>().transform;
+            var deadline = Time.realtimeSinceStartupAsDouble + 12;
+            for (var still = 0; still < 3;)
+            {
+                Assert.That(Time.realtimeSinceStartupAsDouble, Is.LessThan(deadline), "Physics did not settle.");
+                var last = camera.position;
+                yield return new WaitForFixedUpdate();
+                yield return null;
+                Root.World.Npcs.TryGet(npc, out var state);
+                var at = state.PositionAt(Root.Simulation.Now);
+                var arrived = Vector3.Distance(body.position, new Vector3(at.X, at.Y, at.Z)) < 0.01f;
+                still = arrived && Vector3.Distance(camera.position, last) < 0.0001f ? still + 1 : 0;
+            }
+        }
+
         private static IEnumerator Frames(int count)
         {
             for (var i = 0; i < count; i++) yield return null;
@@ -397,6 +421,7 @@ namespace PastFuture.Tests.PlayMode.Scenes
 
             yield return Advance(GameTime.At(1, 7, 32));
             Look(from, body);
+            yield return Settle(TestMysteryContent.Resident);
             Root.World.Npcs.TryGet(TestMysteryContent.Resident, out var resident);
             var camera = Rig.GetComponentInChildren<Camera>();
             var target = new RenderTexture(160, 90, 24);
