@@ -69,6 +69,9 @@ namespace PastFuture.Domain.World
         WindResolved = 43,
         TimeStopChanged = 44,
         XRayVisionChanged = 45,
+
+        /// <summary>The protagonist became invisible or visible again (ADR-617).</summary>
+        InvisibilityChanged = 46,
     }
 
     /// <summary>

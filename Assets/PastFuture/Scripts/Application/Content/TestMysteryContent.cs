@@ -47,6 +47,12 @@ namespace PastFuture.Application.Content
         public const string BenchAfterimageText = "과거의 잔상(테스트): 테스트 주민이 이 벤치 옆에 한동안 서 있었다.";
         public static readonly KnowledgeKey PasserbyAfterimageKey = new KnowledgeKey("TestMystery.Afterimage.Passerby");
         public const string PasserbyAfterimageText = "과거의 잔상(테스트): 테스트 행인이 이 벽 앞에 멈춰 서 있었다.";
+
+        // Private moments (AB_006, ADR-617): done only while the NPC notices nobody, and made out only from close by.
+        public static readonly KnowledgeKey BenchPrivateKey = new KnowledgeKey("TestMystery.Private.Bench");
+        public const string BenchPrivateText = "혼자일 때의 모습(테스트): 테스트 주민이 주위를 살핀 뒤 벤치 밑을 들여다보았다.";
+        public static readonly KnowledgeKey CounterPrivateKey = new KnowledgeKey("TestMystery.Private.Counter");
+        public const string CounterPrivateText = "혼자일 때의 모습(테스트): 테스트 점원이 진열대의 간식 수를 몇 번이고 다시 세었다.";
         public const string SightingText = "테스트 주민이 골목 가운데 벤치 옆에 서 있었다.";
 
         /// <summary>The resident's door at the lane's south end, and the spot next to the middle bench (lane builder geometry).</summary>
@@ -66,6 +72,10 @@ namespace PastFuture.Application.Content
             new OccluderBox(new WorldPosition(-3, 0, -2.2f), new WorldPosition(0, 2.8f, -2.0f)),
             new OccluderBox(new WorldPosition(1, 0, -2.2f), new WorldPosition(3, 2.8f, -2.0f)),
         };
+
+        /// <summary>A private moment is made out within 3 m; the NPC itself looks out for others within 5 m.</summary>
+        public static PerceptionProfile PrivateProfile => new PerceptionProfile(3f, 1.6f, 1.0f, Occluders, 0);
+        public static PerceptionProfile PrivateAwareness => new PerceptionProfile(5f, 1.6f, 1.0f, Occluders, 0);
 
         /// <summary>Sighting rule: the ADR-600 radius/eye/body values; no rescue credit is involved.</summary>
         public static PerceptionProfile SightingProfile => new PerceptionProfile(15f, 1.6f, 1.0f, Occluders, 0);
@@ -89,6 +99,8 @@ namespace PastFuture.Application.Content
             {
                 new SightingDefinition(Resident, 0, SightingKey, SightingText, SightingProfile),
                 new SightingDefinition(TestShopContent.Passerby, 0, PasserbyKey, PasserbyText, PasserbyProfile),
+                new SightingDefinition(Resident, 0, BenchPrivateKey, BenchPrivateText, PrivateProfile, PrivateAwareness),
+                new SightingDefinition(TestShopContent.Keeper, 0, CounterPrivateKey, CounterPrivateText, PrivateProfile, PrivateAwareness),
             },
             memories: new[]
             {

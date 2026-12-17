@@ -50,7 +50,7 @@ namespace PastFuture.Domain.Persistence
     public static class WorldSnapshot
     {
         /// <summary>Schema of <see cref="WorldSnapshotData"/>. Increase it when a field changes.</summary>
-        public const int SchemaVersion = 19;
+        public const int SchemaVersion = 20;
 
         public static WorldSnapshotData Capture(RuntimeWorldState world, IScheduledEventPayloadCodec payloads)
         {
@@ -114,6 +114,7 @@ namespace PastFuture.Domain.Persistence
                 XRay = XRaySnapshots.Capture(world.XRay),
                 MemoryReads = MemoryReadingSnapshots.Capture(world.MemoryReads),
                 Afterimages = RetrocognitionSnapshots.Capture(world.Afterimages),
+                Invisibility = InvisibilitySnapshots.Capture(world.Invisibility),
                 LoopState = new LoopStateData
                 {
                     Protagonist = world.LoopState.Protagonist.Value,
@@ -242,6 +243,7 @@ namespace PastFuture.Domain.Persistence
             XRaySnapshots.Validate(world, errors);
             MemoryReadingSnapshots.Validate(world, errors);
             RetrocognitionSnapshots.Validate(world, errors);
+            InvisibilitySnapshots.Validate(world, errors);
 
             foreach (var request in world.PhysicalEffects.GetAll())
             {
@@ -511,6 +513,7 @@ namespace PastFuture.Domain.Persistence
             XRaySnapshots.Restore(world.XRay, data.XRay);
             MemoryReadingSnapshots.Restore(world.MemoryReads, data.MemoryReads);
             RetrocognitionSnapshots.Restore(world, data.Afterimages);
+            InvisibilitySnapshots.Restore(world.Invisibility, data.Invisibility);
 
             foreach (var npc in Require(data.Npcs, "NPCs"))
             {
@@ -942,8 +945,8 @@ namespace PastFuture.Domain.Persistence
                     errors.Add($"Activation {activation.Id} has no actor.");
                 }
 
-                // AB_002 acts on the actor's own sight; XRaySnapshots checks it.
-                if (activation.Ability != XRayAbility.Id
+                // AB_002 and AB_006 act on the actor itself; XRaySnapshots and InvisibilitySnapshots check them.
+                if (activation.Ability != XRayAbility.Id && activation.Ability != InvisibilityAbility.Id
                     && (!world.Items.TryGetPlacement(activation.Target, out var placement) || placement.Kind != ItemPlacementKind.InWorld))
                 {
                     errors.Add($"Activation {activation.Id} controls {activation.Target}, which does not lie in the world.");

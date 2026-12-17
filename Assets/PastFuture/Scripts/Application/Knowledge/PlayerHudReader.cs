@@ -63,8 +63,23 @@ namespace PastFuture.Application.Knowledge
         public bool IsChoosing => _loop.Lifecycle == LoopLifecycleState.AwaitingAbilitySelection;
         public bool IsActive => _loop.IsActive && !_loop.IsTerminationRequested;
         public string AbilityName => _loop.Abilities.TryGetDefinition(_loop.World.Abilities.Selected, out var definition) ? definition.AbilityName : null;
-        public string AbilityHint => _loop.Retrocognition.IsAvailable ? "[F] 과거 관찰 · " + Domain.Abilities.RetrocognitionAbility.Reach.ToString("0") + " m 안에 남은 과거" : _loop.MemoryReading.IsAvailable ? "[F] 기억 탐색 · 사람에게 " + Domain.Abilities.MemoryReadingAbility.Reach.ToString("0") + " m 이내로" : _loop.XRay.IsAvailable ? XRayHint : _loop.TimeControl.IsAvailable ? TimeControlHint : _loop.Precognition.IsAvailable ? "[F] 미래 예지"
+        public string AbilityHint => _loop.Invisibility.IsAvailable || _loop.Invisibility.Active != null ? InvisibilityHint : _loop.Retrocognition.IsAvailable ? "[F] 과거 관찰 · " + Domain.Abilities.RetrocognitionAbility.Reach.ToString("0") + " m 안에 남은 과거" : _loop.MemoryReading.IsAvailable ? "[F] 기억 탐색 · 사람에게 " + Domain.Abilities.MemoryReadingAbility.Reach.ToString("0") + " m 이내로" : _loop.XRay.IsAvailable ? XRayHint : _loop.TimeControl.IsAvailable ? TimeControlHint : _loop.Precognition.IsAvailable ? "[F] 미래 예지"
             : _loop.Aerokinesis.IsAvailable ? (_loop.Aerokinesis.Pending != null ? "바람 처리 중" : "[F] 돌풍 · 전방 6 m의 물체를 밀기") : null;
+        /// <summary>The protagonist cannot be seen now (ADR-617).</summary>
+        public bool IsInvisible => _loop.Invisibility.Active != null;
+
+        /// <summary>The running invisibility, its remaining game time and whether steps are heard, or how to use it (ADR-617).</summary>
+        private string InvisibilityHint
+        {
+            get
+            {
+                var state = _loop.Invisibility.Active;
+                if (state == null) return "[F] 투명화 · 발소리는 남음";
+                var seconds = (_loop.Invisibility.Remaining.Milliseconds + 999) / 1000;
+                return (state.IsInitial ? "첫 투명화 중" : "투명화 중 · [F] 끄기") + " · 남은 게임 시간 " + seconds + "초"
+                    + (_loop.Invisibility.IsMakingSteps ? " · 발소리가 나는 중" : "");
+            }
+        }
         /// <summary>The running sight and its remaining game time, or how to use the ability (ADR-614).</summary>
         private string XRayHint
         {

@@ -87,6 +87,7 @@ namespace PastFuture.Application.Loops
             XRay = new XRayService(this);
             MemoryReading = new MemoryReadingService(this);
             Retrocognition = new RetrocognitionService(this);
+            Invisibility = new InvisibilityService(this);
             if (Abilities.TryGetDefinition(TelekinesisAbility.Id, out _))
             {
                 // AB_009's physical initial effect (ADR-584); AB_007 registers its information request above (ADR-610).
@@ -133,6 +134,7 @@ namespace PastFuture.Application.Loops
         public XRayService XRay { get; }
         public MemoryReadingService MemoryReading { get; }
         public RetrocognitionService Retrocognition { get; }
+        public InvisibilityService Invisibility { get; }
 
         /// <summary>Restart, debug death and the test accident (ADR-585).</summary>
         public LoopTerminationService Termination { get; }

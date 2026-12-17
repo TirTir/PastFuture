@@ -63,7 +63,7 @@ namespace PastFuture.Application.Investigation
             foreach (var testimony in store.Testimonies)
                 if (definition.FindTestimony(testimony.Npc) == null) throw new ArgumentException("Saved testimony is not defined.");
             foreach (var sighting in store.Sightings)
-                if (Find(sighting.Npc, sighting.Step) == null) throw new ArgumentException("Saved sighting is not defined.");
+                if (Find(sighting) == null) throw new ArgumentException("Saved sighting is not defined.");
 
             simulation.RegisterHandler(TalkCommand.TypeName, this);
             simulation.RegisterHandler(ReadDocumentCommand.TypeName, this);
@@ -104,13 +104,28 @@ namespace PastFuture.Application.Investigation
             return CommandHandlerResult.FromCommit(context.Commit(context.BeginChange().Add(operation).Build()));
         }
 
+        /// <summary>The latest private moment the protagonist saw in this loop (ADR-617), or null; and how many.</summary>
+        public string LatestPrivateMoment(out int count)
+        {
+            count = 0;
+            SightingRecord latest = null;
+            foreach (var record in _simulation.World.Investigation.Sightings)
+            {
+                if (!record.IsPrivate) continue;
+                count++;
+                if (latest == null || record.Claim > latest.Claim) latest = record;
+            }
+
+            return latest == null ? null : Find(latest).Text;
+        }
+
         public string Name => "Investigation.Sighting";
 
         public bool HasWork(RuntimeWorldState world, GameTime time)
         {
             if (Definition == null) return false;
             foreach (var sighting in Definition.Sightings)
-                if (!world.Investigation.TryGetSighting(sighting.Npc, sighting.Step, out _) && InvestigationOperations.CanSee(world, _protagonist, sighting, time))
+                if (!world.Investigation.TryGetSighting(sighting.Npc, sighting.Step, sighting.IsPrivate, out _) && InvestigationOperations.CanSee(world, _protagonist, sighting, time))
                     return true;
             return false;
         }
@@ -119,7 +134,7 @@ namespace PastFuture.Application.Investigation
         {
             var change = context.BeginChange();
             foreach (var sighting in Definition.Sightings)
-                if (!context.World.Investigation.TryGetSighting(sighting.Npc, sighting.Step, out _)
+                if (!context.World.Investigation.TryGetSighting(sighting.Npc, sighting.Step, sighting.IsPrivate, out _)
                     && InvestigationOperations.CanSee(context.World, _protagonist, sighting, context.Now))
                     change.Add(InvestigationOperations.RecordSighting(_protagonist, sighting));
             var result = context.Commit(change.Build());
@@ -127,9 +142,10 @@ namespace PastFuture.Application.Investigation
                 throw new InvalidOperationException("Sighting reaction failed: " + result);
         }
 
-        private SightingDefinition Find(EntityId npc, int step)
+        private SightingDefinition Find(SightingRecord record)
         {
-            foreach (var sighting in Definition.Sightings) if (sighting.Npc == npc && sighting.Step == step) return sighting;
+            foreach (var sighting in Definition.Sightings)
+                if (sighting.Npc == record.Npc && sighting.Step == record.Step && sighting.IsPrivate == record.IsPrivate) return sighting;
             return null;
         }
     }

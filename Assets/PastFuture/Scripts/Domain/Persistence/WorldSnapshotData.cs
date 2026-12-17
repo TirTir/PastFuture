@@ -40,6 +40,7 @@ namespace PastFuture.Domain.Persistence
         public XRayStoreData XRay { get; set; }
         public MemoryReadStoreData MemoryReads { get; set; }
         public AfterimageStoreData Afterimages { get; set; }
+        public InvisibilityStoreData Invisibility { get; set; }
 
         public LoopStateData LoopState { get; set; }
 

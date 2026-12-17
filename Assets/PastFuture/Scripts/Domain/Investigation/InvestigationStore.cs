@@ -32,13 +32,16 @@ namespace PastFuture.Domain.Investigation
     /// <summary>The protagonist's actual sighting of an NPC's routine activity (one per definition per loop).</summary>
     public sealed class SightingRecord
     {
-        public SightingRecord(EntityId npc, int step, long observation, long claim)
+        public SightingRecord(EntityId npc, int step, bool isPrivate, long observation, long claim)
         {
             if (!npc.IsValid || step < 0 || observation <= 0 || claim <= 0) throw new ArgumentException("Invalid sighting record.");
-            Npc = npc; Step = step; Observation = observation; Claim = claim;
+            Npc = npc; Step = step; IsPrivate = isPrivate; Observation = observation; Claim = claim;
         }
         public EntityId Npc { get; }
         public int Step { get; }
+
+        /// <summary>A private moment (ADR-617), not the step's ordinary activity.</summary>
+        public bool IsPrivate { get; }
         public long Observation { get; }
         public long Claim { get; }
     }
@@ -48,7 +51,7 @@ namespace PastFuture.Domain.Investigation
     {
         private readonly SortedDictionary<EntityId, DocumentRecord> _documents = new SortedDictionary<EntityId, DocumentRecord>();
         private readonly SortedDictionary<EntityId, TestimonyRecord> _testimonies = new SortedDictionary<EntityId, TestimonyRecord>();
-        private readonly SortedDictionary<(long, int), SightingRecord> _sightings = new SortedDictionary<(long, int), SightingRecord>();
+        private readonly SortedDictionary<(long, int, bool), SightingRecord> _sightings = new SortedDictionary<(long, int, bool), SightingRecord>();
         internal InvestigationStore() { }
 
         public IReadOnlyList<DocumentRecord> Documents => new List<DocumentRecord>(_documents.Values).AsReadOnly();
@@ -56,13 +59,13 @@ namespace PastFuture.Domain.Investigation
         public IReadOnlyList<SightingRecord> Sightings => new List<SightingRecord>(_sightings.Values).AsReadOnly();
         public bool TryGetDocument(EntityId item, out DocumentRecord record) => _documents.TryGetValue(item, out record);
         public bool TryGetTestimony(EntityId npc, out TestimonyRecord record) => _testimonies.TryGetValue(npc, out record);
-        public bool TryGetSighting(EntityId npc, int step, out SightingRecord record) => _sightings.TryGetValue((npc.Value, step), out record);
+        public bool TryGetSighting(EntityId npc, int step, bool isPrivate, out SightingRecord record) => _sightings.TryGetValue((npc.Value, step, isPrivate), out record);
 
         internal void Add(DocumentRecord record) => _documents.Add(record.Item, record);
         internal void Remove(DocumentRecord record) => _documents.Remove(record.Item);
         internal void Add(TestimonyRecord record) => _testimonies.Add(record.Npc, record);
         internal void Remove(TestimonyRecord record) => _testimonies.Remove(record.Npc);
-        internal void Add(SightingRecord record) => _sightings.Add((record.Npc.Value, record.Step), record);
-        internal void Remove(SightingRecord record) => _sightings.Remove((record.Npc.Value, record.Step));
+        internal void Add(SightingRecord record) => _sightings.Add((record.Npc.Value, record.Step, record.IsPrivate), record);
+        internal void Remove(SightingRecord record) => _sightings.Remove((record.Npc.Value, record.Step, record.IsPrivate));
     }
 }

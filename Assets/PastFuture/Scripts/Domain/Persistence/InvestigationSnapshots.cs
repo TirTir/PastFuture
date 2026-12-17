@@ -23,6 +23,7 @@ namespace PastFuture.Domain.Persistence
     {
         public long Npc { get; set; }
         public int Step { get; set; }
+        public bool IsPrivate { get; set; }
         public long Observation { get; set; }
         public long Claim { get; set; }
     }
@@ -45,7 +46,7 @@ namespace PastFuture.Domain.Persistence
             foreach (var t in store.Testimonies) testimonies.Add(new InvestigationTestimonyData { Npc = t.Npc.Value, Claim = t.Claim });
             var sightings = new List<InvestigationSightingData>();
             foreach (var s in store.Sightings)
-                sightings.Add(new InvestigationSightingData { Npc = s.Npc.Value, Step = s.Step, Observation = s.Observation, Claim = s.Claim });
+                sightings.Add(new InvestigationSightingData { Npc = s.Npc.Value, Step = s.Step, IsPrivate = s.IsPrivate, Observation = s.Observation, Claim = s.Claim });
             return new InvestigationData { Documents = documents.ToArray(), Testimonies = testimonies.ToArray(), Sightings = sightings.ToArray() };
         }
 
@@ -69,8 +70,8 @@ namespace PastFuture.Domain.Persistence
                 foreach (var s in WorldSnapshot.Require(data.Sightings, "investigation sightings"))
                 {
                     WorldSnapshot.Require(s, "investigation sighting");
-                    if (store.TryGetSighting(new EntityId(s.Npc), s.Step, out _)) throw new SnapshotException("A sighting is listed twice.");
-                    store.Add(new SightingRecord(new EntityId(s.Npc), s.Step, s.Observation, s.Claim));
+                    if (store.TryGetSighting(new EntityId(s.Npc), s.Step, s.IsPrivate, out _)) throw new SnapshotException("A sighting is listed twice.");
+                    store.Add(new SightingRecord(new EntityId(s.Npc), s.Step, s.IsPrivate, s.Observation, s.Claim));
                 }
             }
             catch (System.ArgumentException e) { throw new SnapshotException("Invalid investigation record.", e); }
@@ -99,8 +100,7 @@ namespace PastFuture.Domain.Persistence
             {
                 if (!world.Npcs.TryGet(s.Npc, out var npc) || s.Step >= npc.StepCount || !claims.Add(s.Claim)
                     || !world.KnowledgeSources.TryGetObservation(s.Observation, out var observation) || observation.Observer != protagonist
-                    || observation.Occurrence != "Investigation.Sighting." + s.Npc.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                        + "." + s.Step.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    || observation.Occurrence != InvestigationOperations.SightingOccurrence(s.Npc, s.Step, s.IsPrivate)
                     || !world.KnowledgeSources.TryGetClaim(s.Claim, out var claim) || claim.ObservationId != s.Observation || claim.Speaker != protagonist
                     || !world.Knowledge.KnowsClaim(protagonist, s.Claim))
                     errors.Add($"Sighting of {s.Npc} step {s.Step} has no matching observation.");

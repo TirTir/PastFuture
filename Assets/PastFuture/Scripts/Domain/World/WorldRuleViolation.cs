@@ -197,5 +197,8 @@ namespace PastFuture.Domain.World
 
         /// <summary>Nothing unseen that is over happened within reach (ADR-616).</summary>
         NoAfterimageHere = 79,
+
+        /// <summary>The invisibility has time left (ADR-617).</summary>
+        InvisibilityNotExpired = 80,
     }
 }

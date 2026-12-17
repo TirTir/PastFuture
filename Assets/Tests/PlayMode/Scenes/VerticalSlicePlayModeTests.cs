@@ -489,6 +489,127 @@ namespace PastFuture.Tests.PlayMode.Scenes
             yield return CloseNotebook();
         }
 
+        /// <summary>The curtain is chosen and its first moment is over.</summary>
+        private IEnumerator ChooseCurtain()
+        {
+            yield return Aim(1.3f, -0.6f, new EntityId(106));
+            yield return Wait(() => Rig.GetComponent<PlayerAbilitySelection>().IsTargetPlayable, "aim at curtain");
+            PressAndRelease(_keys.eKey);
+            yield return Wait(() => Root.Loop.Lifecycle == LoopLifecycleState.Running && !Root.Simulation.Clock.IsHeld, "choose the curtain");
+            Root.Simulation.SetTimeScale(1);
+            Assert.That(Root.World.Abilities.Selected, Is.EqualTo(InvisibilityAbility.Id));
+            var invisibility = Rig.GetComponent<PlayerInvisibility>();
+            yield return Wait(() => invisibility.LastNotice?.Contains("첫 투명화") == true && IsVeiled, "first invisibility");
+            PressAndRelease(_keys.fKey);
+            yield return Frames(3);
+            Assert.That(Root.Loop.Invisibility.Active?.IsInitial, Is.True, "The first moment cannot be ended.");
+            yield return Advance(GameTime.At(1, 7, 2));
+            yield return Wait(() => invisibility.LastNotice.Contains("끝났습니다") && !IsVeiled, "visible again");
+            Assert.That(HiddenUses, Is.Zero);
+        }
+
+        private bool IsVeiled => Ui.Q("invisibility-veil").style.display == DisplayStyle.Flex;
+
+        private long HiddenUses => Root.World.Activations.GetUseCount(Player, InvisibilityAbility.Id);
+
+        private bool Knows(KnowledgeKey key) => Root.Loop.Knowledge.ForActor(Player).Reader.GetClaims(key).Count > 0;
+
+        /// <summary>Handover UNITY_T032 "AB_006 → 충돌/청각 유지" (ADR-617).</summary>
+        [UnityTest]
+        public IEnumerator UNITY_T032_CurtainFKey_HidesFromSight_ButStepsAreHeard_AndTheBodyStillCollides()
+        {
+            yield return StartMain();
+            yield return ChooseCurtain();
+            yield return WalkOut();
+            yield return Advance(GameTime.At(1, 7, 13));
+            var bench = TestMysteryContent.BenchSpot;
+            var body = new Vector3(bench.X, 1f, bench.Z);
+
+            Look(new Vector3(-0.5f, 0.05f, bench.Z), body);
+            yield return Frames(5);
+            Assert.That(Knows(TestMysteryContent.SightingKey), Is.True);
+            Assert.That(Knows(TestMysteryContent.BenchPrivateKey), Is.False, "The resident sees the protagonist.");
+
+            // Walking in from 4.5 m: the resident hears it within 3 m.
+            Look(new Vector3(-0.5f, 0.05f, bench.Z - 4), new Vector3(-0.5f, 1f, bench.Z + 10));
+            yield return Frames(3);
+            PressAndRelease(_keys.fKey);
+            yield return Wait(() => Root.Loop.Invisibility.Active?.IsInitial == false && IsVeiled, "invisible");
+            Assert.That(Panel.HudText, Does.Contain("투명화 중"));
+            Press(_keys.wKey);
+            yield return Wait(() => Rig.transform.position.z > bench.Z - 1, "walk to the bench");
+            Assert.That(Panel.HudText, Does.Contain("발소리가 나는 중"));
+            Assert.That(Knows(TestMysteryContent.BenchPrivateKey), Is.False, "The resident hears the steps.");
+            Release(_keys.wKey);
+            var invisibility = Rig.GetComponent<PlayerInvisibility>();
+            yield return Wait(() => invisibility.LastNotice.Contains(TestMysteryContent.BenchPrivateText), "private moment");
+            Assert.That(Knows(TestMysteryContent.BenchPrivateKey), Is.True);
+            yield return Frames(3);
+            Assert.That(Panel.HudText, Does.Not.Contain("발소리가 나는 중"));
+
+            // The body is still there: walking straight at the resident does not pass through.
+            Look(new Vector3(bench.X - 1.8f, 0.05f, bench.Z), body);
+            yield return Frames(3);
+            var from = Rig.transform.position.x;
+            Press(_keys.wKey);
+            yield return new WaitForSeconds(1.2f);
+            var reached = Rig.transform.position;
+            Release(_keys.wKey);
+            Assert.That(Root.Loop.Invisibility.Active, Is.Not.Null);
+            Assert.That(reached.x, Is.GreaterThan(from + 0.4f), "It walked.");
+            Assert.That(reached.x, Is.LessThan(bench.X - 0.5f), "It walked through the resident.");
+
+            PressAndRelease(_keys.fKey);
+            yield return Wait(() => Root.Loop.Invisibility.Active == null && !IsVeiled, "visible again");
+            Assert.That(HiddenUses, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator Invisibility_WaitsInTheNotebook_SurvivesF5F8_AndF9StartsWithoutIt()
+        {
+            yield return StartMain();
+            yield return ChooseCurtain();
+            yield return WalkOut();
+            yield return Advance(GameTime.At(1, 7, 13));
+            var bench = TestMysteryContent.BenchSpot;
+            Look(new Vector3(-0.5f, 0.05f, bench.Z), new Vector3(bench.X, 1f, bench.Z));
+            yield return Frames(3);
+            PressAndRelease(_keys.fKey);
+            yield return Wait(() => Knows(TestMysteryContent.BenchPrivateKey), "private moment");
+            yield return OpenNotebook();
+            var sources = Labels("information-source");
+            var seen = Labels("information-value").Select((value, i) => (value, source: sources[i])).Single(v => v.value == TestMysteryContent.BenchPrivateText);
+            Assert.That(seen.source, Does.Contain("직접 관찰"));
+            Assert.That(IsVeiled, Is.False);
+            var remaining = Root.Loop.Invisibility.Remaining;
+            PressAndRelease(_keys.fKey);
+            yield return Frames(5);
+            Assert.That(Root.Loop.Invisibility.Remaining, Is.EqualTo(remaining), "Paused, and F does nothing in the notebook.");
+            yield return CloseNotebook();
+            yield return Frames(3);
+            Assert.That(Root.Loop.Invisibility.Active, Is.Not.Null);
+
+            yield return Checkpoint();
+            yield return Wait(() => IsVeiled, "still invisible after loading");
+            Assert.That(Root.Loop.Invisibility.Remaining.Milliseconds, Is.GreaterThan(0).And.LessThanOrEqualTo(remaining.Milliseconds));
+            yield return Frames(3);
+            Assert.That(Rig.GetComponent<PlayerInvisibility>().LastNotice, Does.Not.Contain(TestMysteryContent.BenchPrivateText), "Not announced again.");
+            Assert.That(HiddenUses, Is.EqualTo(1));
+
+            var oldRig = Rig;
+            PressAndRelease(_keys.f9Key);
+            yield return Wait(() => Root.Loop.Id.Sequence == 2 && Ready && Rig != oldRig, "next loop", 20);
+            yield return Frames(3);
+            Assert.That(Root.World.Invisibility.Active, Is.Null);
+            Assert.That(IsVeiled, Is.False);
+            yield return OpenNotebook();
+            Assert.That(Labels("information-value"), Is.Empty);
+            Click("tab-past");
+            yield return null;
+            Assert.That(Labels("information-value"), Has.Member(TestMysteryContent.BenchPrivateText));
+            yield return CloseNotebook();
+        }
+
         private IEnumerator InvestigateAndLink()
         {
             yield return Read();

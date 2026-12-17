@@ -60,14 +60,15 @@ namespace PastFuture.Domain.Investigation
     /// <summary>
     /// A moment the protagonist can actually see (ADR-605): an NPC doing the activity of one routine step, within the
     /// profile's radius and line of sight of the protagonist's recorded position. Recorded at most once per loop.
+    /// With an awareness it is a private moment (ADR-617): the NPC does it only while it notices nobody.
     /// </summary>
     public sealed class SightingDefinition
     {
-        public SightingDefinition(EntityId npc, int step, KnowledgeKey key, string text, PerceptionProfile profile)
+        public SightingDefinition(EntityId npc, int step, KnowledgeKey key, string text, PerceptionProfile profile, PerceptionProfile awareness = null)
         {
             if (!npc.IsValid || step < 0 || !key.IsValid || string.IsNullOrEmpty(text) || profile == null)
                 throw new ArgumentException("Invalid sighting definition.");
-            Npc = npc; Step = step; Key = key; Text = text; Profile = profile;
+            Npc = npc; Step = step; Key = key; Text = text; Profile = profile; Awareness = awareness;
         }
 
         public EntityId Npc { get; }
@@ -75,6 +76,11 @@ namespace PastFuture.Domain.Investigation
         public KnowledgeKey Key { get; }
         public string Text { get; }
         public PerceptionProfile Profile { get; }
+
+        /// <summary>How the NPC itself looks out for others during a private moment; null for an ordinary activity.</summary>
+        public PerceptionProfile Awareness { get; }
+
+        public bool IsPrivate => Awareness != null;
     }
 
     /// <summary>
@@ -150,8 +156,8 @@ namespace PastFuture.Domain.Investigation
             foreach (var d in docs) if (!items.Add(d.Item) || !keys.Add(d.Key) || !evidence.Add(d.EvidenceId)) throw new ArgumentException("Duplicate document.");
             var npcs = new HashSet<EntityId>();
             foreach (var t in talks) if (!npcs.Add(t.Npc) || !keys.Add(t.Key)) throw new ArgumentException("Duplicate testimony.");
-            var steps = new HashSet<(EntityId, int)>();
-            foreach (var s in seen) if (!steps.Add((s.Npc, s.Step)) || !keys.Add(s.Key)) throw new ArgumentException("Duplicate sighting.");
+            var steps = new HashSet<(EntityId, int, bool)>();
+            foreach (var s in seen) if (!steps.Add((s.Npc, s.Step, s.IsPrivate)) || !keys.Add(s.Key)) throw new ArgumentException("Duplicate sighting.");
             var recalled = Copy(memories); var remembered = new HashSet<(EntityId, int)>();
             foreach (var m in recalled) if (!remembered.Add((m.Npc, m.Step)) || !keys.Add(m.Key)) throw new ArgumentException("Duplicate memory.");
             if (oldMemory != null && !keys.Add(oldMemory.Key)) throw new ArgumentException("Duplicate memory.");
@@ -160,7 +166,7 @@ namespace PastFuture.Domain.Investigation
             Afterimages = past.AsReadOnly();
             Memories = recalled.AsReadOnly(); OldMemory = oldMemory;
             docs.Sort((a, b) => a.Item.CompareTo(b.Item)); talks.Sort((a, b) => a.Npc.CompareTo(b.Npc));
-            seen.Sort((a, b) => a.Npc != b.Npc ? a.Npc.CompareTo(b.Npc) : a.Step.CompareTo(b.Step));
+            seen.Sort((a, b) => a.Npc != b.Npc ? a.Npc.CompareTo(b.Npc) : a.Step != b.Step ? a.Step.CompareTo(b.Step) : a.IsPrivate.CompareTo(b.IsPrivate));
             Documents = docs.AsReadOnly(); Testimonies = talks.AsReadOnly(); Sightings = seen.AsReadOnly(); Reach = reach;
         }
 

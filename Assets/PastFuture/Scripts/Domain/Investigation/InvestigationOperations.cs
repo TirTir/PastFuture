@@ -5,6 +5,7 @@ using PastFuture.Domain.Entities;
 using PastFuture.Domain.Items;
 using PastFuture.Domain.Knowledge;
 using PastFuture.Domain.Npcs;
+using PastFuture.Domain.Perception;
 using PastFuture.Domain.Spatial;
 using PastFuture.Domain.Time;
 using PastFuture.Domain.World;
@@ -25,8 +26,9 @@ namespace PastFuture.Domain.Investigation
         public static WorldOperation Read(EntityId protagonist, DocumentDefinition document, float reach) => new ReadOperation(protagonist, document, reach);
         public static WorldOperation RecordSighting(EntityId protagonist, SightingDefinition sighting) => new SightingOperation(protagonist, sighting);
 
-        public static string SightingOccurrence(SightingDefinition sighting) =>
-            "Investigation.Sighting." + sighting.Npc.Value.ToString(CultureInfo.InvariantCulture) + "." + sighting.Step.ToString(CultureInfo.InvariantCulture);
+        public static string SightingOccurrence(EntityId npc, int step, bool isPrivate) =>
+            "Investigation.Sighting." + npc.Value.ToString(CultureInfo.InvariantCulture) + "." + step.ToString(CultureInfo.InvariantCulture)
+            + (isPrivate ? ".Private" : "");
 
         /// <summary>The protagonist's recorded feet position, when it has one in this world.</summary>
         public static bool TryGetPlayerPosition(RuntimeWorldState world, EntityId protagonist, out WorldPosition position)
@@ -38,12 +40,32 @@ namespace PastFuture.Domain.Investigation
             return true;
         }
 
+        /// <summary>
+        /// True while the NPC notices nobody (ADR-617): no other person is in its line of sight, and the protagonist makes no
+        /// steps nearby. AB_006 hides the protagonist from sight only.
+        /// </summary>
+        public static bool NoticesNobody(RuntimeWorldState world, EntityId protagonist, NpcState npc, PerceptionProfile awareness, GameTime time)
+        {
+            var feet = npc.PositionAt(time);
+            var eye = awareness.Eye(feet);
+            if (TryGetPlayerPosition(world, protagonist, out var player))
+            {
+                if (!world.Invisibility.IsActiveFor(protagonist, time) && awareness.CanSee(eye, awareness.Body(player))) return false;
+                if (Footsteps.AreMade(world.PlayerPose.Current.Pose) && Horizontal(player, feet) <= Footsteps.Radius) return false;
+            }
+
+            foreach (var other in world.Npcs.GetAll())
+                if (other.Actor != npc.Actor && awareness.CanSee(eye, awareness.Body(other.PositionAt(time)))) return false;
+            return true;
+        }
+
         /// <summary>True when the NPC is doing the sighting's activity and the living protagonist can see its body now.</summary>
         public static bool CanSee(RuntimeWorldState world, EntityId protagonist, SightingDefinition sighting, GameTime time)
         {
             if (world.Health.IsDead(protagonist) || world.Health.IsDead(sighting.Npc)) return false;
             if (!world.Npcs.TryGet(sighting.Npc, out var npc) || npc.StepIndex != sighting.Step || npc.Status != NpcRoutineStatus.Acting) return false;
             if (!TryGetPlayerPosition(world, protagonist, out var player)) return false;
+            if (sighting.IsPrivate && !NoticesNobody(world, protagonist, npc, sighting.Awareness, time)) return false;
             var profile = sighting.Profile;
             var eye = profile.Eye(player);
             var body = profile.Body(npc.PositionAt(time));
@@ -175,10 +197,10 @@ namespace PastFuture.Domain.Investigation
                 var violation = CheckProtagonist(world, _protagonist);
                 if (violation != WorldRuleViolation.None) return violation;
                 var store = world.Investigation;
-                if (store.TryGetSighting(_sighting.Npc, _sighting.Step, out _) || !CanSee(world, _protagonist, _sighting, context.Time)
+                if (store.TryGetSighting(_sighting.Npc, _sighting.Step, _sighting.IsPrivate, out _) || !CanSee(world, _protagonist, _sighting, context.Time)
                     || !TryGetPlayerPosition(world, _protagonist, out var player))
                     return WorldRuleViolation.InvalidInvestigation;
-                var occurrence = SightingOccurrence(_sighting);
+                var occurrence = SightingOccurrence(_sighting.Npc, _sighting.Step, _sighting.IsPrivate);
                 var observation = new ObservationRecord(world.KnowledgeSources.NextObservationId, _protagonist, _sighting.Key, _sighting.Text,
                     context.Time, player, occurrence);
                 world.KnowledgeSources.Add(observation);
@@ -189,7 +211,7 @@ namespace PastFuture.Domain.Investigation
                     context.Time.Milliseconds, observation.Id, 0, id);
                 ClaimOperations.AddClaim(world, context, claim);
                 ClaimOperations.LearnClaim(world, context, _protagonist, claim, KnowledgeChannel.Observation, KnowledgeVerification.DirectObservation);
-                var record = new SightingRecord(_sighting.Npc, _sighting.Step, observation.Id, claim.Id);
+                var record = new SightingRecord(_sighting.Npc, _sighting.Step, _sighting.IsPrivate, observation.Id, claim.Id);
                 store.Add(record);
                 context.RecordUndo(() => store.Remove(record));
                 context.Emit(WorldEventType.InvestigationChanged, _sighting.Npc, _protagonist);

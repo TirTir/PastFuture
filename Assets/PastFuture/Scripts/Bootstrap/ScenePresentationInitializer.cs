@@ -173,6 +173,8 @@ namespace PastFuture.Bootstrap
                     memory.Initialize(_root.Loop.MemoryReading, _root.GameplayPause);
                     var past = panel.GetComponent<PlayerRetrocognition>() ?? panel.gameObject.AddComponent<PlayerRetrocognition>();
                     past.Initialize(_root.Loop.Retrocognition, _root.GameplayPause);
+                    var invisibility = panel.GetComponent<PlayerInvisibility>() ?? panel.gameObject.AddComponent<PlayerInvisibility>();
+                    invisibility.Initialize(_root.Loop.Invisibility, _root.Loop.Investigation, _root.GameplayPause);
                     panel.Initialize(_root.Notebook, new PastFuture.Application.Knowledge.PlayerHudReader(_root.Loop, _root.Items, _root.Telekinesis));
                 }
 

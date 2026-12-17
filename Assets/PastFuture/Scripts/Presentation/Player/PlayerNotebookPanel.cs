@@ -31,6 +31,9 @@ namespace PastFuture.Presentation.Player
         private int _lastMemoryNotice;
         private PlayerRetrocognition _past;
         private int _lastPastNotice;
+        private PlayerInvisibility _invisibility;
+        private int _lastInvisibilityNotice;
+        private VisualElement _veil;
         private PlayerInvestigation _investigation;
         private int _lastInvestigationNotice;
         private int _lastShopNotice;
@@ -65,7 +68,7 @@ namespace PastFuture.Presentation.Player
             Release(); _service = service; _hud = hud; _lastEndingCount = hud.EndingCount;
             _rig = GetComponent<FirstPersonPlayerRig>(); _loops = GetComponent<PlayerLoopControls>();
             _selection = GetComponent<PlayerAbilitySelection>(); _items = GetComponent<PlayerItemInteraction>();
-            _telekinesis = GetComponent<PlayerTelekinesis>(); _wind = GetComponent<PlayerAerokinesis>(); _timeControl = GetComponent<PlayerTimeControl>(); _xray = GetComponent<PlayerXRay>(); _memory = GetComponent<PlayerMemoryReading>(); _past = GetComponent<PlayerRetrocognition>(); _investigation = GetComponent<PlayerInvestigation>(); _camera = GetComponentInChildren<UnityEngine.Camera>(true).transform;
+            _telekinesis = GetComponent<PlayerTelekinesis>(); _wind = GetComponent<PlayerAerokinesis>(); _timeControl = GetComponent<PlayerTimeControl>(); _xray = GetComponent<PlayerXRay>(); _memory = GetComponent<PlayerMemoryReading>(); _past = GetComponent<PlayerRetrocognition>(); _invisibility = GetComponent<PlayerInvisibility>(); _investigation = GetComponent<PlayerInvestigation>(); _camera = GetComponentInChildren<UnityEngine.Camera>(true).transform;
             _binding = service.Bind(() => _rig != null && _rig.isActiveAndEnabled && !_rig.IsStreamingInputBlocked
                 && _hud.IsActive && (_loops == null || !_loops.IsAskingToRestart));
             EnsureDocument();
@@ -89,6 +92,13 @@ namespace PastFuture.Presentation.Player
             _font ??= UnityEngine.Font.CreateDynamicFontFromOSFont(new[] { "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR", "Noto Sans KR" }, 24);
             root.style.fontSize = 22; root.style.color = UnityEngine.Color.white;
             if (_font != null) root.style.unityFontDefinition = FontDefinition.FromFont(_font);
+            // AB_006 (ADR-617): the player has no visible body, so a pale rim shows that nobody sees it.
+            _veil = new VisualElement { name = "invisibility-veil", pickingMode = PickingMode.Ignore };
+            _veil.style.position = Position.Absolute; _veil.style.left = 0; _veil.style.right = 0; _veil.style.top = 0; _veil.style.bottom = 0;
+            _veil.style.borderLeftWidth = 18; _veil.style.borderRightWidth = 18; _veil.style.borderTopWidth = 18; _veil.style.borderBottomWidth = 18;
+            var rim = new UnityEngine.Color(0.65f, 0.85f, 1f, 0.28f);
+            _veil.style.borderLeftColor = rim; _veil.style.borderRightColor = rim; _veil.style.borderTopColor = rim; _veil.style.borderBottomColor = rim;
+            _veil.style.display = DisplayStyle.None; root.Add(_veil);
             _hudRoot = new VisualElement { name = "player-hud", pickingMode = PickingMode.Ignore };
             _hudRoot.style.position = Position.Absolute; _hudRoot.style.top = 24; _hudRoot.style.right = 28;
             _hudRoot.style.alignItems = Align.FlexEnd;
@@ -165,6 +175,7 @@ namespace PastFuture.Presentation.Player
                 if (_shown) { _tab = 0; CancelDraft(); _status.text = "적용한 메모는 다음 게임 저장에 포함됩니다."; _refresh = true; }
                 else { CancelDraft(); _list.Clear(); }
             }
+            _veil.style.display = !_shown && _hud.IsInvisible ? DisplayStyle.Flex : DisplayStyle.None;
             if (_shown && _refresh) { RefreshList(); _refresh = false; }
             if (!_shown) RefreshHud();
         }
@@ -217,6 +228,8 @@ namespace PastFuture.Presentation.Player
             { _lastMemoryNotice = _memory.NoticeSequence; Notice(_memory.LastNotice); _noticeUntil += 3; }
             if (_past != null && _past.NoticeSequence != _lastPastNotice)
             { _lastPastNotice = _past.NoticeSequence; Notice(_past.LastNotice); _noticeUntil += 3; }
+            if (_invisibility != null && _invisibility.NoticeSequence != _lastInvisibilityNotice)
+            { _lastInvisibilityNotice = _invisibility.NoticeSequence; Notice(_invisibility.LastNotice); _noticeUntil += 3; }
             if (_telekinesis?.LastReceipt != null && !ReferenceEquals(_lastTelekinesisReceipt, _telekinesis.LastReceipt))
             { _lastTelekinesisReceipt = _telekinesis.LastReceipt; Notice(_telekinesis.LastReceipt.IsCompleted ? "염력 조작 변경 완료" : "현재 염력을 사용할 수 없습니다."); }
             if (_investigation != null && _investigation.NoticeSequence != _lastInvestigationNotice)
