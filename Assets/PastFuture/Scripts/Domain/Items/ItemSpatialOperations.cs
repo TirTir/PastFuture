@@ -32,7 +32,7 @@ namespace PastFuture.Domain.Items
                 else
                 {
                     if(previous==null || _sequence<=previous.Sequence || _sequence==long.MaxValue || _at<previous.ObservedAt || _at>c.Time
-                        || (placement.Kind==ItemPlacementKind.HeldBy && _pose.Sleeping)
+                        || (placement.Kind!=ItemPlacementKind.InWorld && _pose.Sleeping)
                         || (_pose.Sleeping && w.Activations.TryGetActiveOnTarget(_item,out _)))return WorldRuleViolation.InvalidItemSpatial;
                     if(w.LoopState.IsTerminationRequested)return WorldRuleViolation.LoopAlreadyTerminating;
                     if(previous.Pose.Equals(_pose))return WorldRuleViolation.None;

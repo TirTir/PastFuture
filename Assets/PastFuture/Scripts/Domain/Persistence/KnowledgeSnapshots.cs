@@ -174,7 +174,11 @@ namespace PastFuture.Domain.Persistence
         /// </summary>
         private static bool InvestigationSource(RuntimeWorldState world, KnowledgeRecord k, ClaimRecord c)
         {
-            if (k.Owner != world.LoopState.Protagonist || c.Speaker == k.Owner || c.ParentId > 0 || c.ObservationId > 0) return false;
+            if (c.Speaker == k.Owner || c.ParentId > 0 || c.ObservationId > 0) return false;
+            // ADR-619: an assessor knows what was actually handed over or told to it.
+            if (world.Investigation.TryGetSubmission(c.Id, out var submission) && submission.Recipient == k.Owner)
+                return submission.At == k.AcquiredTime && k.Channel == (submission.IsStatement ? KnowledgeChannel.Communication : KnowledgeChannel.Document);
+            if (k.Owner != world.LoopState.Protagonist) return false;
             if (k.Channel == KnowledgeChannel.Communication)
                 return world.Investigation.TryGetTestimony(c.Speaker, out var testimony) && testimony.Claim == c.Id;
             if (k.Channel == KnowledgeChannel.Document)

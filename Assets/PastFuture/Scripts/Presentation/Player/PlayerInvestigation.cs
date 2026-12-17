@@ -3,6 +3,7 @@ using PastFuture.Application.Investigation;
 using PastFuture.Application.Items;
 using PastFuture.Domain.Commands;
 using PastFuture.Domain.Entities;
+using PastFuture.Domain.Investigation;
 using PastFuture.Domain.Knowledge;
 using PastFuture.Domain.World;
 using PastFuture.UnityAdapters.Entities;
@@ -28,7 +29,7 @@ namespace PastFuture.Presentation.Player
         private ObserverKnowledgeReader _reader;
         private CommandId _pending;
         private KnowledgeKey _pendingKey;
-        private bool _pendingTalk;
+        private bool _pendingTalk, _pendingAssessor;
 
         public bool IsInitialized => _investigation?.Definition != null;
         public CommandReceipt LastReceipt { get; private set; }
@@ -47,7 +48,7 @@ namespace PastFuture.Presentation.Player
             _pending = CommandId.None;
         }
 
-        /// <summary>True when the player is aiming at an NPC that can be asked, within the probe distance.</summary>
+        /// <summary>True when the player is aiming at an NPC that can be asked or that judges the case (ADR-619), within the probe distance.</summary>
         public bool TryGetTalkTarget(out EntityId npc, out float distance)
         {
             npc = EntityId.None; distance = 0;
@@ -55,7 +56,7 @@ namespace PastFuture.Presentation.Player
             if (!UnityEngine.Physics.Raycast(_camera.position, _camera.forward, out var hit, InteractionProbe.ProbeDistance,
                     UnityEngine.Physics.DefaultRaycastLayers, UnityEngine.QueryTriggerInteraction.Ignore)) return false;
             var view = hit.collider.GetComponentInParent<EntityView>();
-            if (view == null || !view.IsBound || !_investigation.CanTalkTo(view.EntityId)) return false;
+            if (view == null || !view.IsBound || !(_investigation.CanTalkTo(view.EntityId) || _investigation.IsAssessor(view.EntityId))) return false;
             npc = view.EntityId; distance = hit.distance;
             return true;
         }
@@ -82,13 +83,39 @@ namespace PastFuture.Presentation.Player
             if (_pending.IsValid) { Finish(); return; }
             if (_rig.InteractPressedThisFrame && TryGetTalkTarget(out var npc, out var distance) && distance <= _investigation.Reach)
             {
-                _pendingKey = _investigation.Definition.FindTestimony(npc).Key; _pendingTalk = true;
+                if (_investigation.IsAssessor(npc)) { Approach(); return; }
+                _pendingKey = _investigation.Definition.FindTestimony(npc).Key; _pendingTalk = true; _pendingAssessor = false;
                 Track(_investigation.Talk(npc));
             }
             else if (_rig.ReadPressedThisFrame && TryGetReadTarget(out var item, out _, out _))
             {
-                _pendingKey = _investigation.Definition.FindDocument(item).Key; _pendingTalk = false;
+                _pendingKey = _investigation.Definition.FindDocument(item).Key; _pendingTalk = false; _pendingAssessor = false;
                 Track(_investigation.Read(item));
+            }
+        }
+
+        /// <summary>E at the assessor (ADR-619): hand over the held document, else pass the testimony on, else ask for the judgement.</summary>
+        private void Approach()
+        {
+            _pendingTalk = true; _pendingAssessor = true;
+            foreach (var held in _items.GetHeldItems(_actor.EntityId))
+                if (_investigation.IsDocument(held)) { Track(_investigation.Submit(held)); return; }
+            if (_investigation.CanReport) Track(_investigation.Report());
+            else Show(JudgementText());
+        }
+
+        public static string OutcomeText(CaseOutcome outcome) =>
+            outcome == CaseOutcome.Proven ? "입증됨" : outcome == CaseOutcome.Insufficient ? "근거 부족" : "비교할 증언을 듣지 못함";
+
+        /// <summary>The assessor's words. Only its standard for what it received; never whether a statement is true.</summary>
+        private string JudgementText()
+        {
+            switch (_investigation.Assessment.Outcome)
+            {
+                case CaseOutcome.Proven: return "입증됨 · " + _investigation.Definition.Case.VerdictText;
+                case CaseOutcome.Insufficient: return "근거 부족 · 조사원: \"증언과 어긋나는 자료가 서로 다른 사람에게서 "
+                    + _investigation.Definition.Case.RequiredSources.ToString(System.Globalization.CultureInfo.InvariantCulture) + "개는 나와야 합니다.\"";
+                default: return "조사원: \"누가 무슨 말을 했는지 먼저 듣고 와서 알려 주세요.\"";
             }
         }
 
@@ -104,11 +131,12 @@ namespace PastFuture.Presentation.Player
             if (!_investigation.TryGetReceipt(_pending, out var receipt)) return;
             _pending = CommandId.None; LastReceipt = receipt;
             UnityEngine.Debug.Log($"{LogPrefix} Investigation result: {receipt}", this);
+            if (receipt.IsCompleted && _pendingAssessor) { Show(JudgementText()); return; }
             if (receipt.IsCompleted)
             {
                 string learned = null;
                 foreach (var view in _reader.GetClaims(_pendingKey)) learned = view.Value;
-                Show(learned == null ? "새로 알게 된 것이 없습니다." : (_pendingTalk ? "" : "쪽지: ") + learned);
+                Show(learned == null ? "새로 알게 된 것이 없습니다." : (_pendingTalk ? "" : _investigation.Definition.FindDocument(_pendingKey).Name + ": ") + learned);
                 return;
             }
             switch (receipt.Violation)

@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using PastFuture.Domain.Entities;
 using PastFuture.Domain.Investigation;
 using PastFuture.Domain.Knowledge;
+using PastFuture.Domain.Items;
+using PastFuture.Domain.Time;
 using PastFuture.Domain.World;
 
 namespace PastFuture.Domain.Persistence
@@ -28,12 +30,22 @@ namespace PastFuture.Domain.Persistence
         public long Claim { get; set; }
     }
 
+    /// <summary>World schema 22 (ADR-619). Item is 0 for a testimony passed on by word of mouth.</summary>
+    public sealed class InvestigationSubmissionData
+    {
+        public long Claim { get; set; }
+        public long Recipient { get; set; }
+        public long Item { get; set; }
+        public long At { get; set; }
+    }
+
     /// <summary>World schema 11 (ADR-605). Always present; empty arrays when the loop has no investigation.</summary>
     public sealed class InvestigationData
     {
         public InvestigationDocumentData[] Documents { get; set; }
         public InvestigationTestimonyData[] Testimonies { get; set; }
         public InvestigationSightingData[] Sightings { get; set; }
+        public InvestigationSubmissionData[] Submissions { get; set; }
     }
 
     internal static class InvestigationSnapshots
@@ -47,7 +59,10 @@ namespace PastFuture.Domain.Persistence
             var sightings = new List<InvestigationSightingData>();
             foreach (var s in store.Sightings)
                 sightings.Add(new InvestigationSightingData { Npc = s.Npc.Value, Step = s.Step, IsPrivate = s.IsPrivate, Observation = s.Observation, Claim = s.Claim });
-            return new InvestigationData { Documents = documents.ToArray(), Testimonies = testimonies.ToArray(), Sightings = sightings.ToArray() };
+            var submissions = new List<InvestigationSubmissionData>();
+            foreach (var s in store.Submissions)
+                submissions.Add(new InvestigationSubmissionData { Claim = s.Claim, Recipient = s.Recipient.Value, Item = s.Item.Value, At = s.At.Milliseconds });
+            return new InvestigationData { Documents = documents.ToArray(), Testimonies = testimonies.ToArray(), Sightings = sightings.ToArray(), Submissions = submissions.ToArray() };
         }
 
         internal static void Restore(InvestigationStore store, InvestigationData data)
@@ -72,6 +87,12 @@ namespace PastFuture.Domain.Persistence
                     WorldSnapshot.Require(s, "investigation sighting");
                     if (store.TryGetSighting(new EntityId(s.Npc), s.Step, s.IsPrivate, out _)) throw new SnapshotException("A sighting is listed twice.");
                     store.Add(new SightingRecord(new EntityId(s.Npc), s.Step, s.IsPrivate, s.Observation, s.Claim));
+                }
+                foreach (var s in WorldSnapshot.Require(data.Submissions, "investigation submissions"))
+                {
+                    WorldSnapshot.Require(s, "investigation submission");
+                    if (store.TryGetSubmission(s.Claim, out _)) throw new SnapshotException("A submission is listed twice.");
+                    store.Add(new SubmissionRecord(s.Claim, new EntityId(s.Recipient), s.Item == 0 ? EntityId.None : new EntityId(s.Item), new GameTime(s.At)));
                 }
             }
             catch (System.ArgumentException e) { throw new SnapshotException("Invalid investigation record.", e); }
@@ -105,6 +126,34 @@ namespace PastFuture.Domain.Persistence
                     || !world.Knowledge.KnowsClaim(protagonist, s.Claim))
                     errors.Add($"Sighting of {s.Npc} step {s.Step} has no matching observation.");
             }
+
+            // ADR-619: a submission is either the real item now kept by the recipient, or a testimony the protagonist had heard.
+            var submitted = new HashSet<EntityId>();
+            foreach (var s in store.Submissions)
+            {
+                var valid = world.Npcs.TryGet(s.Recipient, out _) && s.At <= world.LastCommitTime
+                    && Acquired(world, s.Recipient, s.Claim, out var received) && received == s.At
+                    && world.KnowledgeSources.TryGetClaim(s.Claim, out var claim) && claim.Speaker != s.Recipient;
+                if (s.IsStatement)
+                    valid = valid && world.KnowledgeSources.TryGetClaim(s.Claim, out claim) && store.TryGetTestimony(claim.Speaker, out var testimony)
+                        && testimony.Claim == s.Claim && Acquired(world, protagonist, s.Claim, out var heard) && heard <= s.At;
+                else
+                    valid = valid && submitted.Add(s.Item) && store.TryGetDocument(s.Item, out var document) && document.Claim == s.Claim
+                        && world.Items.TryGetPlacement(s.Item, out var placement) && placement.Equals(ItemPlacement.SubmittedTo(s.Recipient));
+                if (!valid) errors.Add($"Submission of claim {s.Claim} has no matching item, testimony or receipt.");
+            }
+
+            foreach (var item in world.Items.GetItemsSorted())
+                if (world.Items.TryGetPlacement(item, out var kept) && kept.Kind == ItemPlacementKind.SubmittedTo && !submitted.Contains(item))
+                    errors.Add($"{item} was handed over without a submission.");
+        }
+
+        private static bool Acquired(RuntimeWorldState world, EntityId owner, long claim, out GameTime at)
+        {
+            foreach (var k in world.Knowledge.GetKnowledgeOf(owner))
+                if (k.ClaimId == claim) { at = k.AcquiredTime; return true; }
+            at = default;
+            return false;
         }
     }
 }

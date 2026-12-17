@@ -21,6 +21,15 @@ namespace PastFuture.Application.Knowledge
         public string TalkHint(EntityId npc, float distance) =>
             IsActive && !IsChoosing && _loop.Investigation.CanTalkTo(npc) && distance <= _loop.Investigation.Reach ? "[E] 말 걸기" : null;
 
+        /// <summary>What E does at the assessor within reach (ADR-619), or null. It does not say whether a document is useful.</summary>
+        public string AssessorHint(EntityId npc, float distance)
+        {
+            if (!IsActive || IsChoosing || !_loop.Investigation.IsAssessor(npc) || distance > _loop.Investigation.Reach) return null;
+            foreach (var held in _items.GetHeldItems(_loop.Protagonist))
+                if (_loop.Investigation.IsDocument(held)) return "[E] 자료 제출 · " + _loop.Investigation.Definition.FindDocument(held).Name + " (돌려받을 수 없음)";
+            return _loop.Investigation.CanReport ? "[E] 들은 증언 알리기" : "[E] 판단 묻기";
+        }
+
         /// <summary>"[R] 읽기" for a held document, or for an aimed-at document within reach (ADR-605).</summary>
         public string ReadHint(EntityId item, float distance, bool held)
         {

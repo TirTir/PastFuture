@@ -762,6 +762,103 @@ namespace PastFuture.Tests.PlayMode.Scenes
             yield return CloseNotebook();
         }
 
+        private bool IsShown(EntityId item) => Object.FindObjectsByType<PastFuture.UnityAdapters.Items.ItemView>(FindObjectsSortMode.None).Any(v => v.Entity.EntityId == item);
+
+        private bool WasSubmitted(EntityId item) => Root.World.Items.TryGetPlacement(item, out var placement)
+            && placement.Equals(ItemPlacement.SubmittedTo(TestMysteryContent.Investigator));
+
+        private IEnumerator Take(float x, float z, EntityId item)
+        {
+            yield return Aim(x, z, item);
+            PressAndRelease(_keys.eKey);
+            yield return Wait(() => Holds(item), "pick up " + item);
+        }
+
+        /// <summary>E at the investigator; the HUD first says what it will do.</summary>
+        private IEnumerator AskInvestigator(string hint, string answer)
+        {
+            var investigation = Rig.GetComponent<PlayerInvestigation>();
+            var before = investigation.NoticeSequence;
+            yield return Aim(-1f, -4.5f, TestMysteryContent.Investigator, 1);
+            yield return Wait(() => Panel.HudText.Contains(hint), "hint " + hint);
+            PressAndRelease(_keys.eKey);
+            yield return Wait(() => investigation.NoticeSequence > before, "answer");
+            Assert.That(investigation.LastNotice, Does.Contain(answer));
+            yield return Wait(() => Panel.HudText.Contains(answer), "answer on the HUD");
+            yield return Wait(() => !Panel.HudText.Contains(answer), "answer is gone");
+        }
+
+        private IEnumerator HearTheResident()
+        {
+            yield return Advance(GameTime.At(1, 7, 32));
+            yield return Aim(0.3f, -31.8f, TestMysteryContent.Resident, 1);
+            PressAndRelease(_keys.eKey);
+            yield return Wait(() => Knows(TestMysteryContent.TestimonyKey), "testimony");
+        }
+
+        /// <summary>Handover T_009, reduced to the test case (ADR-619): real keys, real items, the ability is never used.</summary>
+        [UnityTest]
+        public IEnumerator T_009_Reduced_EKey_HandsTheRealDocumentsOver_AndTheInvestigatorJudgesThem()
+        {
+            yield return StartMain();
+            yield return Choose();
+            yield return WalkOut();
+            yield return AskInvestigator("[E] 판단 묻기", "먼저 듣고 와서");
+            yield return HearTheResident();
+            yield return AskInvestigator("[E] 들은 증언 알리기", "근거 부족");
+
+            yield return Take(2.5f, -24.6f, TestMysteryContent.Note);
+            yield return AskInvestigator("[E] 자료 제출 · " + TestMysteryContent.NoteName, "근거 부족");
+            Assert.That(WasSubmitted(TestMysteryContent.Note), Is.True, "Handed over, not dropped.");
+            yield return Wait(() => !IsShown(TestMysteryContent.Note), "the note leaves the hand");
+            yield return AskInvestigator("[E] 판단 묻기", "근거 부족");
+
+            yield return Take(-1.1f, -12.35f, TestMysteryContent.Log);
+            PressAndRelease(_keys.rKey);
+            yield return Wait(() => Knows(TestMysteryContent.LogKey), "read the log");
+            yield return AskInvestigator("[E] 자료 제출 · " + TestMysteryContent.LogName, TestMysteryContent.VerdictText);
+            Assert.That(WasSubmitted(TestMysteryContent.Log), Is.True);
+            yield return Wait(() => !IsShown(TestMysteryContent.Log), "the log leaves the hand");
+            Assert.That(Root.World.Activations.GetUseCount(Player, TelekinesisAbility.Id), Is.Zero);
+
+            // Empty-handed again: the book-keeping of the hand follows the world.
+            yield return OpenNotebook();
+            Assert.That(Labels("evidence-item").Count(t => t.Contains("제출함")), Is.EqualTo(2));
+            Assert.That(Labels("case-item").Single(), Does.Contain("받은 자료 2개").And.Contain("입증됨").And.Contain("사실 확인 아님"));
+            var sources = Labels("information-source");
+            var verdict = Labels("information-value").Select((value, i) => (value, source: sources[i])).Single(v => v.value == TestMysteryContent.VerdictText);
+            Assert.That(verdict.source, Does.Contain("전달받음"));
+            yield return CloseNotebook();
+        }
+
+        [UnityTest]
+        public IEnumerator Submission_SurvivesF5F8_WithoutAnItemInTheWorld_AndF9BringsTheDocumentsBack()
+        {
+            yield return StartMain();
+            yield return Choose();
+            yield return WalkOut();
+            yield return Take(2.5f, -24.6f, TestMysteryContent.Note);
+            yield return AskInvestigator("[E] 자료 제출", "먼저 듣고 와서");
+            yield return HearTheResident();
+
+            yield return Checkpoint();
+            yield return Wait(() => Root.EntityPresentations.TryGetPresentation(TestMysteryContent.Investigator, out _) && IsShown(TestMysteryContent.Log), "lane after loading");
+            yield return Frames(5);
+            Assert.That(WasSubmitted(TestMysteryContent.Note), Is.True);
+            Assert.That(IsShown(TestMysteryContent.Note), Is.False);
+            yield return AskInvestigator("[E] 들은 증언 알리기", "근거 부족");
+            Assert.That(Root.Loop.Investigation.Assessment.Sources, Is.EqualTo(1));
+
+            var oldRig = Rig;
+            PressAndRelease(_keys.f9Key);
+            yield return Wait(() => Root.Loop.Id.Sequence == 2 && Ready && Rig != oldRig, "next loop", 20);
+            Assert.That(Root.World.Investigation.Submissions, Is.Empty);
+            yield return Wait(() => IsShown(TestMysteryContent.Note) && IsShown(TestMysteryContent.Log), "documents are back");
+            yield return OpenNotebook();
+            Assert.That(Labels("case-item"), Is.Empty);
+            yield return CloseNotebook();
+        }
+
         private IEnumerator InvestigateAndLink()
         {
             yield return Read();

@@ -59,6 +59,13 @@ namespace PastFuture.Domain.Items
             return new DeclareMassOperation(item, mass);
         }
 
+        /// <summary>Moves an item from its holder's hand into the recipient's keeping (ADR-619). The caller checks the rules.</summary>
+        internal static void HandOver(RuntimeWorldState world, WorldOperationContext context, EntityId item, EntityId recipient)
+        {
+            SetPlacement(world, context, item, ItemPlacement.SubmittedTo(recipient));
+            context.Emit(WorldEventType.ItemSubmitted, item, recipient);
+        }
+
         private static void SetPlacement(RuntimeWorldState world, WorldOperationContext context, EntityId item, ItemPlacement placement)
         {
             var store = world.Items;
@@ -135,6 +142,11 @@ namespace PastFuture.Domain.Items
                 if (placement.Kind == ItemPlacementKind.HeldBy)
                 {
                     return WorldRuleViolation.AlreadyHeld;
+                }
+
+                if (placement.Kind != ItemPlacementKind.InWorld)
+                {
+                    return WorldRuleViolation.NotInWorld;
                 }
 
                 // An unsold product of the test shop cannot be taken (ADR-606).

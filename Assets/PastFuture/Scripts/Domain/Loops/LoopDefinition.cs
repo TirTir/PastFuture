@@ -196,6 +196,8 @@ namespace PastFuture.Domain.Loops
                 foreach (var testimony in investigation.Testimonies)
                     if (!npcActors.Contains(testimony.Npc) || testimony.AvailableFrom <= StartTime)
                         throw new ArgumentException("Testimonies must belong to NPCs and be available after the start.", nameof(investigation));
+                if (investigation.Case != null && (!npcActors.Contains(investigation.Case.Assessor) || playerStart == null))
+                    throw new ArgumentException("The assessor must be an NPC, and the player needs a pose.", nameof(investigation));
                 foreach (var sighting in investigation.Sightings)
                 {
                     var routine = routines.Find(r => r.Actor == sighting.Npc);

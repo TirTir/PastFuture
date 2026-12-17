@@ -78,6 +78,9 @@ namespace PastFuture.Domain.World
 
         /// <summary>Subject: the camera; related: the NPC it saw (ADR-618).</summary>
         DeviceRecorded = 48,
+
+        /// <summary>Subject: the item; related: who received it (ADR-619).</summary>
+        ItemSubmitted = 49,
     }
 
     /// <summary>

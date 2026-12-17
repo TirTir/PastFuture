@@ -103,8 +103,8 @@ namespace PastFuture.Tests.EditMode.Events
             Assert.That(loop.InitialEvents.Select(e => e.EventType), Is.EqualTo(new[] { "Test.Accident" }));
             Assert.That(loop.InitialEvents.Any(e => e.EventType.StartsWith("EVT_")), Is.False);
             // ADR-605: the only actor besides the protagonist is the test-mystery resident (TestFixture id), never a formal NPC_0nn.
-            Assert.That(loop.InitialActors, Is.EqualTo(new[] { TestMysteryContent.Resident, TestShopContent.Keeper, TestShopContent.Passerby }), "NPC ids are reserved, not yet actors of the loop.");
-            Assert.That(loop.Npcs.Select(n => n.Actor), Is.EqualTo(new[] { TestMysteryContent.Resident, TestShopContent.Keeper, TestShopContent.Passerby }));
+            Assert.That(loop.InitialActors, Is.EqualTo(new[] { TestMysteryContent.Resident, TestShopContent.Keeper, TestShopContent.Passerby, TestMysteryContent.Investigator }), "NPC ids are reserved, not yet actors of the loop.");
+            Assert.That(loop.Npcs.Select(n => n.Actor), Is.EqualTo(new[] { TestMysteryContent.Resident, TestShopContent.Keeper, TestShopContent.Passerby, TestMysteryContent.Investigator }));
             Assert.That(loop.InitialActors.All(a => a.Value >= 900000), Is.True);
         }
     }

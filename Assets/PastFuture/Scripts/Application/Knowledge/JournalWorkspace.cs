@@ -17,7 +17,17 @@ namespace PastFuture.Application.Knowledge
         public JournalSource Source { get; }
     }
 
-    public enum NotebookEvidenceStatus { HeldNow = 1, ReadNotHeld = 2, RememberedOnly = 3 }
+    public enum NotebookEvidenceStatus { HeldNow = 1, ReadNotHeld = 2, RememberedOnly = 3, Submitted = 4 }
+
+    /// <summary>What the assessor received from the protagonist in this loop, and its judgement (ADR-619). Not the truth.</summary>
+    public sealed class NotebookCase
+    {
+        internal NotebookCase(string assessor, int documents, PastFuture.Domain.Investigation.CaseAssessment assessment)
+        { Assessor = assessor; Documents = documents; Assessment = assessment; }
+        public string Assessor { get; }
+        public int Documents { get; }
+        public PastFuture.Domain.Investigation.CaseAssessment Assessment { get; }
+    }
 
     /// <summary>A document as its reader knows it: its name and whether the actual item is held now (ADR-605).</summary>
     public sealed class NotebookEvidence
@@ -171,13 +181,33 @@ namespace PastFuture.Application.Knowledge
                     foreach (var view in _knowledge.Reader.GetAll()) if (view.Key == document.Key) current = true;
                     var remembered = false;
                     foreach (var view in _knowledge.Past.GetAll()) if (view.Key == document.Key) remembered = true;
+                    var placed = _loop.World.Items.TryGetPlacement(document.Item, out var placement);
+                    if (placed && placement.Kind == PastFuture.Domain.Items.ItemPlacementKind.SubmittedTo)
+                    {
+                        result.Add(new NotebookEvidence(document.Name, NotebookEvidenceStatus.Submitted));
+                        continue;
+                    }
+
                     if (!current && !remembered) continue;
-                    var held = current && _loop.World.Items.TryGetPlacement(document.Item, out var placement)
+                    var held = current && placed
                         && placement.Kind == PastFuture.Domain.Items.ItemPlacementKind.HeldBy && placement.Holder == Owner;
                     result.Add(new NotebookEvidence(document.Name, held ? NotebookEvidenceStatus.HeldNow
                         : current ? NotebookEvidenceStatus.ReadNotHeld : NotebookEvidenceStatus.RememberedOnly));
                 }
                 return result.AsReadOnly();
+            }
+        }
+        /// <summary>This loop's case once something was submitted or told, else null: an untouched case is not announced.</summary>
+        public NotebookCase Case
+        {
+            get
+            {
+                var definition = _loop.Definition.Investigation?.Case;
+                var submissions = _loop.World.Investigation.Submissions;
+                if (!IsActive || definition == null || submissions.Count == 0) return null;
+                var documents = 0;
+                foreach (var submission in submissions) if (!submission.IsStatement) documents++;
+                return new NotebookCase(definition.AssessorName, documents, _loop.Investigation.Assessment);
             }
         }
         public IReadOnlyList<NotebookInformation> Past => Information(true);

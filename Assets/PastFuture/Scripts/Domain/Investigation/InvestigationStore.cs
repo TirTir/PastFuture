@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using PastFuture.Domain.Entities;
+using PastFuture.Domain.Time;
 
 namespace PastFuture.Domain.Investigation
 {
@@ -46,21 +47,46 @@ namespace PastFuture.Domain.Investigation
         public long Claim { get; }
     }
 
+    /// <summary>
+    /// What the assessor actually received (ADR-619 SubmissionRecord subset): a document handed over as the real item, or
+    /// another NPC's testimony passed on by word of mouth (no item). One per claim per loop.
+    /// </summary>
+    public sealed class SubmissionRecord
+    {
+        public SubmissionRecord(long claim, EntityId recipient, EntityId item, GameTime at)
+        {
+            if (claim <= 0 || !recipient.IsValid) throw new ArgumentException("Invalid submission record.");
+            Claim = claim; Recipient = recipient; Item = item; At = at;
+        }
+        public long Claim { get; }
+        public EntityId Recipient { get; }
+
+        /// <summary>The handed-over item, or None for a statement.</summary>
+        public EntityId Item { get; }
+        public GameTime At { get; }
+        public bool IsStatement => !Item.IsValid;
+    }
+
     /// <summary>Loop-scoped investigation state (ADR-605). Changes only through <see cref="InvestigationOperations"/>.</summary>
     public sealed class InvestigationStore
     {
         private readonly SortedDictionary<EntityId, DocumentRecord> _documents = new SortedDictionary<EntityId, DocumentRecord>();
         private readonly SortedDictionary<EntityId, TestimonyRecord> _testimonies = new SortedDictionary<EntityId, TestimonyRecord>();
         private readonly SortedDictionary<(long, int, bool), SightingRecord> _sightings = new SortedDictionary<(long, int, bool), SightingRecord>();
+        private readonly SortedDictionary<long, SubmissionRecord> _submissions = new SortedDictionary<long, SubmissionRecord>();
         internal InvestigationStore() { }
 
         public IReadOnlyList<DocumentRecord> Documents => new List<DocumentRecord>(_documents.Values).AsReadOnly();
         public IReadOnlyList<TestimonyRecord> Testimonies => new List<TestimonyRecord>(_testimonies.Values).AsReadOnly();
         public IReadOnlyList<SightingRecord> Sightings => new List<SightingRecord>(_sightings.Values).AsReadOnly();
+        public IReadOnlyList<SubmissionRecord> Submissions => new List<SubmissionRecord>(_submissions.Values).AsReadOnly();
+        public bool TryGetSubmission(long claim, out SubmissionRecord record) => _submissions.TryGetValue(claim, out record);
         public bool TryGetDocument(EntityId item, out DocumentRecord record) => _documents.TryGetValue(item, out record);
         public bool TryGetTestimony(EntityId npc, out TestimonyRecord record) => _testimonies.TryGetValue(npc, out record);
         public bool TryGetSighting(EntityId npc, int step, bool isPrivate, out SightingRecord record) => _sightings.TryGetValue((npc.Value, step, isPrivate), out record);
 
+        internal void Add(SubmissionRecord record) => _submissions.Add(record.Claim, record);
+        internal void Remove(SubmissionRecord record) => _submissions.Remove(record.Claim);
         internal void Add(DocumentRecord record) => _documents.Add(record.Item, record);
         internal void Remove(DocumentRecord record) => _documents.Remove(record.Item);
         internal void Add(TestimonyRecord record) => _testimonies.Add(record.Npc, record);

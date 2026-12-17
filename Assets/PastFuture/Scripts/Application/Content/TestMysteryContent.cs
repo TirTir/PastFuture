@@ -21,6 +21,16 @@ namespace PastFuture.Application.Content
     {
         public static readonly EntityId Resident = new EntityId(900501);
         public static readonly EntityId Note = new EntityId(900511);
+        /// <summary>The second, independent document and the assessor of the case (ADR-619, 2026-12-17 user choice).</summary>
+        public static readonly EntityId Log = new EntityId(900513);
+        public static readonly EntityId Investigator = new EntityId(900504);
+        public const string LogEvidenceId = "TEST_EV_002";
+        public const string LogName = "테스트 점원의 기록장";
+        public const string InvestigatorName = "테스트 조사원";
+        public static readonly KnowledgeKey LogKey = new KnowledgeKey("TestMystery.Log");
+        public const string LogText = "테스트 점원의 기록: 요즘 매일 아침 07:15 무렵이면 테스트 주민이 골목 가운데 벤치 옆에 서 있다.";
+        public static readonly KnowledgeKey VerdictKey = new KnowledgeKey("TestMystery.Verdict");
+        public const string VerdictText = "테스트 조사원: \"서로 다른 두 사람의 기록이 테스트 주민의 말과 어긋납니다. 그 증언은 그대로 받아들이기 어렵습니다.\"";
         public const string NoteEvidenceId = "TEST_EV_001";
         public const string ResidentName = "테스트 주민";
         public const string NoteName = "테스트 쪽지";
@@ -62,6 +72,14 @@ namespace PastFuture.Application.Content
         public static readonly WorldPosition NoteSize = new WorldPosition(0.15f, 0.01f, 0.1f);
         public static readonly ItemMass NoteMass = new ItemMass(10);
 
+        /// <summary>On the shop counter's south end, away from the product.</summary>
+        public static readonly WorldPosition LogPosition = new WorldPosition(-2.3f, 0.92f, -12.35f);
+        public static readonly WorldPosition LogSize = new WorldPosition(0.2f, 0.03f, 0.15f);
+        public static readonly ItemMass LogMass = new ItemMass(150);
+
+        /// <summary>The lane's north-west corner: out of every walk, and far from the bench and the counter.</summary>
+        public static readonly WorldPosition InvestigatorPost = new WorldPosition(-2.4f, 0, -4.5f);
+
         public static readonly GameTime LeavesHome = GameTime.At(1, 7, 10);
         public static readonly GameTime LeavesBench = GameTime.At(1, 7, 30);
         public static readonly GameTime AnswersFrom = GameTime.At(1, 7, 31);
@@ -92,8 +110,22 @@ namespace PastFuture.Application.Content
             new NpcRoutineStep("TestMystery.ReturnHome", LeavesBench, Home, new GameDuration(60_000), new GameDuration(36L * 60 * 60 * 1000)),
         });
 
+        /// <summary>The assessor stays at its post all week.</summary>
+        public static NpcRoutineDefinition CreateInvestigatorRoutine() => new NpcRoutineDefinition("TestMystery.Investigator", Investigator, InvestigatorPost, new[]
+        {
+            new NpcRoutineStep("TestMystery.StandBy", GameTime.At(1, 7, 3), InvestigatorPost, new GameDuration(60_000), new GameDuration(7L * 24 * 60 * 60 * 1000)),
+        });
+
+        /// <summary>Proven with two documents by different authors that speak against the resident's testimony (ADR-619).</summary>
+        public static CaseDefinition CreateCase() => new CaseDefinition("TestMystery.ResidentTestimony", Investigator, InvestigatorName, Resident,
+            new[] { Note, Log }, 2, VerdictKey, VerdictText);
+
         public static InvestigationDefinition CreateInvestigation() => new InvestigationDefinition(
-            new[] { new DocumentDefinition(NoteEvidenceId, NoteName, Note, NoteMass, Resident, NoteKey, NoteText, -10L * 60 * 60 * 1000) },
+            new[]
+            {
+                new DocumentDefinition(NoteEvidenceId, NoteName, Note, NoteMass, Resident, NoteKey, NoteText, -10L * 60 * 60 * 1000),
+                new DocumentDefinition(LogEvidenceId, LogName, Log, LogMass, TestShopContent.Keeper, LogKey, LogText, -13L * 60 * 60 * 1000),
+            },
             new[] { new TestimonyDefinition(Resident, TestimonyKey, TestimonyText, KnowledgeTemporalScope.CurrentLoop, LeavesHome.Milliseconds, AnswersFrom) },
             new[]
             {
@@ -113,9 +145,13 @@ namespace PastFuture.Application.Content
             {
                 new AfterimageDefinition(Resident, 0, BenchAfterimageKey, BenchAfterimageText),
                 new AfterimageDefinition(TestShopContent.Passerby, 0, PasserbyAfterimageKey, PasserbyAfterimageText),
-            });
+            },
+            @case: CreateCase());
 
         public static ItemSpatialDefinition CreateNoteSpatial() =>
             new ItemSpatialDefinition(Note, ItemSpatialPose.At(NotePosition), NoteSize);
+
+        public static ItemSpatialDefinition CreateLogSpatial() =>
+            new ItemSpatialDefinition(Log, ItemSpatialPose.At(LogPosition), LogSize);
     }
 }

@@ -215,5 +215,11 @@ namespace PastFuture.Domain.World
 
         /// <summary>The camera has nothing that was not read yet (ADR-618).</summary>
         NoRecordingToRead = 85,
+
+        /// <summary>The protagonist has not heard the testimony in this loop, so there is nothing to pass on (ADR-619).</summary>
+        NoStatementToReport = 86,
+
+        /// <summary>The assessor was already told the testimony in this loop (ADR-619).</summary>
+        StatementAlreadyReported = 87,
     }
 }

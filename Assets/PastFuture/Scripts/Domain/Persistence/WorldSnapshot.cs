@@ -50,7 +50,7 @@ namespace PastFuture.Domain.Persistence
     public static class WorldSnapshot
     {
         /// <summary>Schema of <see cref="WorldSnapshotData"/>. Increase it when a field changes.</summary>
-        public const int SchemaVersion = 21;
+        public const int SchemaVersion = 22;
 
         public static WorldSnapshotData Capture(RuntimeWorldState world, IScheduledEventPayloadCodec payloads)
         {
@@ -448,12 +448,13 @@ namespace PastFuture.Domain.Persistence
                 }
 
                 var kind = Enum<ItemPlacementKind>(item.Placement);
-                if (kind == ItemPlacementKind.InWorld && item.Holder != 0)
+                if (kind == ItemPlacementKind.InWorld ? item.Holder != 0 : item.Holder <= 0)
                 {
-                    throw new SnapshotException($"Item {id} lies in the world but names a holder.");
+                    throw new SnapshotException($"Item {id} has a holder that does not fit its placement.");
                 }
 
-                world.Items.SetPlacement(id, kind == ItemPlacementKind.HeldBy ? ItemPlacement.HeldBy(new EntityId(item.Holder)) : ItemPlacement.InWorld);
+                world.Items.SetPlacement(id, kind == ItemPlacementKind.HeldBy ? ItemPlacement.HeldBy(new EntityId(item.Holder))
+                    : kind == ItemPlacementKind.SubmittedTo ? ItemPlacement.SubmittedTo(new EntityId(item.Holder)) : ItemPlacement.InWorld);
                 if(item.Spatial!=null && item.RestingPosition!=null)throw new SnapshotException("Item has two authoritative positions.");
                 world.Items.SetSpatial(id,ItemSpatialSnapshots.Restore(item.Spatial));
                 if (item.RestingPosition != null)

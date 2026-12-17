@@ -148,7 +148,7 @@ namespace PastFuture.Domain.Investigation
 
         public InvestigationDefinition(IEnumerable<DocumentDefinition> documents, IEnumerable<TestimonyDefinition> testimonies,
             IEnumerable<SightingDefinition> sightings, float reach = DefaultReach, IEnumerable<MemoryDefinition> memories = null, OldMemoryDefinition oldMemory = null,
-            IEnumerable<AfterimageDefinition> afterimages = null)
+            IEnumerable<AfterimageDefinition> afterimages = null, CaseDefinition @case = null)
         {
             var docs = Copy(documents); var talks = Copy(testimonies); var seen = Copy(sightings);
             if (!(reach > 0) || float.IsInfinity(reach)) throw new ArgumentException("Invalid reach.");
@@ -163,6 +163,17 @@ namespace PastFuture.Domain.Investigation
             if (oldMemory != null && !keys.Add(oldMemory.Key)) throw new ArgumentException("Duplicate memory.");
             var past = Copy(afterimages); var places = new HashSet<(EntityId, int)>();
             foreach (var a in past) if (!places.Add((a.Npc, a.Step)) || !keys.Add(a.Key)) throw new ArgumentException("Duplicate afterimage.");
+            if (@case != null)
+            {
+                // The assessor gives no testimony of its own, and the case must be provable with the authored documents (ADR-619).
+                var authors = new HashSet<EntityId>();
+                foreach (var d in docs) if (@case.Contradicts(d.Item)) authors.Add(d.Author);
+                foreach (var item in @case.Contradicting) if (!items.Contains(item)) throw new ArgumentException("A case names an unknown document.");
+                if (!npcs.Contains(@case.Witness) || npcs.Contains(@case.Assessor) || !keys.Add(@case.VerdictKey) || authors.Count < @case.RequiredSources)
+                    throw new ArgumentException("Invalid case.");
+            }
+
+            Case = @case;
             Afterimages = past.AsReadOnly();
             Memories = recalled.AsReadOnly(); OldMemory = oldMemory;
             docs.Sort((a, b) => a.Item.CompareTo(b.Item)); talks.Sort((a, b) => a.Npc.CompareTo(b.Npc));
@@ -170,6 +181,8 @@ namespace PastFuture.Domain.Investigation
             Documents = docs.AsReadOnly(); Testimonies = talks.AsReadOnly(); Sightings = seen.AsReadOnly(); Reach = reach;
         }
 
+        /// <summary>The question an assessor judges (ADR-619), or null.</summary>
+        public CaseDefinition Case { get; }
         public IReadOnlyList<DocumentDefinition> Documents { get; }
         public IReadOnlyList<TestimonyDefinition> Testimonies { get; }
         public IReadOnlyList<SightingDefinition> Sightings { get; }

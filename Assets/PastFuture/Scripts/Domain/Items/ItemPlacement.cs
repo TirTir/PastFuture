@@ -10,6 +10,9 @@ namespace PastFuture.Domain.Items
 
         /// <summary>Held by an actor (16-8 "held").</summary>
         HeldBy = 2,
+
+        /// <summary>Handed over to an actor who keeps it (ADR-619). Not in the world and not in anyone's hand.</summary>
+        SubmittedTo = 3,
     }
 
     /// <summary>
@@ -28,7 +31,7 @@ namespace PastFuture.Domain.Items
 
         public ItemPlacementKind Kind { get; }
 
-        /// <summary>The holding actor when <see cref="Kind"/> is <see cref="ItemPlacementKind.HeldBy"/>, else None.</summary>
+        /// <summary>The actor who holds it or received it; None when it lies in the world.</summary>
         public EntityId Holder { get; }
 
         public static ItemPlacement HeldBy(EntityId actor)
@@ -41,12 +44,22 @@ namespace PastFuture.Domain.Items
             return new ItemPlacement(ItemPlacementKind.HeldBy, actor);
         }
 
+        public static ItemPlacement SubmittedTo(EntityId actor)
+        {
+            if (!actor.IsValid)
+            {
+                throw new ArgumentException("Recipient must be a valid entity.", nameof(actor));
+            }
+
+            return new ItemPlacement(ItemPlacementKind.SubmittedTo, actor);
+        }
+
         public bool Equals(ItemPlacement other) => Kind == other.Kind && Holder == other.Holder;
 
         public override bool Equals(object obj) => obj is ItemPlacement other && Equals(other);
 
         public override int GetHashCode() => ((int)Kind * 397) ^ Holder.GetHashCode();
 
-        public override string ToString() => Kind == ItemPlacementKind.HeldBy ? $"HeldBy({Holder})" : "InWorld";
+        public override string ToString() => Kind == ItemPlacementKind.InWorld ? "InWorld" : $"{Kind}({Holder})";
     }
 }

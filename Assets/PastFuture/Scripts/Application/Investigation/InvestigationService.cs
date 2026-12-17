@@ -33,6 +33,28 @@ namespace PastFuture.Application.Investigation
         public override int GetHashCode() => Item.GetHashCode();
     }
 
+    /// <summary>The protagonist hands a held document over to the assessor (ADR-619, <c>Investigation.Submit</c>).</summary>
+    public sealed class SubmitDocumentCommand : ICommandPayload, IEquatable<SubmitDocumentCommand>
+    {
+        public const string TypeName = "Investigation.Submit";
+        public SubmitDocumentCommand(EntityId item) => Item = item;
+        public string CommandType => TypeName;
+        public EntityId Item { get; }
+        public bool Equals(SubmitDocumentCommand other) => other != null && Item == other.Item;
+        public override bool Equals(object obj) => Equals(obj as SubmitDocumentCommand);
+        public override int GetHashCode() => Item.GetHashCode();
+    }
+
+    /// <summary>The protagonist tells the assessor the testimony in question (ADR-619, <c>Investigation.Report</c>).</summary>
+    public sealed class ReportTestimonyCommand : ICommandPayload, IEquatable<ReportTestimonyCommand>
+    {
+        public const string TypeName = "Investigation.Report";
+        public string CommandType => TypeName;
+        public bool Equals(ReportTestimonyCommand other) => other != null;
+        public override bool Equals(object obj) => Equals(obj as ReportTestimonyCommand);
+        public override int GetHashCode() => 1;
+    }
+
     /// <summary>
     /// Loop rules of the test investigation (ADR-605). Created by <see cref="Loops.LoopRuntime"/> so a prediction sandbox
     /// runs the same rules (its sightings stay in the sandbox world). Talking and reading are Player Commands checked
@@ -51,7 +73,7 @@ namespace PastFuture.Application.Investigation
             var store = simulation.World.Investigation;
             if (definition == null)
             {
-                if (store.Documents.Count != 0 || store.Testimonies.Count != 0 || store.Sightings.Count != 0)
+                if (store.Documents.Count != 0 || store.Testimonies.Count != 0 || store.Sightings.Count != 0 || store.Submissions.Count != 0)
                     throw new ArgumentException("The saved world has an investigation that its definition does not.");
                 return;
             }
@@ -61,9 +83,20 @@ namespace PastFuture.Application.Investigation
                 if (!store.TryGetDocument(document.Item, out var record) || record.EvidenceId != document.EvidenceId)
                     throw new ArgumentException("Saved documents differ from the definition.");
             foreach (var testimony in store.Testimonies)
-                if (definition.FindTestimony(testimony.Npc) == null) throw new ArgumentException("Saved testimony is not defined.");
+                if (definition.FindTestimony(testimony.Npc) == null && definition.Case?.Assessor != testimony.Npc) throw new ArgumentException("Saved testimony is not defined.");
             foreach (var sighting in store.Sightings)
                 if (Find(sighting) == null) throw new ArgumentException("Saved sighting is not defined.");
+
+            foreach (var submission in store.Submissions)
+                if (definition.Case == null || submission.Recipient != definition.Case.Assessor) throw new ArgumentException("Saved submission is not defined.");
+            if (definition.Case != null)
+            {
+                // The verdict was stated exactly when the received material proves the case (ADR-619).
+                if (!InvestigationOperations.VerdictFollows(simulation.World, definition.Case))
+                    throw new ArgumentException("Saved verdict does not follow from the submissions.");
+                simulation.RegisterHandler(SubmitDocumentCommand.TypeName, this);
+                simulation.RegisterHandler(ReportTestimonyCommand.TypeName, this);
+            }
 
             simulation.RegisterHandler(TalkCommand.TypeName, this);
             simulation.RegisterHandler(ReadDocumentCommand.TypeName, this);
@@ -76,6 +109,16 @@ namespace PastFuture.Application.Investigation
         public bool CanTalkTo(EntityId npc) => Definition?.FindTestimony(npc) != null;
         public bool IsDocument(EntityId item) => Definition?.FindDocument(item) != null;
 
+        public bool IsAssessor(EntityId npc) => npc.IsValid && Definition?.Case?.Assessor == npc;
+
+        /// <summary>The assessor's judgement of what it received in this loop (ADR-619). Not the truth. Needs a case.</summary>
+        public CaseAssessment Assessment => CaseAssessment.Of(_simulation.World.KnowledgeSources, _simulation.World.Investigation, Definition.Case);
+
+        /// <summary>The protagonist heard the testimony in question in this loop and has not passed it on yet.</summary>
+        public bool CanReport => Definition?.Case != null && InvestigationOperations.CanReport(_simulation.World, _protagonist, Definition.Case);
+
+        public CommandSubmission Submit(EntityId item) => _simulation.Submit(CommandSource.Player, _protagonist, new SubmitDocumentCommand(item));
+        public CommandSubmission Report() => _simulation.Submit(CommandSource.Player, _protagonist, new ReportTestimonyCommand());
         public CommandSubmission Talk(EntityId npc) => _simulation.Submit(CommandSource.Player, _protagonist, new TalkCommand(npc));
         public CommandSubmission Read(EntityId item) => _simulation.Submit(CommandSource.Player, _protagonist, new ReadDocumentCommand(item));
         public bool TryGetReceipt(CommandId command, out CommandReceipt receipt) => _simulation.TryGetReceipt(command, out receipt);
@@ -96,6 +139,15 @@ namespace PastFuture.Application.Investigation
                     var document = Definition.FindDocument(read.Item);
                     if (document == null) return CommandHandlerResult.Rejected(CommandRejection.InvalidPayload);
                     operation = InvestigationOperations.Read(_protagonist, document, Definition.Reach);
+                    break;
+                case SubmitDocumentCommand submit:
+                    var submitted = Definition.FindDocument(submit.Item);
+                    if (submitted == null || Definition.Case == null) return CommandHandlerResult.Rejected(CommandRejection.InvalidPayload);
+                    operation = InvestigationOperations.Submit(_protagonist, Definition.Case, submitted, Definition.Reach);
+                    break;
+                case ReportTestimonyCommand _:
+                    if (Definition.Case == null) return CommandHandlerResult.Rejected(CommandRejection.InvalidPayload);
+                    operation = InvestigationOperations.Report(_protagonist, Definition.Case, Definition.Reach);
                     break;
                 default:
                     return CommandHandlerResult.Rejected(CommandRejection.InvalidPayload);

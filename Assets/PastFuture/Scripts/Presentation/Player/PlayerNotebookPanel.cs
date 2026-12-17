@@ -197,7 +197,7 @@ namespace PastFuture.Presentation.Player
             if (_rig.IsInputCaptured && _investigation != null)
             {
                 // ADR-605: talk/read hints come from what the probe actually hit and the loop's reach rule.
-                if (_investigation.TryGetTalkTarget(out var npc, out var npcDistance)) hint = _hud.TalkHint(npc, npcDistance) ?? hint;
+                if (_investigation.TryGetTalkTarget(out var npc, out var npcDistance)) hint = _hud.TalkHint(npc, npcDistance) ?? _hud.AssessorHint(npc, npcDistance) ?? hint;
                 if (_investigation.TryGetReadTarget(out var document, out var documentDistance, out var held))
                 {
                     var read = _hud.ReadHint(document, documentDistance, held);
@@ -316,8 +316,11 @@ namespace PastFuture.Presentation.Player
                     // ADR-605: only documents this protagonist has read; whether the actual item is held now.
                     foreach (var evidence in journal.Evidence)
                         _list.Add(Text($"자료 · {evidence.Name} · " + (evidence.Status == NotebookEvidenceStatus.HeldNow ? "현재 소지 중"
+                            : evidence.Status == NotebookEvidenceStatus.Submitted ? "이번 회차에 제출함 · 현재 소지하지 않음"
                             : evidence.Status == NotebookEvidenceStatus.ReadNotHeld ? "이번 회차에 읽음 · 현재 소지하지 않음"
                             : "이전 회차에 읽음 · 현재 회차에서 확보하지 않음"), "evidence-item"));
+                    if (journal.Case != null)
+                        _list.Add(Text($"제출 · {journal.Case.Assessor} · 받은 자료 {journal.Case.Documents}개 · 조사원의 판단: {PlayerInvestigation.OutcomeText(journal.Case.Assessment.Outcome)} · 사실 확인 아님", "case-item"));
                 }
                 if (information.Count == 0) _list.Add(Text(_tab == 0 ? "이 회차에서 얻은 정보가 없습니다." : "이전 회차에 남긴 정보가 없습니다.", "notebook-empty"));
                 foreach (var info in information)

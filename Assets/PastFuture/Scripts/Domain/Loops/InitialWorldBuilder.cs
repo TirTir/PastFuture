@@ -214,7 +214,7 @@ namespace PastFuture.Domain.Loops
                     problems.Add($"Device {device.Id} is not in its defined initial state.");
             }
             var investigation = world.Investigation;
-            if (investigation.Documents.Count != documents.Count || investigation.Testimonies.Count != 0 || investigation.Sightings.Count != 0
+            if (investigation.Documents.Count != documents.Count || investigation.Testimonies.Count != 0 || investigation.Sightings.Count != 0 || investigation.Submissions.Count != 0
                 || world.KnowledgeSources.Claims.Count != documents.Count || world.KnowledgeSources.Observations.Count != 0)
                 problems.Add("Invalid initial investigation state.");
             foreach (var document in documents)
