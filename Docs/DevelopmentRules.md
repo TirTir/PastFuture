@@ -550,7 +550,14 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 사건은 `CaseDefinition`(조사원, 증언한 NPC, 어긋나는 자료, 필요한 출처 수, 판단 문장)으로 추가한다. 준비한 자료만으로 입증할 수 없는 정의는 거부된다. 능력 없이 얻을 수 있는 자료로 구성한다.
 - 저장을 일부러 바꾸는 검사는 바꾼 값 자체가 유효해야 한다. 형식 오류로 거부되면 대조 검사를 확인한 것이 아니다.
 - 거리 2.5 m와 출처 2개는 잠정값이다.
-- 현행 저장은 세계 v22·Main v16, 세션 v6·simulation v2·file format v1이다. 이전 세계 v1~v21·세션 v1~v5는 변환 없이 거부한다(사용자 승인).
+- ADR-619 당시 저장은 세계 v22·Main v16이다(현행은 7.43절). 이전 세계 v1~v21·세션 v1~v5는 변환 없이 거부한다(사용자 승인).
+
+## 7.43 대체 자료 (ADR-620)
+
+- 사건의 자료는 필요한 출처 수보다 작성자가 한 명 이상 많게 둔다. 자료 하나를 놓쳐도 능력 없이 입증할 수 있어야 한다.
+- 자료를 더하면 `TestMysteryContent`의 문서 정의·사건 목록과 `MainScenarioContent.CreateSpatialItems`를 함께 바꾸고 Main 콘텐츠 버전을 올린다. 위치 정의가 없으면 화면에 나타나지 않는다.
+- HUD는 조준한 자료의 이름을 보여 주지 않는다(`[R] 읽기`). 이름은 제출 안내에만 나온다.
+- 현행 저장은 세계 v22·Main v17, 세션 v6·simulation v2·file format v1이다. Main v16 이하와 이전 세계 v1~v21·세션 v1~v5는 변환 없이 거부한다(사용자 승인).
 
 ## 8. Windows 빌드 (ADR-571)
 

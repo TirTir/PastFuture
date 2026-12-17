@@ -62,3 +62,4 @@
 | [ADR-617](ADR-617.md) | AB_006 투명화: 모습은 감추고 발소리와 몸은 남김, 혼자일 때의 행동·저장·UI | Validated (9단계 자동 검증. 직접 조작감·한글/IME·Player 빌드·Windows NotRun) | 2026-12-17 |
 | [ADR-618](ADR-618.md) | AB_005 전자기기 제어: 조명·CCTV·차단기의 실제 상태, 일어난 일만 남는 CCTV 기록·저장·UI | Validated (10단계 자동 검증. 직접 조작감·한글/IME·Player 빌드·Windows NotRun) | 2026-12-17 |
 | [ADR-619](ADR-619.md) | 자료 제출과 입증: 손에 든 실제 자료만 근거, 서로 다른 작성자 2명, 조사원의 판단·저장·UI | Validated (11단계 자동 검증. 직접 조작감·한글/IME·Player 빌드·Windows NotRun) | 2026-12-17 |
+| [ADR-620](ADR-620.md) | 대체 자료: 행인의 메모를 더해 셋 중 서로 다른 작성자 2명이면 입증 | Validated (12단계 자동 검증. 직접 조작감·한글/IME·Player 빌드·Windows NotRun) | 2026-12-17 |
