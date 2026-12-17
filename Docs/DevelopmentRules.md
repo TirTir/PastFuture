@@ -513,7 +513,7 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 지식은 `KnowledgeVerification.Afterimage`·`KnowledgeChannel.Ability`로 남긴다. 목격(`SightingRecord`)이나 직접 관찰로 만들지 않는다. 노트에는 “과거의 잔상 · 현재 목격 아님”으로 표시한다.
 - 문장에 이유·속마음·정확한 시각을 쓰지 않는다. 보이는 사실만 쓴다.
 - 화면의 형상(`PlayerRetrocognition`)은 저장된 기록에서 계산한다. collider가 없고, 벽이나 앞의 물체에 가려진다. 그리기를 바꾸면 픽셀로 확인한다.
-- `Hidden/Internal-Colored`로 그리는 메시에는 정점 색을 직접 넣는다. 없으면 실행 상태에 따라 안 그려질 수 있다. 그리기 검사는 단독 실행만이 아니라 전체 실행에서도 통과해야 한다.
+- `Hidden/Internal-Colored`로 그리는 메시에는 정점 색을 직접 넣는다(`WhiteVertexMesh.CopyOf`, 읽기 가능한 메시만). 없으면 실행 상태에 따라 안 그려질 수 있다. 그리기 검사는 단독 실행만이 아니라 전체 실행에서도 통과해야 한다.
 - 새 잔상은 `AfterimageDefinition`(NPC, 일과 단계, key, 문장)으로 추가한다.
 - 거리 3 m와 표시 시간 120초(게임 시간)는 잠정값이다.
 - 현행 저장은 세계 v19·Main v13, 세션 v6·simulation v2·file format v1이다. 이전 세계 v1~v18·세션 v1~v5는 변환 없이 거부한다(사용자 승인).
