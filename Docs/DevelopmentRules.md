@@ -559,6 +559,15 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - HUD는 조준한 자료의 이름을 보여 주지 않는다(`[R] 읽기`). 이름은 제출 안내에만 나온다.
 - 현행 저장은 세계 v22·Main v17, 세션 v6·simulation v2·file format v1이다. Main v16 이하와 이전 세계 v1~v21·세션 v1~v5는 변환 없이 거부한다(사용자 승인).
 
+## 7.44 추리 보드 (ADR-621)
+
+- 보드는 `JournalWorkspace.TryCompare`가 만든 읽기 전용 결과만 그린다. 세계·지식·노트 기록을 바꾸지 않는다.
+- 모순·일치·정답·독립성·남은 단서 수·추천 조합을 계산하거나 표시하지 않는다. 알리는 것은 겹치는 출처뿐이다.
+- 시각을 새로 표시할 때는 `BoardTimeKind`를 따른다. 저장된 `OccurrenceTime`을 그대로 보여 주면 “언제인지 알 수 없다”는 기억의 시각이 드러난다.
+- 정보를 말하거나 쓴 사람을 콘텐츠에 더하면 `InvestigationDefinition`의 `personNames`에도 이름을 넣는다.
+- 새 정보 종류(`KnowledgeVerification`)를 더하면 `BoardCard.KindOf`와 노트의 `VerificationText`를 함께 고친다.
+- 보드의 배치는 저장하지 않는다. 저장 버전은 7.43절과 같다.
+
 ## 8. Windows 빌드 (ADR-571)
 
 - Mac에서는 Windows **Mono** Development Build만 만든다. Windows IL2CPP는 Windows 호스트가 필요하다.

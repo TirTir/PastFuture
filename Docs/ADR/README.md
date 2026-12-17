@@ -63,3 +63,4 @@
 | [ADR-618](ADR-618.md) | AB_005 전자기기 제어: 조명·CCTV·차단기의 실제 상태, 일어난 일만 남는 CCTV 기록·저장·UI | Validated (10단계 자동 검증. 직접 조작감·한글/IME·Player 빌드·Windows NotRun) | 2026-12-17 |
 | [ADR-619](ADR-619.md) | 자료 제출과 입증: 손에 든 실제 자료만 근거, 서로 다른 작성자 2명, 조사원의 판단·저장·UI | Validated (11단계 자동 검증. 직접 조작감·한글/IME·Player 빌드·Windows NotRun) | 2026-12-17 |
 | [ADR-620](ADR-620.md) | 대체 자료: 행인의 메모를 더해 셋 중 서로 다른 작성자 2명이면 입증 | Validated (12단계 자동 검증. 직접 조작감·한글/IME·Player 빌드·Windows NotRun) | 2026-12-17 |
+| [ADR-621](ADR-621.md) | 추리 보드: 아는 정보를 4개까지 나란히 비교, 겹치는 출처만 알리고 판정하지 않음 | Validated (13단계 자동 검증. 직접 조작감·한글/IME·Player 빌드·Windows NotRun) | 2026-12-17 |
