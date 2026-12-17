@@ -539,7 +539,18 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 새 장치는 `DeviceDefinition`, 새 기록은 `RecordingDefinition`(카메라, NPC, 일과 단계, key, 문장)으로 추가한다. 장치 모형은 `SliceStreamingHost`가 지역과 함께 만들고 없앤다.
 - 깜박임은 실제 시간으로 초당 3회를 넘기지 않는다(광과민 안전).
 - 거리 8 m·2.5 m, 시야 8 m, 첫 효과 40초는 잠정값이다.
-- 현행 저장은 세계 v21·Main v15, 세션 v6·simulation v2·file format v1이다. 이전 세계 v1~v20·세션 v1~v5는 변환 없이 거부한다(사용자 승인).
+- ADR-618 당시 저장은 세계 v21·Main v15(현행은 7.42절), 세션 v6·simulation v2·file format v1이다. 이전 세계 v1~v20·세션 v1~v5는 변환 없이 거부한다(사용자 승인).
+
+## 7.42 자료 제출과 입증 (ADR-619)
+
+- 제출은 `InvestigationOperations.Submit`·`Report`만 한다. 손에 든 실제 자료와 이번 회차에 직접 들은 증언만 받는다. 목격, 이전 회차의 지식, 능력으로 안 것, 노트 내용은 근거로 받지 않는다.
+- 낸 물건은 `ItemPlacement.SubmittedTo(조사원)`이다. 세계에도 손에도 없다. 물건의 위치를 다루는 코드는 `InWorld`·`HeldBy`·`SubmittedTo`를 모두 처리한다. “들고 있지 않으면 바닥에 있다”고 가정하지 않는다.
+- 판단은 저장하지 않고 `CaseAssessment.Of`로 제출 기록에서 계산한다. 출처는 자료 수가 아니라 작성자 수로 센다.
+- 조사원의 판단은 조사원의 주장이다. 정답이나 확인된 사실로 표시하지 않는다. 제출 전에 자료가 도움이 되는지 알려 주지 않는다.
+- 사건은 `CaseDefinition`(조사원, 증언한 NPC, 어긋나는 자료, 필요한 출처 수, 판단 문장)으로 추가한다. 준비한 자료만으로 입증할 수 없는 정의는 거부된다. 능력 없이 얻을 수 있는 자료로 구성한다.
+- 저장을 일부러 바꾸는 검사는 바꾼 값 자체가 유효해야 한다. 형식 오류로 거부되면 대조 검사를 확인한 것이 아니다.
+- 거리 2.5 m와 출처 2개는 잠정값이다.
+- 현행 저장은 세계 v22·Main v16, 세션 v6·simulation v2·file format v1이다. 이전 세계 v1~v21·세션 v1~v5는 변환 없이 거부한다(사용자 승인).
 
 ## 8. Windows 빌드 (ADR-571)
 
