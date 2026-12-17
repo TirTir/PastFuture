@@ -17,7 +17,7 @@ namespace PastFuture.Tests.EditMode.Abilities
 {
     // The start-room choice and its initial effect (ADR-582). LOOP_T004~T007 are Handover IDs; the other tests have no
     // Handover ID. Since AB_009 has its real initial effect (ADR-584), tests that plug in their own effect use the
-    // monitor (AB_005), which has none.
+    // monitor (AB_005) in a loop without devices, where it has none (ADR-618).
     [Category("Abilities")]
     public sealed class AbilitySelectionTests
     {
@@ -67,7 +67,7 @@ namespace PastFuture.Tests.EditMode.Abilities
             }
 
             // ADR-605: plus the test-mystery resident and note (TestFixture ids), which are not choices either.
-            Assert.That(_loop.World.Entities.Count, Is.EqualTo(15), "The protagonist, nine objects, two test-mystery and three test-shop fixtures; the bed is not a choice.");
+            Assert.That(_loop.World.Entities.Count, Is.EqualTo(19), "The protagonist, nine objects, two test-mystery, three test-shop and four test-device fixtures; the bed is not a choice.");
             Assert.That(store.Options.Any(o => EntityIdRanges.Classify(o.SelectionItem) == EntityIdRange.TestFixture), Is.False);
             Assert.That(store.Selected.IsValid, Is.False);
         }
@@ -126,6 +126,7 @@ namespace PastFuture.Tests.EditMode.Abilities
         [Test]
         public void LOOP_T007_RepeatedChoice_NeverRepeatsTheInitialEffect()
         {
+            UseLoopWithoutDevices();
             var effect = new CountingEffect();
             _loop.Abilities.RegisterInitialEffect(Technokinesis, effect);
             var submission = _loop.Abilities.Select(Player, Monitor);
@@ -191,6 +192,7 @@ namespace PastFuture.Tests.EditMode.Abilities
         [Test]
         public void InitialEffect_CommitsWithItsCompletion_OrRecordsTheRefusedAttempt()
         {
+            UseLoopWithoutDevices();
             var revisionBefore = _loop.World.Revision;
             _loop.Abilities.RegisterInitialEffect(Technokinesis, new DelegateEffect(c => c.Change.Add(EntityOperations.Register(new EntityId(500), EntityKind.Item))));
             _loop.Abilities.Select(Player, Monitor);
@@ -221,6 +223,7 @@ namespace PastFuture.Tests.EditMode.Abilities
         [Test]
         public void ThrowingInitialEffect_IsRecorded_ReportedAtTheEndOfTheTick_AndTheLoopStillRuns()
         {
+            UseLoopWithoutDevices();
             _loop.Abilities.RegisterInitialEffect(Technokinesis, new DelegateEffect(c => throw new InvalidOperationException("boom")));
             _loop.Abilities.Select(Player, Monitor);
             _loop.Simulation.Tick(0);
@@ -237,6 +240,7 @@ namespace PastFuture.Tests.EditMode.Abilities
         [Test]
         public void InitialEffects_AreRegisteredOncePerDefinedAbility()
         {
+            UseLoopWithoutDevices();
             Assert.Throws<ArgumentException>(() => _loop.Abilities.RegisterInitialEffect(new AbilityId("AB_010"), new CountingEffect()));
             Assert.Throws<InvalidOperationException>(() => _loop.Abilities.RegisterInitialEffect(Telekinesis, new CountingEffect()),
                 "The loop registers AB_009's own effect (ADR-584).");
@@ -254,8 +258,16 @@ namespace PastFuture.Tests.EditMode.Abilities
             Assert.That(world.Abilities.Status, Is.EqualTo(AbilitySelectionStatus.AwaitingSelection));
         }
 
-        private LoopRuntime NewLoop(string guid) =>
-            new SessionRuntime(new SessionId(new Guid(guid)), MainScenarioContent.CreateSessionDefinition()).StartFirstLoop();
+        private void UseLoopWithoutDevices()
+        {
+            _loop.Dispose();
+            _loop = NewLoop("55555555-0000-0000-0000-000000000004");
+            _loop.Simulation.SubscribeWorldEvents(_events.Add);
+        }
+
+        private static LoopRuntime NewLoop(string guid) =>
+            new SessionRuntime(new SessionId(new Guid(guid)), new SessionDefinition(new ContentVersion("PastFuture.Test.OwnEffects", 1),
+                new LoopDefinition("Loop.Test.OwnEffects", MainScenarioContent.Protagonist, AbilitySelectionPolicy.ChooseOne, MainScenarioContent.CreateAbilities(), null))).StartFirstLoop();
 
         private WorldRuleViolation Violation(CommandSubmission submission)
         {

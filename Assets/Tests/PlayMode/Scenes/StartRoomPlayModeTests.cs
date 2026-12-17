@@ -100,22 +100,13 @@ namespace PastFuture.Tests.PlayMode.Scenes
             Assert.That(_root.Simulation.Now, Is.EqualTo(LoopDefinition.StartTime), "Time is held while the choice is open.");
             Assert.That(_panel.IsShown && _panel.ShownText.Contains("방의 물건 하나를"), Is.True, _panel.ShownText);
 
-            // An ability this build cannot play: shown as not implemented, not submitted, the object not picked up.
+            // Since ADR-618 all nine can be chosen; the monitor was the last one shown as not implemented.
             yield return StandAndLookAt(new UnityEngine.Vector3(0.15f, 0.05f, 0.7f), new UnityEngine.Vector3(0.15f, 1f, 1.74f));
             Assert.That(_selection.Target?.Id, Is.EqualTo(new AbilityId("AB_005")));
-            Assert.That(_selection.IsTargetPlayable, Is.False);
-            Assert.That(_panel.ShownText, Does.Contain("모니터 — 전자기기 제어 (미구현"));
-            LogAssert.Expect(UnityEngine.LogType.Log, new System.Text.RegularExpressions.Regex("AB_005 전자기기 제어 is not implemented"));
-            PressAndRelease(_keyboard.eKey);
-            for (var i = 0; i < 5; i++)
-            {
-                yield return null;
-            }
-
-            Assert.That(_selection.LastRefused?.Id, Is.EqualTo(new AbilityId("AB_005")));
-            Assert.That(_selection.LastReceipt, Is.Null, "Nothing was submitted.");
+            Assert.That(_selection.IsTargetPlayable, Is.True);
+            Assert.That(_panel.ShownText, Does.Contain("[E] 모니터 — 전자기기 제어"));
+            Assert.That(_selection.LastReceipt, Is.Null, "Looking submits nothing.");
             Assert.That(_root.Loop.Lifecycle, Is.EqualTo(LoopLifecycleState.AwaitingAbilitySelection));
-            Assert.That(Placement(new EntityId(105)), Is.EqualTo(ItemPlacement.InWorld), "Interact on an offered object does not pick it up.");
 
             // AB_009: chosen, its lift applied once, then time flows.
             yield return StandAndLookAt(PencilHolderStand, PencilHolderTop);

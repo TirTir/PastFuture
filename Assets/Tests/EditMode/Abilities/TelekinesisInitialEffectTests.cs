@@ -76,7 +76,7 @@ namespace PastFuture.Tests.EditMode.Abilities
             _loop.Simulation.Tick(0);
             _loop.Simulation.Tick(0);
 
-            Assert.That(World.Abilities.InitialEffectOutcome, Is.EqualTo(InitialAbilityEffectOutcome.NoEffectDefined));
+            Assert.That(World.Abilities.InitialEffectOutcome, Is.EqualTo(InitialAbilityEffectOutcome.Applied), "The room light flickers (ADR-618).");
             Assert.That(World.PhysicalEffects.Count, Is.EqualTo(0));
         }
 

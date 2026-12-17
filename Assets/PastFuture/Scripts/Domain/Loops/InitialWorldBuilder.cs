@@ -87,6 +87,12 @@ namespace PastFuture.Domain.Loops
                 change.Add(PastFuture.Domain.Commerce.CommerceOperations.Initialize(loopDefinition.Protagonist, loopDefinition.Commerce));
             }
 
+            if (loopDefinition.Devices != null)
+            {
+                foreach (var device in loopDefinition.Devices.Devices)
+                    change.Add(EntityOperations.Register(device.Id, EntityKind.Device)).Add(PastFuture.Domain.Devices.DeviceOperations.Initialize(device));
+            }
+
             foreach(var item in loopDefinition.SpatialItems)change.Add(ItemSpatialOperations.Initialize(item.Item,item.Initial));
             foreach (var npc in loopDefinition.Npcs) change.Add(NpcOperations.Initialize(npc));
             foreach(var appointment in loopDefinition.Appointments)change.Add(AppointmentOperations.Initialize(appointment));
@@ -198,7 +204,15 @@ namespace PastFuture.Domain.Loops
                 problems.Add("Player initial pose differs from the definition.");
             var documents = loop.Investigation?.Documents ?? (IReadOnlyList<PastFuture.Domain.Investigation.DocumentDefinition>)Array.Empty<PastFuture.Domain.Investigation.DocumentDefinition>();
             var expectedEntities = 1 + loop.InitialActors.Count + (offers ? loop.Abilities.Count : 0) + loop.FallingHazards.Count + documents.Count
-                + (loop.Commerce?.Products.Count ?? 0);
+                + (loop.Commerce?.Products.Count ?? 0) + (loop.Devices?.Devices.Count ?? 0);
+            if (world.Devices.Devices.Count != (loop.Devices?.Devices.Count ?? 0) || world.Devices.Recordings.Count != 0 || world.Devices.FlickerStartedAt.HasValue)
+                problems.Add("Invalid initial device state.");
+            foreach (var device in world.Devices.Devices)
+            {
+                var defined = loop.Devices?.Find(device.Id);
+                if (defined == null || device.Function != defined.Function || device.PowerSource != defined.PowerSource || device.IsOn != defined.IsOn || device.Switches != 0)
+                    problems.Add($"Device {device.Id} is not in its defined initial state.");
+            }
             var investigation = world.Investigation;
             if (investigation.Documents.Count != documents.Count || investigation.Testimonies.Count != 0 || investigation.Sightings.Count != 0
                 || world.KnowledgeSources.Claims.Count != documents.Count || world.KnowledgeSources.Observations.Count != 0)

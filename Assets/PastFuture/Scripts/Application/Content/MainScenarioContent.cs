@@ -31,6 +31,7 @@ namespace PastFuture.Application.Content
     /// and product 900512, the same approved TestFixture exception.
     /// Version 7 (ADR-607) schedules the test accident at Day 2 19:00 (<see cref="TestAccidentContent"/>, not EVT_010) and
     /// lets the keeper attend on Days 1~7 with one wage per game day.
+    /// Version 15 (ADR-618) enables the monitor and adds the test lights, camera and breaker (TestFixture).
     /// Version 14 (ADR-617) enables the curtain and adds private moments of the test resident and keeper (TestFixture).
     /// Version 13 (ADR-616) enables the mirror and adds the afterimages of the test resident and passerby (TestFixture).
     /// Version 12 (ADR-615) enables the book and adds the readable memories of the test resident and passerby (TestFixture).
@@ -45,7 +46,7 @@ namespace PastFuture.Application.Content
         public const string ScenarioId = "PastFuture.Main";
         public const string LoopDefinitionId = "Loop.Main";
 
-        public static readonly ContentVersion Version = new ContentVersion(ScenarioId, 14);
+        public static readonly ContentVersion Version = new ContentVersion(ScenarioId, 15);
 
         public static readonly EntityId Protagonist = new EntityId(1);
 
@@ -56,7 +57,7 @@ namespace PastFuture.Application.Content
                     new[] { TestMysteryContent.Resident, TestShopContent.Keeper, TestShopContent.Passerby },
                     new[] { TestMysteryContent.CreateRoutine(), TestShopContent.CreateKeeperRoutine(), TestShopContent.CreatePasserbyRoutine() },
                     playerStart:PlayerPose.At(new WorldPosition(0,0.05f,-0.6f)), spatialItems:CreateSpatialItems(),
-                    investigation:TestMysteryContent.CreateInvestigation(), commerce:TestShopContent.CreateCommerce()));
+                    investigation:TestMysteryContent.CreateInvestigation(), commerce:TestShopContent.CreateCommerce(), devices:TestDeviceContent.Create()));
 
         // Greybox initial body centres and sizes, ADR-603. These values seed the world and create the current views.
         public static ItemSpatialDefinition[] CreateSpatialItems()=>new[]

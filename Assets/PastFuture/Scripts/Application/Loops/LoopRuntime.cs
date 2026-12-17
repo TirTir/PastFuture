@@ -88,6 +88,7 @@ namespace PastFuture.Application.Loops
             MemoryReading = new MemoryReadingService(this);
             Retrocognition = new RetrocognitionService(this);
             Invisibility = new InvisibilityService(this);
+            Devices = new PastFuture.Application.Devices.DeviceService(this);
             if (Abilities.TryGetDefinition(TelekinesisAbility.Id, out _))
             {
                 // AB_009's physical initial effect (ADR-584); AB_007 registers its information request above (ADR-610).
@@ -135,6 +136,9 @@ namespace PastFuture.Application.Loops
         public MemoryReadingService MemoryReading { get; }
         public RetrocognitionService Retrocognition { get; }
         public InvisibilityService Invisibility { get; }
+
+        /// <summary>The breaker, the cameras and AB_005 (ADR-618); registers nothing without devices.</summary>
+        public PastFuture.Application.Devices.DeviceService Devices { get; }
 
         /// <summary>Restart, debug death and the test accident (ADR-585).</summary>
         public LoopTerminationService Termination { get; }

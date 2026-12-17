@@ -27,6 +27,16 @@ namespace PastFuture.Application.Knowledge
             if (!IsActive || IsChoosing || !_loop.Investigation.IsDocument(item)) return null;
             return held || distance <= _loop.Investigation.Reach ? "[R] 읽기" : null;
         }
+        /// <summary>What E or F does to the aimed-at device, or null (ADR-618). It does not say whether a camera has anything new.</summary>
+        public string DeviceHint(EntityId device)
+        {
+            var devices = _loop.Devices;
+            if (!IsActive || IsChoosing) return null;
+            if (devices.IsBreaker(device)) return !devices.IsWithinHandReach(device) ? null : devices.IsOn(device) ? "[E] 차단기 내리기" : "[E] 차단기 올리기";
+            if (!devices.IsAvailable || !devices.IsWithinRange(device)) return null;
+            if (!devices.IsPowered(device)) return "전원 없음";
+            return devices.Definition.Find(device).Function == Domain.Devices.DeviceFunction.Camera ? "[F] CCTV 기록 읽기" : devices.IsOn(device) ? "[F] 조명 끄기" : "[F] 조명 켜기";
+        }
         /// <summary>The protagonist's money line (ADR-606), or null in a loop without a shop.</summary>
         public string MoneyText => _loop.Commerce.Definition == null ? null
             : "잔액 " + _loop.Commerce.Balance.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + "원"
@@ -63,7 +73,7 @@ namespace PastFuture.Application.Knowledge
         public bool IsChoosing => _loop.Lifecycle == LoopLifecycleState.AwaitingAbilitySelection;
         public bool IsActive => _loop.IsActive && !_loop.IsTerminationRequested;
         public string AbilityName => _loop.Abilities.TryGetDefinition(_loop.World.Abilities.Selected, out var definition) ? definition.AbilityName : null;
-        public string AbilityHint => _loop.Invisibility.IsAvailable || _loop.Invisibility.Active != null ? InvisibilityHint : _loop.Retrocognition.IsAvailable ? "[F] 과거 관찰 · " + Domain.Abilities.RetrocognitionAbility.Reach.ToString("0") + " m 안에 남은 과거" : _loop.MemoryReading.IsAvailable ? "[F] 기억 탐색 · 사람에게 " + Domain.Abilities.MemoryReadingAbility.Reach.ToString("0") + " m 이내로" : _loop.XRay.IsAvailable ? XRayHint : _loop.TimeControl.IsAvailable ? TimeControlHint : _loop.Precognition.IsAvailable ? "[F] 미래 예지"
+        public string AbilityHint => _loop.Invisibility.IsAvailable || _loop.Invisibility.Active != null ? InvisibilityHint : _loop.Devices.IsAvailable ? "[F] 조준한 전자기기 · " + Domain.Abilities.TechnokinesisAbility.Range.ToString("0") + " m 이내" : _loop.Retrocognition.IsAvailable ? "[F] 과거 관찰 · " + Domain.Abilities.RetrocognitionAbility.Reach.ToString("0") + " m 안에 남은 과거" : _loop.MemoryReading.IsAvailable ? "[F] 기억 탐색 · 사람에게 " + Domain.Abilities.MemoryReadingAbility.Reach.ToString("0") + " m 이내로" : _loop.XRay.IsAvailable ? XRayHint : _loop.TimeControl.IsAvailable ? TimeControlHint : _loop.Precognition.IsAvailable ? "[F] 미래 예지"
             : _loop.Aerokinesis.IsAvailable ? (_loop.Aerokinesis.Pending != null ? "바람 처리 중" : "[F] 돌풍 · 전방 6 m의 물체를 밀기") : null;
         /// <summary>The protagonist cannot be seen now (ADR-617).</summary>
         public bool IsInvisible => _loop.Invisibility.Active != null;

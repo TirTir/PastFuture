@@ -72,6 +72,12 @@ namespace PastFuture.Domain.World
 
         /// <summary>The protagonist became invisible or visible again (ADR-617).</summary>
         InvisibilityChanged = 46,
+
+        /// <summary>Subject: the device; related: who switched it, by hand or with AB_005 (ADR-618).</summary>
+        DeviceSwitched = 47,
+
+        /// <summary>Subject: the camera; related: the NPC it saw (ADR-618).</summary>
+        DeviceRecorded = 48,
     }
 
     /// <summary>

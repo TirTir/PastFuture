@@ -34,7 +34,7 @@ namespace PastFuture.Tests.EditMode.Abilities
             var abilities = MainScenarioContent.CreateAbilities();
             Assert.That(abilities.Select(a => a.SelectionItem.Value), Is.EqualTo(Enumerable.Range(101, 9).Select(i => (long)i)));
             Assert.That(abilities.Select(a => a.SelectionItemMass.HasValue ? a.SelectionItemMass.Value.Grams : 0L), Is.EqualTo(ExpectedGrams));
-            Assert.That(MainScenarioContent.Version, Is.EqualTo(new ContentVersion("PastFuture.Main", 14)));
+            Assert.That(MainScenarioContent.Version, Is.EqualTo(new ContentVersion("PastFuture.Main", 15)));
             Assert.That(abilities.All(a => a.SelectionItemMass.Value.Grams <= TelekinesisAbility.DefaultMaxMass.Grams), Is.True,
                 "Every start-room object is light enough for telekinesis (5 kg).");
         }
@@ -77,10 +77,10 @@ namespace PastFuture.Tests.EditMode.Abilities
         }
 
         [Test]
-        public void TheDomainStillAcceptsAnUnimplementedAbility_WithNoEffectDefined()
+        public void TheDomainAcceptsAnAbility_WithNoEffectDefined()
         {
-            // The start room refuses unimplemented abilities in its view only (AbilityAvailability); the rule is unchanged.
-            _loop = Start(MainScenarioContent.CreateSessionDefinition());
+            // Without devices the monitor has nothing to make flicker (ADR-618).
+            _loop = Start(Definition(_ => null));
             _loop.Abilities.Select(_loop.Protagonist, new EntityId(105));
             _loop.Simulation.Tick(0);
             _loop.Simulation.Tick(0);

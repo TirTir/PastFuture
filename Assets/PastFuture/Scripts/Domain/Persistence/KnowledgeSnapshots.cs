@@ -134,6 +134,10 @@ namespace PastFuture.Domain.Persistence
                         if (k.Owner != world.LoopState.Protagonist || k.Channel != KnowledgeChannel.Ability || c.Speaker != k.Owner || c.ObservationId > 0
                             || c.ParentId > 0 || !RetrocognitionSnapshots.IsSource(world, c.Id)) errors.Add($"Knowledge {k.Id} is not an afterimage.");
                         break;
+                    case KnowledgeVerification.DeviceRecord:
+                        if (k.Owner != world.LoopState.Protagonist || k.Channel != KnowledgeChannel.Ability || c.Speaker != k.Owner || c.ObservationId > 0
+                            || c.ParentId > 0 || !DeviceSnapshots.IsSource(world, c.Id)) errors.Add($"Knowledge {k.Id} is not a device record.");
+                        break;
                     case KnowledgeVerification.Reported:
                         if (InvestigationSource(world, k, c)) break;
                         if (!world.Communication.TryGet(c.MessageId, out var m) || m.Recipient != k.Owner || m.ReadAt != k.AcquiredTime || k.Channel != KnowledgeChannel.Communication) errors.Add($"Knowledge {k.Id} was not read by its owner.");

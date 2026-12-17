@@ -72,6 +72,7 @@ namespace PastFuture.Domain.World
             MemoryReads = new MemoryReadStore();
             Afterimages = new AfterimageStore();
             Invisibility = new InvisibilityStore();
+            Devices = new PastFuture.Domain.Devices.DeviceStore();
             LoopState = new LoopStateStore();
             Health = new HealthStore();
             Knowledge = new KnowledgeStore();
@@ -139,6 +140,9 @@ namespace PastFuture.Domain.World
 
         /// <summary>The protagonist's running invisibility (AB_006, ADR-617).</summary>
         public InvisibilityStore Invisibility { get; }
+
+        /// <summary>Lights, cameras and breakers with their recordings (ADR-618).</summary>
+        public PastFuture.Domain.Devices.DeviceStore Devices { get; }
 
         /// <summary>The protagonist and the requested termination of this loop (ADR-585).</summary>
         public LoopStateStore LoopState { get; }

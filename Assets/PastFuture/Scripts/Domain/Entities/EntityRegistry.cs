@@ -6,6 +6,9 @@ namespace PastFuture.Domain.Entities
     {
         Actor = 1,
         Item = 2,
+
+        /// <summary>A fixed electronic device or breaker (ADR-618). It has no item placement.</summary>
+        Device = 3,
     }
 
     /// <summary>

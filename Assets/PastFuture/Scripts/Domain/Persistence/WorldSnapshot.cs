@@ -50,7 +50,7 @@ namespace PastFuture.Domain.Persistence
     public static class WorldSnapshot
     {
         /// <summary>Schema of <see cref="WorldSnapshotData"/>. Increase it when a field changes.</summary>
-        public const int SchemaVersion = 20;
+        public const int SchemaVersion = 21;
 
         public static WorldSnapshotData Capture(RuntimeWorldState world, IScheduledEventPayloadCodec payloads)
         {
@@ -115,6 +115,7 @@ namespace PastFuture.Domain.Persistence
                 MemoryReads = MemoryReadingSnapshots.Capture(world.MemoryReads),
                 Afterimages = RetrocognitionSnapshots.Capture(world.Afterimages),
                 Invisibility = InvisibilitySnapshots.Capture(world.Invisibility),
+                Devices = DeviceSnapshots.Capture(world.Devices),
                 LoopState = new LoopStateData
                 {
                     Protagonist = world.LoopState.Protagonist.Value,
@@ -244,6 +245,7 @@ namespace PastFuture.Domain.Persistence
             MemoryReadingSnapshots.Validate(world, errors);
             RetrocognitionSnapshots.Validate(world, errors);
             InvisibilitySnapshots.Validate(world, errors);
+            DeviceSnapshots.Validate(world, errors);
 
             foreach (var request in world.PhysicalEffects.GetAll())
             {
@@ -514,6 +516,7 @@ namespace PastFuture.Domain.Persistence
             MemoryReadingSnapshots.Restore(world.MemoryReads, data.MemoryReads);
             RetrocognitionSnapshots.Restore(world, data.Afterimages);
             InvisibilitySnapshots.Restore(world.Invisibility, data.Invisibility);
+            DeviceSnapshots.Restore(world, data.Devices);
 
             foreach (var npc in Require(data.Npcs, "NPCs"))
             {
@@ -969,12 +972,13 @@ namespace PastFuture.Domain.Persistence
             foreach (var activation in Concat(store.Active, store.RecentlyEnded))
             {
                 if (activation.Ability == PrecognitionOperations.Ability || activation.Ability == AerokinesisAbility.Id
-                    || activation.Ability == MemoryReadingAbility.Id || activation.Ability == RetrocognitionAbility.Id)
+                    || activation.Ability == MemoryReadingAbility.Id || activation.Ability == RetrocognitionAbility.Id
+                    || activation.Ability == TechnokinesisAbility.Id)
                 {
                     if (activation.IsActive || activation.EndReason != AbilityActivationEndReason.InstantUse
                         || activation.Actor != world.Abilities.Selector || world.Abilities.Selected != activation.Ability
-                        // AB_004 acts on an NPC; MemoryReadingSnapshots matches it with the read memory.
-                        || (activation.Target != activation.Actor) != (activation.Ability == MemoryReadingAbility.Id) || activation.StartTime != activation.EndTime
+                        // AB_004 acts on an NPC and AB_005 on a device; their snapshots match them with what they did.
+                        || (activation.Target != activation.Actor) != (activation.Ability == MemoryReadingAbility.Id || activation.Ability == TechnokinesisAbility.Id) || activation.StartTime != activation.EndTime
                         || activation.StartTime > world.LastCommitTime
                         || !activation.StartCommand.IsValid || activation.EndCommand != activation.StartCommand)
                         errors.Add($"Instant ability activation {activation.Id} is inconsistent.");

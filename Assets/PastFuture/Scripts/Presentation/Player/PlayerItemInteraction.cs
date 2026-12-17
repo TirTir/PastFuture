@@ -74,6 +74,13 @@ namespace PastFuture.Presentation.Player
                 return;
             }
 
+            // E on a breaker within reach moves it (ADR-618).
+            var devices = GetComponent<PlayerDevices>();
+            if (devices != null && devices.ClaimsInteract)
+            {
+                return;
+            }
+
             var held = _items.GetHeldItems(actor.EntityId);
             if (held.Count > 0)
             {

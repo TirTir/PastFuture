@@ -10,12 +10,14 @@ using PastFuture.Bootstrap;
 using PastFuture.Domain.Abilities;
 using PastFuture.Domain.Commerce;
 using PastFuture.Domain.Endings;
+using PastFuture.Domain.Items;
 using PastFuture.Domain.Knowledge;
 using PastFuture.Domain.Loops;
 using PastFuture.Domain.Player;
 using PastFuture.Domain.Spatial;
 using PastFuture.Domain.Time;
 using PastFuture.Presentation.Player;
+using PastFuture.UnityAdapters.Devices;
 using PastFuture.UnityAdapters.Entities;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -632,6 +634,131 @@ namespace PastFuture.Tests.PlayMode.Scenes
             Click("tab-past");
             yield return null;
             Assert.That(Labels("information-value"), Has.Member(TestMysteryContent.BenchPrivateText));
+            yield return CloseNotebook();
+        }
+
+        private static DeviceView ViewOf(EntityId device) =>
+            Object.FindObjectsByType<DeviceView>(FindObjectsSortMode.None).SingleOrDefault(v => v.GetComponent<EntityView>().EntityId == device);
+
+        private static bool ShowsOn(EntityId device) => ViewOf(device)?.ShowsOn == true;
+
+        private bool Holds(EntityId item) => Root.World.Items.TryGetPlacement(item, out var placement) && placement.Kind == ItemPlacementKind.HeldBy;
+
+        private long DeviceUses => Root.World.Activations.GetUseCount(Player, TechnokinesisAbility.Id);
+
+        private static Vector3 PlaceOf(EntityId device)
+        {
+            var p = TestDeviceContent.Create().Find(device).Position;
+            return new Vector3(p.X, p.Y, p.Z);
+        }
+
+        /// <summary>The monitor is chosen and the room light has stopped flickering.</summary>
+        private IEnumerator ChooseMonitor()
+        {
+            yield return Wait(() => ShowsOn(TestDeviceContent.RoomLight), "room light");
+            yield return Aim(0.15f, 0.7f, new EntityId(105));
+            yield return Wait(() => Rig.GetComponent<PlayerAbilitySelection>().IsTargetPlayable, "aim at monitor");
+            PressAndRelease(_keys.eKey);
+            yield return Wait(() => Root.Loop.Lifecycle == LoopLifecycleState.Running && !Root.Simulation.Clock.IsHeld, "choose the monitor");
+            Root.Simulation.SetTimeScale(1);
+            Assert.That(Root.World.Abilities.Selected, Is.EqualTo(TechnokinesisAbility.Id));
+            yield return Wait(() => Rig.GetComponent<PlayerDevices>().LastNotice?.Contains("깜박입니다") == true && !ShowsOn(TestDeviceContent.RoomLight), "flicker");
+            Assert.That(ViewOf(TestDeviceContent.RoomLight).GetComponentInChildren<Light>(true).enabled, Is.False);
+            yield return Advance(GameTime.At(1, 7, 1));
+            yield return Wait(() => ShowsOn(TestDeviceContent.RoomLight), "steady light");
+            Assert.That(DeviceUses, Is.Zero);
+        }
+
+        /// <summary>Handover UNITY_T031 "AB_005 → 실제 Device 상태" (ADR-618).</summary>
+        [UnityTest]
+        public IEnumerator UNITY_T031_MonitorFKey_ChangesRealDevices_AndTheBreakerTakesTheirPower()
+        {
+            yield return StartMain();
+            yield return ChooseMonitor();
+            var devices = Rig.GetComponent<PlayerDevices>();
+            Look(new Vector3(0, 0.05f, -0.8f), PlaceOf(TestDeviceContent.RoomLight));
+            yield return Wait(() => Panel.HudText.Contains("[F] 조명 끄기"), "light hint");
+            PressAndRelease(_keys.fKey);
+            yield return Wait(() => !Root.Loop.Devices.IsOn(TestDeviceContent.RoomLight) && !ShowsOn(TestDeviceContent.RoomLight), "room light off");
+            Assert.That(ViewOf(TestDeviceContent.RoomLight).GetComponentInChildren<Light>(true).enabled, Is.False);
+            Assert.That(DeviceUses, Is.EqualTo(1));
+
+            yield return WalkOut();
+            yield return Advance(GameTime.At(1, 7, 13));
+            yield return Wait(() => ShowsOn(TestDeviceContent.Camera) && ShowsOn(TestDeviceContent.LaneLight), "lane devices");
+            Look(new Vector3(0, 0.05f, -16f), PlaceOf(TestDeviceContent.Camera));
+            yield return Frames(3);
+            PressAndRelease(_keys.fKey);
+            yield return Wait(() => devices.LastNotice.Contains(TestDeviceContent.BenchRecordText), "camera recording");
+            Assert.That(devices.LastNotice, Does.Contain("07:11"));
+            Assert.That(Knows(TestDeviceContent.BenchRecordKey), Is.True);
+            Assert.That(DeviceUses, Is.EqualTo(2));
+
+            // With the note in hand, E on the breaker must not drop it.
+            yield return Aim(2.5f, -24.6f, TestMysteryContent.Note);
+            PressAndRelease(_keys.eKey);
+            yield return Wait(() => Holds(TestMysteryContent.Note), "pick up the note");
+            var breakerSpot = new Vector3(-1.2f, 0.05f, -20f);
+            Look(breakerSpot, PlaceOf(TestDeviceContent.Breaker));
+            yield return Frames(3);
+            Assert.That(devices.ClaimsInteract, Is.True);
+            PressAndRelease(_keys.eKey);
+            yield return Wait(() => !ShowsOn(TestDeviceContent.Breaker) && !ShowsOn(TestDeviceContent.LaneLight) && !ShowsOn(TestDeviceContent.Camera), "power off");
+            Assert.That(Holds(TestMysteryContent.Note), Is.True, "E moved the breaker only.");
+            Look(breakerSpot, PlaceOf(TestDeviceContent.LaneLight));
+            yield return Frames(3);
+            PressAndRelease(_keys.fKey);
+            yield return Wait(() => devices.LastNotice.Contains("전원이 끊겨"), "no power");
+            Assert.That(DeviceUses, Is.EqualTo(2));
+
+            Look(breakerSpot, PlaceOf(TestDeviceContent.Breaker));
+            yield return Frames(3);
+            PressAndRelease(_keys.eKey);
+            yield return Wait(() => ShowsOn(TestDeviceContent.Breaker) && ShowsOn(TestDeviceContent.LaneLight) && ShowsOn(TestDeviceContent.Camera), "power on");
+            Assert.That(ShowsOn(TestDeviceContent.RoomLight), Is.False, "The room light is on another supply.");
+        }
+
+        [UnityTest]
+        public IEnumerator DeviceRecord_WaitsInTheNotebook_SurvivesF5F8_AndF9StartsWithEveryDeviceOn()
+        {
+            yield return StartMain();
+            yield return ChooseMonitor();
+            yield return WalkOut();
+            yield return Advance(GameTime.At(1, 7, 13));
+            Look(new Vector3(0, 0.05f, -16f), PlaceOf(TestDeviceContent.Camera));
+            yield return Frames(3);
+            PressAndRelease(_keys.fKey);
+            yield return Wait(() => Knows(TestDeviceContent.BenchRecordKey), "camera recording");
+            yield return OpenNotebook();
+            var sources = Labels("information-source");
+            var record = Labels("information-value").Select((value, i) => (value, source: sources[i])).Single(v => v.value == TestDeviceContent.BenchRecordText);
+            Assert.That(record.source, Does.Contain("CCTV 기록 · 직접 목격 아님"));
+            PressAndRelease(_keys.fKey);
+            yield return Frames(5);
+            Assert.That(DeviceUses, Is.EqualTo(1), "F does nothing in the notebook.");
+            yield return CloseNotebook();
+            Look(new Vector3(-1.2f, 0.05f, -20f), PlaceOf(TestDeviceContent.Breaker));
+            yield return Frames(3);
+            PressAndRelease(_keys.eKey);
+            yield return Wait(() => !ShowsOn(TestDeviceContent.LaneLight), "power off");
+
+            yield return Checkpoint();
+            yield return Wait(() => ViewOf(TestDeviceContent.LaneLight) != null, "lane devices after loading");
+            yield return Frames(3);
+            Assert.That((ShowsOn(TestDeviceContent.Breaker), ShowsOn(TestDeviceContent.LaneLight), ShowsOn(TestDeviceContent.Camera)), Is.EqualTo((false, false, false)));
+            Assert.That(Rig.GetComponent<PlayerDevices>().LastNotice, Is.Null, "Not announced again.");
+            Assert.That(DeviceUses, Is.EqualTo(1));
+
+            var oldRig = Rig;
+            PressAndRelease(_keys.f9Key);
+            yield return Wait(() => Root.Loop.Id.Sequence == 2 && Ready && Rig != oldRig, "next loop", 20);
+            yield return Wait(() => ShowsOn(TestDeviceContent.RoomLight), "room light of the next loop");
+            Assert.That(Root.World.Devices.Devices.All(d => d.IsOn && d.Switches == 0), Is.True);
+            yield return OpenNotebook();
+            Assert.That(Labels("information-value"), Is.Empty);
+            Click("tab-past");
+            yield return null;
+            Assert.That(Labels("information-value"), Has.Member(TestDeviceContent.BenchRecordText));
             yield return CloseNotebook();
         }
 

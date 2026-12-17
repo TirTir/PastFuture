@@ -81,7 +81,7 @@ namespace PastFuture.Tests.EditMode.Investigation
             var loop = session.ActiveLoop;
             loop.Simulation.SetTimeScale(1);
             if (!choose || loop.World.Abilities.Status == Domain.Abilities.AbilitySelectionStatus.Completed) return;
-            // AB_005 has no initial effect yet (NoEffectDefined), so no physical effect waits for a view.
+            // AB_005 only makes the room light flicker (ADR-618), so no physical effect waits for a view.
             Execute(loop, loop.Abilities.Select(Player, new EntityId(105)));
         }
 
@@ -137,7 +137,7 @@ namespace PastFuture.Tests.EditMode.Investigation
         [Test] public void Content_UsesOnlyTestIds_AndTheInitialWorldHoldsTheNoteButNobodyKnowsAnything()
         {
             _session = Start(choose: false);
-            Assert.That(MainScenarioContent.Version, Is.EqualTo(new ContentVersion("PastFuture.Main", 14)));
+            Assert.That(MainScenarioContent.Version, Is.EqualTo(new ContentVersion("PastFuture.Main", 15)));
             Assert.That(EntityIdRanges.Classify(Resident) == EntityIdRange.TestFixture && EntityIdRanges.Classify(Note) == EntityIdRange.TestFixture, Is.True);
             var definition = Loop.Definition.Investigation;
             Assert.That(definition.Documents.Single().EvidenceId, Does.StartWith("TEST_"));
@@ -548,7 +548,7 @@ namespace PastFuture.Tests.EditMode.Investigation
             Assert.That(restored.Journal.Entries[1].Status, Is.EqualTo(HypothesisStatus.Rejected));
             var modules = SaveModules.Split(SessionSnapshots.Capture(restored, _codec));
             Assert.That(modules.Single(m => m.Module == "session").SchemaVersion, Is.EqualTo(6));
-            Assert.That(modules.Single(m => m.Module == "world").SchemaVersion, Is.EqualTo(20));
+            Assert.That(modules.Single(m => m.Module == "world").SchemaVersion, Is.EqualTo(21));
         }
 
         [Test] public void Hypothesis_SnapshotWithAnUnacquiredLinkOrBadStatus_IsRejected()

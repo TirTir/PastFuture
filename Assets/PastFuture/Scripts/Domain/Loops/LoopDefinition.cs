@@ -62,7 +62,8 @@ namespace PastFuture.Domain.Loops
             PlayerPose playerStart = null,
             IEnumerable<ItemSpatialDefinition> spatialItems = null,
             PastFuture.Domain.Investigation.InvestigationDefinition investigation = null,
-            PastFuture.Domain.Commerce.CommerceDefinition commerce = null)
+            PastFuture.Domain.Commerce.CommerceDefinition commerce = null,
+            PastFuture.Domain.Devices.DeviceNetworkDefinition devices = null)
         {
             if (string.IsNullOrEmpty(id))
             {
@@ -231,6 +232,20 @@ namespace PastFuture.Domain.Loops
                     if (!items.Add(product.Item)) throw new ArgumentException("Products must be distinct items.", nameof(commerce));
             }
 
+            // Devices (ADR-618) are new entities; a camera can record only a step of an NPC routine.
+            if (devices != null)
+            {
+                foreach (var device in devices.Devices)
+                    if (!items.Add(device.Id) || playerStart == null) throw new ArgumentException("Devices must be distinct entities, and the player needs a pose.", nameof(devices));
+                foreach (var recording in devices.Recordings)
+                {
+                    var routine = routines.Find(r => r.Actor == recording.Npc);
+                    if (routine == null || recording.Step >= routine.Steps.Count)
+                        throw new ArgumentException("Recordings must name a step of an NPC routine.", nameof(devices));
+                }
+            }
+
+            Devices = devices;
             Commerce = commerce;
             Investigation = investigation;
             PlayerStart = playerStart;
@@ -283,6 +298,9 @@ namespace PastFuture.Domain.Loops
 
         /// <summary>The loop's test shop and job (ADR-606); null when the loop has none.</summary>
         public PastFuture.Domain.Commerce.CommerceDefinition Commerce { get; }
+
+        /// <summary>The loop's devices (ADR-618); null when the loop has none.</summary>
+        public PastFuture.Domain.Devices.DeviceNetworkDefinition Devices { get; }
 
         public override string ToString() => $"LoopDefinition {Id}";
 

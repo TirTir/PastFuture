@@ -41,6 +41,7 @@ namespace PastFuture.Domain.Persistence
         public MemoryReadStoreData MemoryReads { get; set; }
         public AfterimageStoreData Afterimages { get; set; }
         public InvisibilityStoreData Invisibility { get; set; }
+        public DeviceStoreData Devices { get; set; }
 
         public LoopStateData LoopState { get; set; }
 

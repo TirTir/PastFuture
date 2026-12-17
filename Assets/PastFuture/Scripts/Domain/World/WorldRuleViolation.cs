@@ -200,5 +200,20 @@ namespace PastFuture.Domain.World
 
         /// <summary>The invisibility has time left (ADR-617).</summary>
         InvisibilityNotExpired = 80,
+
+        /// <summary>No such device, or it cannot do this (ADR-618).</summary>
+        InvalidDevice = 81,
+
+        /// <summary>The protagonist is too far away from the device (ADR-618).</summary>
+        DeviceOutOfReach = 82,
+
+        /// <summary>The breaker that supplies the device is off (ADR-618).</summary>
+        DeviceWithoutPower = 83,
+
+        /// <summary>The device is already in the requested state (ADR-618).</summary>
+        DeviceUnchanged = 84,
+
+        /// <summary>The camera has nothing that was not read yet (ADR-618).</summary>
+        NoRecordingToRead = 85,
     }
 }
