@@ -112,7 +112,7 @@ namespace PastFuture.Presentation.Player
             body.enabled = false;
             Destroy(body);
             var shape = figure.GetComponent<UnityEngine.MeshFilter>();
-            shape.sharedMesh = _mesh != null ? _mesh : _mesh = WithWhiteVertices(shape.sharedMesh);
+            shape.sharedMesh = _mesh != null ? _mesh : _mesh = WhiteVertexMesh.CopyOf(shape.sharedMesh);
             figure.transform.SetParent(transform, false);
             figure.transform.localScale = new UnityEngine.Vector3(0.7f, 1f, 0.7f);
             var visual = figure.GetComponent<UnityEngine.MeshRenderer>();
@@ -120,23 +120,6 @@ namespace PastFuture.Presentation.Player
             visual.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             visual.receiveShadows = false;
             return figure;
-        }
-
-        /// <summary>
-        /// The shader multiplies by the vertex colour. The built-in capsule has none, and what is read then depends on what
-        /// was drawn before: the figure was sometimes invisible (ADR-616).
-        /// </summary>
-        private static UnityEngine.Mesh WithWhiteVertices(UnityEngine.Mesh source)
-        {
-            var mesh = Instantiate(source);
-            var colors = new UnityEngine.Color32[mesh.vertexCount];
-            for (var i = 0; i < colors.Length; i++)
-            {
-                colors[i] = new UnityEngine.Color32(255, 255, 255, 255);
-            }
-
-            mesh.colors32 = colors;
-            return mesh;
         }
 
         /// <summary>Unity's built-in flat colour shader; walls and things in front hide the figure as usual.</summary>

@@ -25,6 +25,7 @@ namespace PastFuture.Presentation.Player
         private readonly List<EntityId> _outlined = new List<EntityId>();
         private readonly List<UnityEngine.MeshFilter> _meshes = new List<UnityEngine.MeshFilter>();
         private readonly List<UnityEngine.MeshRenderer> _silhouettes = new List<UnityEngine.MeshRenderer>();
+        private readonly Dictionary<UnityEngine.Mesh, UnityEngine.Mesh> _shapes = new Dictionary<UnityEngine.Mesh, UnityEngine.Mesh>();
         private int _used;
         private XRayService _xray;
         private IEntityPresentationRegistry _registry;
@@ -119,6 +120,10 @@ namespace PastFuture.Presentation.Player
         {
             Destroy(_itemMaterial);
             Destroy(_personMaterial);
+            foreach (var shape in _shapes.Values)
+            {
+                Destroy(shape);
+            }
         }
 
         private void Outline(EntityId id, UnityEngine.Material material)
@@ -153,7 +158,7 @@ namespace PastFuture.Presentation.Player
             }
         }
 
-        /// <summary>A reused renderer of the same mesh at the same place, without a collider.</summary>
+        /// <summary>A reused renderer of the same shape at the same place, without a collider.</summary>
         private void ShowSilhouette(UnityEngine.MeshFilter source, UnityEngine.Material material)
         {
             if (_used == _silhouettes.Count)
@@ -167,8 +172,13 @@ namespace PastFuture.Presentation.Player
                 _silhouettes.Add(added);
             }
 
+            if (!_shapes.TryGetValue(source.sharedMesh, out var shape))
+            {
+                _shapes.Add(source.sharedMesh, shape = WhiteVertexMesh.CopyOf(source.sharedMesh));
+            }
+
             var renderer = _silhouettes[_used++];
-            renderer.GetComponent<UnityEngine.MeshFilter>().sharedMesh = source.sharedMesh;
+            renderer.GetComponent<UnityEngine.MeshFilter>().sharedMesh = shape;
             renderer.sharedMaterial = material;
             renderer.transform.SetPositionAndRotation(source.transform.position, source.transform.rotation);
             renderer.transform.localScale = source.transform.lossyScale;

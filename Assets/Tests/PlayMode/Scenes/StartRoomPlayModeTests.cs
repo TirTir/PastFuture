@@ -619,6 +619,9 @@ namespace PastFuture.Tests.PlayMode.Scenes
                 for (var i = 0; i < 3; i++) yield return null;
                 var during = PixelAt(target, point);
                 Assert.That(during.r - before.r, Is.GreaterThan(0.05f), $"Nothing was drawn over the wall: {before} → {during}.");
+                var shapes = _rig.GetComponentsInChildren<UnityEngine.MeshFilter>().Where(f => f.name == "XRaySilhouette").Select(f => f.sharedMesh).ToArray();
+                Assert.That(shapes, Is.Not.Empty);
+                Assert.That(shapes.All(s => s.colors32.Length == s.vertexCount), Is.True, "Without vertex colours the shader may draw nothing.");
 
                 yield return WaitSeconds(() => _root.World.Investigation.Sightings.Count == 1, 5);
                 Assert.That(_root.World.Investigation.Sightings.Single().Npc, Is.EqualTo(passerby));
