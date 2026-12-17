@@ -299,6 +299,25 @@ namespace PastFuture.Application.Knowledge
             catch (OverflowException) { return Result(JournalEditOutcome.Limit); }
         }
 
+        /// <summary>
+        /// Lays out 1~4 different pieces of information of this workspace side by side (ADR-621). False when the request is
+        /// not such a set or is no longer known. Reads only; the player's own hypothesis stays a separate edit.
+        /// </summary>
+        public bool TryCompare(IReadOnlyList<NotebookInformation> information, out InvestigationBoard board)
+        {
+            board = null;
+            if (!IsActive || information == null || information.Count == 0 || information.Count > InvestigationBoard.MaxCards) return false;
+            var cards = new List<BoardCard>();
+            foreach (var info in information)
+            {
+                if (info == null || !ReferenceEquals(info.Workspace, this) || !Knows(info.Source)) return false;
+                foreach (var card in cards) if (card.Source.Equals(info.Source)) return false;
+                cards.Add(new BoardCard(info.Source, _loop.Id, _loop.Definition.Investigation?.FindPersonName(info.Source.Speaker)));
+            }
+            board = new InvestigationBoard(cards.AsReadOnly());
+            return true;
+        }
+
         private bool Knows(JournalSource source)
         {
             if (source.PredictionNoteId > 0)

@@ -49,6 +49,8 @@ namespace PastFuture.Presentation.Player
         private JournalEntryKind _draftKind = JournalEntryKind.Memo;
         private HypothesisStatus _draftStatus = HypothesisStatus.Considering;
         private readonly List<NotebookInformation> _draftLinks = new List<NotebookInformation>();
+        private readonly List<NotebookInformation> _board = new List<NotebookInformation>();
+        private bool _draftFromBoard;
         private TextField _title, _body;
         private bool _shown, _refresh, _dirty, _imeComposing;
         private int _tab;
@@ -120,6 +122,7 @@ namespace PastFuture.Presentation.Player
             tabs.Add(Action("개인 메모", "tab-notes", () => ChangeTab(2)));
             tabs.Add(Action("기록", "tab-endings", () => ChangeTab(3)));
             tabs.Add(Action("예지 기록", "tab-predictions", () => ChangeTab(4)));
+            tabs.Add(Action("추리 보드", "tab-board", () => ChangeTab(5)));
             tabs.Add(Action("닫기 [Esc]", "notebook-close", RequestClose)); _overlay.Add(tabs);
             _status = Text("", "notebook-status"); _overlay.Add(_status);
             _list = new ScrollView { name = "notebook-list" }; _list.style.flexGrow = 1; _overlay.Add(_list);
@@ -174,6 +177,7 @@ namespace PastFuture.Presentation.Player
                 _overlay.style.display = _shown ? DisplayStyle.Flex : DisplayStyle.None;
                 _hudRoot.style.display = _shown ? DisplayStyle.None : DisplayStyle.Flex;
                 _hint.style.display = _shown ? DisplayStyle.None : DisplayStyle.Flex;
+                _board.Clear();
                 if (_shown) { _tab = 0; CancelDraft(); _status.text = "적용한 메모는 다음 게임 저장에 포함됩니다."; _refresh = true; }
                 else { CancelDraft(); _list.Clear(); }
             }
@@ -264,7 +268,8 @@ namespace PastFuture.Presentation.Player
         private void RefreshList()
         {
             _list.Clear(); var journal = _service.Journal; if (journal == null) return;
-            if (_tab == 4)
+            if (_tab == 5) RefreshBoard(journal);
+            else if (_tab == 4)
             {
                 var predictions = journal.Predictions;
                 if (predictions.Count == 0) _list.Add(Text("단편이 있는 예지가 아직 기록되지 않았습니다.", "predictions-empty"));
@@ -354,31 +359,135 @@ namespace PastFuture.Presentation.Player
                 }
             }
         }
+        /// <summary>
+        /// ADR-621: the chosen cards side by side with where each came from and when. No verdict, colour, count of what is
+        /// missing or suggested pair; shared sources are stated because copies of one source are not independent.
+        /// </summary>
+        private void RefreshBoard(JournalWorkspace journal)
+        {
+            _list.Add(Text("알고 있는 정보를 나란히 놓고 비교합니다. 맞는지 틀린지는 알려 주지 않습니다.", "board-help"));
+            var known = Known(journal);
+            if (_board.Count == 0) _list.Add(Text($"아래에서 비교할 정보를 {InvestigationBoard.MaxCards}개까지 올리세요.", "board-empty"));
+            else if (!journal.TryCompare(_board, out var board)) { _board.Clear(); _list.Add(Text("정보를 다시 골라 주세요.", "board-empty")); }
+            else
+            {
+                var row = Row(); row.name = "board-cards"; _list.Add(row);
+                for (var i = 0; i < board.Cards.Count; i++)
+                {
+                    var info = _board[i];
+                    row.Add(BoardCardView(i + 1, board.Cards[i], () => { _board.Remove(info); _refresh = true; }));
+                }
+                foreach (var notice in board.Notices) _list.Add(Text(NoticeText(notice), "board-notice"));
+                var actions = Row();
+                if (_board.Count >= JournalEntry.MinHypothesisLinks)
+                    actions.Add(Action("이 카드들로 가설 만들기", "board-hypothesis", () => BeginDraft(null, null, JournalEntryKind.Hypothesis, _board)));
+                actions.Add(Action("보드 비우기", "board-clear", () => { _board.Clear(); _refresh = true; })); _list.Add(actions);
+            }
+
+            foreach (var entry in journal.Entries)
+            {
+                if (entry.Kind != JournalEntryKind.Hypothesis) continue;
+                var links = entry.Links;
+                var card = Row();
+                card.Add(Text($"내 가설 · {(entry.Title.Length == 0 ? entry.Body : entry.Title)} · 내 판단: {JudgementText(entry.Status)} · 사실 확인 아님 ", "board-hypothesis-item"));
+                card.Add(Action("보드에 펼치기", "board-open", () => OpenOnBoard(links))); _list.Add(card);
+            }
+
+            if (known.Count == 0) _list.Add(Text("아직 알고 있는 정보가 없습니다.", "board-known-empty"));
+            foreach (var option in known)
+            {
+                var info = option;
+                if (OnBoard(info.Source)) continue;
+                var item = new VisualElement(); item.style.marginTop = 14;
+                item.Add(Text(info.Source.Value ?? "내용 없는 입수 기록", "board-option-value"));
+                item.Add(Text(Describe(info.Source, info.Source.Loop.Sequence != _hud.LoopSequence), "board-option-source"));
+                item.Add(Action("보드에 올리기", "board-add", () =>
+                {
+                    if (_board.Count >= InvestigationBoard.MaxCards) { _status.text = $"보드에는 {InvestigationBoard.MaxCards}개까지 올릴 수 있습니다. 먼저 하나를 내려 주세요."; return; }
+                    if (!OnBoard(info.Source)) _board.Add(info);
+                    _refresh = true;
+                }));
+                _list.Add(item);
+            }
+        }
+        private bool OnBoard(JournalSource source) => _board.Exists(chosen => chosen.Source.Equals(source));
+        private void OpenOnBoard(IReadOnlyList<JournalSource> links)
+        {
+            var known = Known(_service.Journal); _board.Clear();
+            foreach (var link in links)
+            {
+                var info = known.Find(candidate => candidate.Source.Equals(link));
+                if (info != null) _board.Add(info);
+            }
+            _refresh = true;
+        }
+        private static List<NotebookInformation> Known(JournalWorkspace journal)
+        {
+            var known = new List<NotebookInformation>(journal.Current); known.AddRange(journal.Past);
+            foreach (var prediction in journal.Predictions) known.AddRange(prediction.Fragments);
+            return known;
+        }
+        private static VisualElement BoardCardView(int number, BoardCard card, System.Action remove)
+        {
+            var view = new VisualElement { name = "board-card" };
+            view.style.width = Length.Percent(23); view.style.minWidth = 240; view.style.marginRight = 12; view.style.marginBottom = 12;
+            view.style.paddingLeft = 12; view.style.paddingRight = 12; view.style.paddingTop = 10; view.style.paddingBottom = 10;
+            view.style.backgroundColor = new UnityEngine.Color(0.15f, 0.17f, 0.20f, 1f);
+            view.Add(Text($"{number}. {card.Source.Value ?? "내용 없는 입수 기록"}", "board-card-value"));
+            view.Add(Text("출처 · " + (card.IsPrediction ? "나의 예지" : card.Source.Verification == KnowledgeVerification.DeviceRecord ? "CCTV" : card.IsOwn ? "나" : card.SpeakerName ?? "이름을 알 수 없음"), "board-card-speaker"));
+            view.Add(Text("얻은 방법 · " + (card.IsPrediction ? "예측 · 미검증" : VerificationText(card.Source.Verification)), "board-card-verification"));
+            view.Add(Text("내용의 때 · " + BoardTime(card), "board-card-time"));
+            view.Add(Text($"알게 된 때 · 회차 {card.Source.Loop.Sequence:000} {Format(card.Source.AcquiredAt)}" + (card.IsPastLoop ? " · 이전 회차 · 현재 회차 확인 아님" : ""), "board-card-acquired"));
+            view.Add(Action("내리기", "board-remove", remove));
+            return view;
+        }
+        private static string BoardTime(BoardCard card)
+        {
+            switch (card.TimeKind)
+            {
+                case BoardTimeKind.BeforeLoop: return "그 회차가 시작되기 전 · 정확한 때는 알 수 없음";
+                case BoardTimeKind.AboutHour: return $"Day {card.Time.Day} {card.Time.Hour:00}시 무렵";
+                case BoardTimeKind.Stated: return Format(card.Time) + " · 말한 내용 기준";
+                case BoardTimeKind.Recorded: return Format(card.Time);
+                case BoardTimeKind.Predicted: return Format(card.Time) + " · 예측";
+                default: return "알 수 없음";
+            }
+        }
+        private static string NoticeText(BoardNotice notice)
+        {
+            var cards = new List<string>();
+            foreach (var index in notice.Cards) cards.Add((index + 1).ToString(System.Globalization.CultureInfo.InvariantCulture));
+            return "카드 " + string.Join("·", cards) + (notice.Relation == BoardRelation.SamePerson
+                ? " · 같은 사람에게서 나온 정보입니다." : " · 같은 정보를 여러 회차에서 얻었습니다.");
+        }
         private static string JudgementText(HypothesisStatus status) =>
             status == HypothesisStatus.Supported ? "지지" : status == HypothesisStatus.Rejected ? "기각" : "검토 중";
         private static string Format(Domain.Time.GameTime time) => $"Day {time.Day} {time.Hour:00}:{time.Minute:00}";
+        private static string VerificationText(KnowledgeVerification verification) =>
+            verification == KnowledgeVerification.DirectObservation ? "직접 관찰" : verification == KnowledgeVerification.Reported ? "전달받음" : verification == KnowledgeVerification.Recalled ? "타인의 기억 · 불완전할 수 있음" : verification == KnowledgeVerification.Afterimage ? "과거의 잔상 · 현재 목격 아님" : verification == KnowledgeVerification.DeviceRecord ? "CCTV 기록 · 직접 목격 아님" : "미검증";
         private static string Describe(JournalSource source, bool past)
         {
             if (source.PredictionNoteId > 0)
                 return $"{(past ? "이전 회차의 예지 · 현재 회차 확인 아님 · " : "")}예측 · 미검증 · 실제 세계 미확인 · 회차 {source.Loop.Sequence:000} · 기록 {Format(source.AcquiredAt)} · 예측 대상 {new Domain.Time.GameTime(source.OccurrenceTime)}";
-            var verification = source.Verification == KnowledgeVerification.DirectObservation ? "직접 관찰" : source.Verification == KnowledgeVerification.Reported ? "전달받음" : source.Verification == KnowledgeVerification.Recalled ? "타인의 기억 · 불완전할 수 있음" : source.Verification == KnowledgeVerification.Afterimage ? "과거의 잔상 · 현재 목격 아님" : source.Verification == KnowledgeVerification.DeviceRecord ? "CCTV 기록 · 직접 목격 아님" : "미검증";
+            var verification = VerificationText(source.Verification);
             var scope = !source.Scope.HasValue ? "입수 기록" : source.Scope == KnowledgeTemporalScope.Historical ? "과거에 관한 정보" : source.Scope == KnowledgeTemporalScope.Predictive ? "예측에 관한 주장" : "당시 회차에 관한 정보";
             return $"{(past ? "이전 회차의 기억 · 현재 회차 확인 아님 · " : "")}회차 {source.Loop.Sequence:000} · {Format(source.AcquiredAt)} · {verification} · {scope}";
         }
-        private void BeginDraft(JournalEntry entry, NotebookInformation information, JournalEntryKind kind = JournalEntryKind.Memo)
+        private void BeginDraft(JournalEntry entry, NotebookInformation information, JournalEntryKind kind = JournalEntryKind.Memo, IReadOnlyList<NotebookInformation> board = null)
         {
             if (!IsOpen) return;
             if (_dirty) { _status.text = "먼저 편집 중인 메모를 적용하거나 취소해 주세요."; return; }
             _editing = entry; _information = information; _draftKind = entry?.Kind ?? kind;
             _draftStatus = entry?.Kind == JournalEntryKind.Hypothesis ? entry.Status : HypothesisStatus.Considering; _draftLinks.Clear();
+            _draftFromBoard = board != null; if (_draftFromBoard) _draftLinks.AddRange(board);
             _title.SetValueWithoutNotify(entry?.Title ?? ""); _body.SetValueWithoutNotify(entry?.Body ?? "");
             var hypothesis = _draftKind == JournalEntryKind.Hypothesis;
             _classification.text = hypothesis ? "가설 · 사실 확인 아님 · 정답 판정 없음" : "개인 메모 · 사실 확인 아님";
             var source = entry?.Source ?? information?.Source;
-            _source.text = hypothesis ? (entry == null ? "연결할 정보 2~4개를 고르세요." : "연결한 정보는 바꿀 수 없습니다.")
+            _source.text = hypothesis ? (_draftFromBoard ? $"보드의 카드 {_draftLinks.Count}개를 연결합니다." : entry == null ? "연결할 정보 2~4개를 고르세요." : "연결한 정보는 바꿀 수 없습니다.")
                 : source == null ? "자유 메모" : (source.Value ?? "입수 기록") + "\n" + Describe(source, source.Loop.Sequence != _hud.LoopSequence);
-            BuildHypothesisControls(hypothesis, entry == null);
-            _editor.style.display = DisplayStyle.Flex; _dirty = false; _body.Focus();
+            BuildHypothesisControls(hypothesis, entry == null && !_draftFromBoard);
+            _editor.style.display = DisplayStyle.Flex; _dirty = _draftFromBoard; _body.Focus();
         }
         private void BuildHypothesisControls(bool hypothesis, bool pickLinks)
         {
@@ -390,12 +499,11 @@ namespace PastFuture.Presentation.Player
             {
                 var value = status;
                 _statusRow.Add(Action((_draftStatus == value ? "● " : "○ ") + JudgementText(value), "hypothesis-status-" + (int)value,
-                    () => { _draftStatus = value; _dirty = true; BuildHypothesisControls(true, _editing == null); }));
+                    () => { _draftStatus = value; _dirty = true; BuildHypothesisControls(true, _editing == null && !_draftFromBoard); }));
             }
             if (!pickLinks) return;
             var journal = _service.Journal;
-            var options = new List<NotebookInformation>(journal.Current); options.AddRange(journal.Past);
-            foreach (var prediction in journal.Predictions) options.AddRange(prediction.Fragments);
+            var options = Known(journal);
             if (options.Count < JournalEntry.MinHypothesisLinks) _linkPicker.Add(Text("가설에 연결할 정보가 아직 2개보다 적습니다.", "hypothesis-links-empty"));
             foreach (var option in options)
             {
@@ -439,7 +547,7 @@ namespace PastFuture.Presentation.Player
         }
         private void CancelDraft()
         {
-            _editing = null; _information = null; _dirty = false; _draftKind = JournalEntryKind.Memo; _draftLinks.Clear();
+            _editing = null; _information = null; _dirty = false; _draftKind = JournalEntryKind.Memo; _draftLinks.Clear(); _draftFromBoard = false;
             if (_editor != null) _editor.style.display = DisplayStyle.None;
             if (_closeChoices != null) _closeChoices.style.display = DisplayStyle.None;
         }
@@ -463,7 +571,7 @@ namespace PastFuture.Presentation.Player
             _binding?.Dispose(); _binding = null;
             if (_rig != null) _rig.SetNotebookInputBlocked(false);
             if (_keyboard != null) _keyboard.onIMECompositionChange -= CompositionChanged;
-            _keyboard = null; _imeComposing = false; _shown = false; CancelDraft();
+            _keyboard = null; _imeComposing = false; _shown = false; _board.Clear(); CancelDraft();
             if (_overlay != null) _overlay.style.display = DisplayStyle.None;
         }
         private void OnDisable() { Release(); _service = null; _hud = null; }

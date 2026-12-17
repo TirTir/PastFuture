@@ -148,7 +148,8 @@ namespace PastFuture.Domain.Investigation
 
         public InvestigationDefinition(IEnumerable<DocumentDefinition> documents, IEnumerable<TestimonyDefinition> testimonies,
             IEnumerable<SightingDefinition> sightings, float reach = DefaultReach, IEnumerable<MemoryDefinition> memories = null, OldMemoryDefinition oldMemory = null,
-            IEnumerable<AfterimageDefinition> afterimages = null, CaseDefinition @case = null)
+            IEnumerable<AfterimageDefinition> afterimages = null, CaseDefinition @case = null,
+            IReadOnlyDictionary<EntityId, string> personNames = null)
         {
             var docs = Copy(documents); var talks = Copy(testimonies); var seen = Copy(sightings);
             if (!(reach > 0) || float.IsInfinity(reach)) throw new ArgumentException("Invalid reach.");
@@ -173,6 +174,15 @@ namespace PastFuture.Domain.Investigation
                     throw new ArgumentException("Invalid case.");
             }
 
+            var names = new Dictionary<EntityId, string>();
+            if (personNames != null)
+                foreach (var pair in personNames)
+                {
+                    if (!pair.Key.IsValid || string.IsNullOrEmpty(pair.Value)) throw new ArgumentException("Invalid person name.");
+                    names.Add(pair.Key, pair.Value);
+                }
+
+            _personNames = names;
             Case = @case;
             Afterimages = past.AsReadOnly();
             Memories = recalled.AsReadOnly(); OldMemory = oldMemory;
@@ -180,6 +190,11 @@ namespace PastFuture.Domain.Investigation
             seen.Sort((a, b) => a.Npc != b.Npc ? a.Npc.CompareTo(b.Npc) : a.Step != b.Step ? a.Step.CompareTo(b.Step) : a.IsPrivate.CompareTo(b.IsPrivate));
             Documents = docs.AsReadOnly(); Testimonies = talks.AsReadOnly(); Sightings = seen.AsReadOnly(); Reach = reach;
         }
+
+        private readonly Dictionary<EntityId, string> _personNames;
+
+        /// <summary>The name shown for the person a piece of information came from (ADR-621), or null when none is authored.</summary>
+        public string FindPersonName(EntityId person) => _personNames.TryGetValue(person, out var name) ? name : null;
 
         /// <summary>The question an assessor judges (ADR-619), or null.</summary>
         public CaseDefinition Case { get; }

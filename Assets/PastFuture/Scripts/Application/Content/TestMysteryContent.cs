@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using PastFuture.Domain.Entities;
 using PastFuture.Domain.Investigation;
 using PastFuture.Domain.Items;
@@ -39,6 +40,7 @@ namespace PastFuture.Application.Content
         public const string VerdictText = "테스트 조사원: \"서로 다른 두 사람의 기록이 테스트 주민의 말과 어긋납니다. 그 증언은 그대로 받아들이기 어렵습니다.\"";
         public const string NoteEvidenceId = "TEST_EV_001";
         public const string ResidentName = "테스트 주민";
+        public const string PasserbyName = "테스트 행인";
         public const string NoteName = "테스트 쪽지";
         public static readonly KnowledgeKey NoteKey = new KnowledgeKey("TestMystery.Note");
         public static readonly KnowledgeKey TestimonyKey = new KnowledgeKey("TestMystery.Testimony.Morning");
@@ -158,7 +160,12 @@ namespace PastFuture.Application.Content
                 new AfterimageDefinition(Resident, 0, BenchAfterimageKey, BenchAfterimageText),
                 new AfterimageDefinition(TestShopContent.Passerby, 0, PasserbyAfterimageKey, PasserbyAfterimageText),
             },
-            @case: CreateCase());
+            @case: CreateCase(),
+            personNames: new Dictionary<EntityId, string>
+            {
+                [Resident] = ResidentName, [TestShopContent.Keeper] = TestShopContent.KeeperName,
+                [TestShopContent.Passerby] = PasserbyName, [Investigator] = InvestigatorName,
+            });
 
         public static ItemSpatialDefinition CreateNoteSpatial() =>
             new ItemSpatialDefinition(Note, ItemSpatialPose.At(NotePosition), NoteSize);

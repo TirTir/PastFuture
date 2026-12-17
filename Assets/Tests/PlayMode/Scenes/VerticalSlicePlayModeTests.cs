@@ -942,6 +942,116 @@ namespace PastFuture.Tests.PlayMode.Scenes
             yield return CloseNotebook();
         }
 
+        private void ClickNth(string name, int index)
+        {
+            var button = Ui.Query<Button>(name).ToList()[index];
+            button.Focus();
+            using var submit = NavigationSubmitEvent.GetPooled();
+            submit.target = button;
+            button.SendEvent(submit);
+        }
+
+        private IEnumerator AddToBoard(string value)
+        {
+            var index = Array.IndexOf(Labels("board-option-value"), value);
+            Assert.That(index, Is.Not.Negative, value);
+            ClickNth("board-add", index);
+            yield return null;
+        }
+
+        /// <summary>ADR-621: the board in the real notebook. Only UI state changes until the player applies a hypothesis.</summary>
+        [UnityTest]
+        public IEnumerator Board_ComparesKnownCards_MakesAHypothesis_AndOpensItAgainAfterF5F8AndF9()
+        {
+            yield return StartMain();
+            yield return OpenNotebook();
+            Click("tab-board");
+            yield return null;
+            Assert.That(Labels("board-known-empty").Length, Is.EqualTo(1));
+            Assert.That(Labels("board-option-value"), Is.Empty, "Nothing undiscovered is announced.");
+            yield return CloseNotebook();
+
+            yield return Choose();
+            yield return WalkOut();
+            yield return Read();
+            yield return HearTheResident();
+            yield return OpenNotebook();
+            Click("tab-board");
+            yield return null;
+            var revision = Root.World.Revision;
+            Assert.That(Labels("board-option-value"), Is.EquivalentTo(new[] { TestMysteryContent.NoteText, TestMysteryContent.SightingText, TestMysteryContent.TestimonyText }));
+            Assert.That(Ui.Q<Button>("board-hypothesis"), Is.Null);
+            yield return AddToBoard(TestMysteryContent.TestimonyText);
+            Assert.That(Ui.Q<Button>("board-hypothesis"), Is.Null, "One card is not a hypothesis.");
+            yield return AddToBoard(TestMysteryContent.NoteText);
+            Assert.That(Labels("board-card-value"), Is.EqualTo(new[] { "1. " + TestMysteryContent.TestimonyText, "2. " + TestMysteryContent.NoteText }));
+            Assert.That(Labels("board-card-speaker"), Is.All.Contain(TestMysteryContent.ResidentName));
+            Assert.That(Labels("board-card-verification"), Is.All.Contain("전달받음"));
+            Assert.That(Labels("board-card-time")[0], Does.Contain("Day 1 07:10 · 말한 내용 기준"));
+            Assert.That(Labels("board-card-time")[1], Does.Contain("정확한 때는 알 수 없음"));
+            Assert.That(Labels("board-notice").Single(), Does.Contain("카드 1·2 · 같은 사람에게서 나온 정보"));
+            Assert.That(Labels("board-option-value"), Is.EqualTo(new[] { TestMysteryContent.SightingText }), "Cards on the board leave the list.");
+            yield return null;
+            var shown = Ui.Query<VisualElement>("board-card").ToList();
+            Assert.That(shown.Count, Is.EqualTo(2));
+            Assert.That(shown[0].worldBound.width, Is.GreaterThan(100));
+            Assert.That(shown[1].worldBound.xMin, Is.GreaterThanOrEqualTo(shown[0].worldBound.xMax), "Side by side.");
+
+            ClickNth("board-remove", 0);
+            yield return null;
+            Assert.That(Labels("board-card-value"), Is.EqualTo(new[] { "1. " + TestMysteryContent.NoteText }));
+            Assert.That(Labels("board-notice"), Is.Empty);
+            yield return AddToBoard(TestMysteryContent.TestimonyText);
+
+            Click("board-hypothesis");
+            yield return null;
+            Assert.That(Panel.HasUnappliedDraft, Is.True);
+            Assert.That(Ui.Q("hypothesis-links").style.display.value, Is.EqualTo(DisplayStyle.None), "The cards are already chosen.");
+            Click("hypothesis-status-2");
+            Assert.That(Ui.Q("hypothesis-links").style.display.value, Is.EqualTo(DisplayStyle.None));
+            Ui.Q<TextField>("note-title").value = "벤치 가설";
+            Ui.Q<TextField>("note-body").value = "쪽지와 증언이 다르다";
+            Click("note-apply");
+            yield return null;
+            var entry = Root.Session.Journal.Entries.Single();
+            Assert.That((entry.Kind, entry.Status), Is.EqualTo((JournalEntryKind.Hypothesis, HypothesisStatus.Supported)));
+            Assert.That(entry.Links.Select(l => l.Value), Is.EqualTo(new[] { TestMysteryContent.NoteText, TestMysteryContent.TestimonyText }));
+            Assert.That(Root.World.Revision, Is.EqualTo(revision), "The board and the hypothesis never change the world.");
+            Click("board-clear");
+            yield return null;
+            Assert.That(Labels("board-card-value"), Is.Empty);
+            yield return CloseNotebook();
+
+            yield return Checkpoint();
+            yield return OpenNotebook();
+            Click("tab-board");
+            yield return null;
+            Assert.That(Labels("board-card-value"), Is.Empty, "The layout itself is not saved.");
+            Assert.That(Labels("board-hypothesis-item").Single(), Does.Contain("벤치 가설").And.Contain("지지").And.Contain("사실 확인 아님"));
+            Click("board-open");
+            yield return null;
+            Assert.That(Labels("board-card-value").Length, Is.EqualTo(2));
+            yield return CloseNotebook();
+            yield return OpenNotebook();
+            Click("tab-board");
+            yield return null;
+            Assert.That(Labels("board-card-value"), Is.Empty, "Closing the notebook clears the board.");
+            Assert.That(Labels("board-empty").Single(), Does.Contain("4개까지 올리세요"), "Cleared, not refused as stale.");
+            yield return CloseNotebook();
+
+            var rig = Rig;
+            PressAndRelease(_keys.f9Key);
+            yield return Wait(() => Root.Loop.Id.Sequence == 2 && Ready && Rig != rig, "F9");
+            yield return OpenNotebook();
+            Click("tab-board");
+            yield return null;
+            Click("board-open");
+            yield return null;
+            Assert.That(Labels("board-card-acquired").Length, Is.EqualTo(2));
+            Assert.That(Labels("board-card-acquired"), Is.All.Contain("이전 회차 · 현재 회차 확인 아님"));
+            yield return CloseNotebook();
+        }
+
         [UnityTest]
         public IEnumerator T_016_SameSession_InvestigationAndShopThroughDeathThenSurvivalAndDayThree()
         {
