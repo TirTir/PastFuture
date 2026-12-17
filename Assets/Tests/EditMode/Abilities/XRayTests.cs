@@ -217,7 +217,7 @@ namespace PastFuture.Tests.EditMode.Abilities
             Execute(XRay.Begin(Player));
             Advance(XRayAbility.Duration);
             Assert.That(Known(), Is.Empty);
-            Assert.That(World.Investigation.Documents.Count, Is.EqualTo(2));
+            Assert.That(World.Investigation.Documents.Count, Is.EqualTo(3));
             Assert.That(SaveJson.ToBytes(Snapshot().ActiveLoop.World.Items), Is.EqualTo(items));
         }
 

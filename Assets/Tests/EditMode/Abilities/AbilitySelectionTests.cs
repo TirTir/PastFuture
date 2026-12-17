@@ -67,7 +67,7 @@ namespace PastFuture.Tests.EditMode.Abilities
             }
 
             // ADR-605: plus the test-mystery resident, investigator and documents (TestFixture ids), which are not choices either.
-            Assert.That(_loop.World.Entities.Count, Is.EqualTo(21), "The protagonist, nine objects, four test-mystery, three test-shop and four test-device fixtures; the bed is not a choice.");
+            Assert.That(_loop.World.Entities.Count, Is.EqualTo(22), "The protagonist, nine objects, five test-mystery, three test-shop and four test-device fixtures; the bed is not a choice.");
             Assert.That(store.Options.Any(o => EntityIdRanges.Classify(o.SelectionItem) == EntityIdRange.TestFixture), Is.False);
             Assert.That(store.Selected.IsValid, Is.False);
         }

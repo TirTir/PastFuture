@@ -25,7 +25,7 @@ using PastFuture.Infrastructure.Persistence;
 
 namespace PastFuture.Tests.EditMode.Investigation
 {
-    // ADR-619. Shared Unity/headless source. The formal E_001~035 and M_001~007 contracts stay NotRun.
+    // ADR-619, ADR-620. Shared Unity/headless source. The formal E_001~035 and M_001~007 contracts stay NotRun.
     public sealed class EvidenceSubmissionTests
     {
         private static readonly EntityId Player = MainScenarioContent.Protagonist;
@@ -33,6 +33,7 @@ namespace PastFuture.Tests.EditMode.Investigation
         private static readonly EntityId Investigator = TestMysteryContent.Investigator;
         private static readonly EntityId Note = TestMysteryContent.Note;
         private static readonly EntityId Log = TestMysteryContent.Log;
+        private static readonly EntityId Memo = TestMysteryContent.Memo;
         private static readonly EntityId SecondNote = new EntityId(900591);
         private static readonly EntityId Unrelated = new EntityId(900592);
         private static readonly WorldPosition AtInvestigator = new WorldPosition(-1.2f, 0, -4.5f);
@@ -142,6 +143,7 @@ namespace PastFuture.Tests.EditMode.Investigation
             {
                 case "note": HandIn(Note); break;
                 case "log": HandIn(Log); break;
+                case "memo": HandIn(Memo); break;
                 case "tell": Tell(); break;
                 default: throw new ArgumentException(action);
             }
@@ -182,14 +184,14 @@ namespace PastFuture.Tests.EditMode.Investigation
 
         // ---- content ----
 
-        [Test] public void Content_HasOneTestCase_WithTwoAuthors_AndStartsWithNothingSubmitted()
+        [Test] public void Content_HasOneTestCase_WithThreeAuthors_AndStartsWithNothingSubmitted()
         {
             var @case = Loop.Definition.Investigation.Case;
-            Assert.That(new[] { Investigator, Log }.All(id => EntityIdRanges.Classify(id) == EntityIdRange.TestFixture), Is.True);
+            Assert.That(new[] { Investigator, Log, Memo }.All(id => EntityIdRanges.Classify(id) == EntityIdRange.TestFixture), Is.True);
             Assert.That(@case.AssessorName, Does.StartWith("테스트"));
             Assert.That(@case.VerdictText, Does.StartWith("테스트"));
             Assert.That(@case.RequiredSources, Is.EqualTo(2));
-            Assert.That(@case.Contradicting.Select(i => Loop.Definition.Investigation.FindDocument(i).Author).Distinct().Count(), Is.EqualTo(2));
+            Assert.That(@case.Contradicting.Select(i => Loop.Definition.Investigation.FindDocument(i).Author).Distinct().Count(), Is.EqualTo(3));
             Assert.That(World.Investigation.Submissions, Is.Empty);
             Assert.That(Assessment.Outcome, Is.EqualTo(CaseOutcome.NoStatement));
             Assert.That(PlacementOf(Log), Is.EqualTo(ItemPlacement.InWorld));
@@ -334,12 +336,89 @@ namespace PastFuture.Tests.EditMode.Investigation
         [TestCase(new[] { "tell" }, CaseOutcome.Insufficient, 0)]
         [TestCase(new[] { "tell", "note" }, CaseOutcome.Insufficient, 1)]
         [TestCase(new[] { "tell", "log" }, CaseOutcome.Insufficient, 1)]
+        [TestCase(new[] { "memo" }, CaseOutcome.NoStatement, 1)]
+        [TestCase(new[] { "tell", "memo" }, CaseOutcome.Insufficient, 1)]
+        [TestCase(new[] { "note", "log", "memo" }, CaseOutcome.NoStatement, 3)]
         public void Judgement_WithoutEverythingItNeeds_IsNotProven(string[] actions, CaseOutcome outcome, int sources)
         {
             foreach (var action in actions) Do(action);
             Assert.That(Assessment.Outcome, Is.EqualTo(outcome));
             Assert.That(Assessment.Sources, Is.EqualTo(sources));
             Assert.That(World.Investigation.TryGetTestimony(Investigator, out _), Is.False);
+        }
+
+        // ---- the substitute document (ADR-620) ----
+
+        /// <summary>Whichever document is missed, the other two still prove the case, without any ability.</summary>
+        [TestCase("note", "log", "memo")]
+        [TestCase("note", "memo", "log")]
+        [TestCase("memo", "note", "log")]
+        [TestCase("log", "memo", "note")]
+        [TestCase("memo", "log", "note")]
+        public void Substitute_AnyTwoOfTheThreeDocuments_ProveTheCase_WithoutTheMissedOne(string first, string second, string missed)
+        {
+            Do("tell");
+            Do(first);
+            Assert.That(Assessment.Outcome, Is.EqualTo(CaseOutcome.Insufficient));
+            Do(second);
+            Assert.That((Assessment.Outcome, Assessment.Sources), Is.EqualTo((CaseOutcome.Proven, 2)));
+            Assert.That(Known(Player).Single(v => v.Key == TestMysteryContent.VerdictKey).Value, Is.EqualTo(TestMysteryContent.VerdictText));
+            var left = missed == "note" ? Note : missed == "log" ? Log : Memo;
+            Assert.That(PlacementOf(left), Is.EqualTo(ItemPlacement.InWorld));
+            Assert.That(World.Activations.GetUseCount(Player, World.Abilities.Selected), Is.Zero);
+        }
+
+        [Test] public void Substitute_AThirdDocumentAfterTheProof_IsKept_ButTheVerdictIsNotStatedAgain()
+        {
+            Do("tell"); Do("note"); Do("log");
+            Assert.That(World.Investigation.TryGetTestimony(Investigator, out var verdict), Is.True);
+            Do("memo");
+            Assert.That((Assessment.Outcome, Assessment.Sources), Is.EqualTo((CaseOutcome.Proven, 3)));
+            Assert.That(PlacementOf(Memo), Is.EqualTo(ItemPlacement.SubmittedTo(Investigator)));
+            Assert.That(World.Investigation.TryGetTestimony(Investigator, out var after) && after.Claim == verdict.Claim, Is.True);
+            Assert.That(Known(Player).Count(v => v.Key == TestMysteryContent.VerdictKey), Is.EqualTo(1));
+            SessionSnapshots.Restore(Snapshot(), _session.Definition, _codec).Dispose();
+        }
+
+        [Test] public void Memo_IsReadWhereItLies_AsThePasserbysOwnRecordFromBeforeTheLoop()
+        {
+            MoveTo(new WorldPosition(1.7f, 0, -8f));
+            Execute(Loop.Investigation.Read(Memo));
+            var read = Known(Player).Single(v => v.Key == TestMysteryContent.MemoKey);
+            Assert.That(read.Value, Is.EqualTo(TestMysteryContent.MemoText));
+            Assert.That(read.Speaker, Is.EqualTo(TestShopContent.Passerby));
+            Assert.That(read.Verification, Is.EqualTo(KnowledgeVerification.Reported));
+            Assert.That(Loop.Definition.Investigation.FindDocument(Memo).WrittenAt, Is.Negative);
+            Assert.That(TestMysteryContent.MemoName, Does.StartWith("테스트"));
+            Assert.That(MysteryKeys(Investigator), Is.Empty);
+            MoveTo(AtInvestigator);
+            Assert.That(Execute(Loop.Investigation.Submit(Memo), false).Violation, Is.EqualTo(WorldRuleViolation.NotHolding), "Having read it is not enough.");
+        }
+
+        [Test] public void Memo_ReturnsInTheNextLoop_AndASaveKeepsItsSubmission()
+        {
+            Do("memo"); Do("tell");
+            var restored = SessionSnapshots.Restore(Snapshot(), _session.Definition, _codec);
+            Attach(restored);
+            Assert.That(PlacementOf(Memo), Is.EqualTo(ItemPlacement.SubmittedTo(Investigator)));
+            Do("log");
+            Assert.That(Assessment.Outcome, Is.EqualTo(CaseOutcome.Proven));
+            Execute(Loop.Termination.Restart(Player));
+            Assert.That(_session.AdvanceToNextLoop().Succeeded, Is.True);
+            Attach(_session);
+            Assert.That(PlacementOf(Memo), Is.EqualTo(ItemPlacement.InWorld));
+            Assert.That(World.Items.TryGetSpatial(Memo, out var spatial) && spatial.Pose.Position.Equals(TestMysteryContent.MemoPosition), Is.True);
+            Assert.That(Assessment.Outcome, Is.EqualTo(CaseOutcome.NoStatement));
+        }
+
+        /// <summary>Saves made before the memo existed (Main content 16) are refused, not converted (2026-12-17 user choice).</summary>
+        [Test] public void Snapshot_OfThePreviousContentVersion_IsRefused()
+        {
+            var data = Snapshot();
+            Assert.That(data.Content.Version, Is.EqualTo(17));
+            data.Content.Version = 16;
+            data.ActiveLoop.World.Content.Version = 16;
+            Assert.That(Failure(() => SessionSnapshots.Restore(data, _session.Definition, _codec)), Is.InstanceOf<SnapshotException>());
         }
 
         [Test] public void Judgement_CountsOneAuthorOnce_AndIgnoresUnrelatedDocuments()

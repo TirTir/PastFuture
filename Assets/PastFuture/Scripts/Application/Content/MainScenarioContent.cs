@@ -31,6 +31,7 @@ namespace PastFuture.Application.Content
     /// and product 900512, the same approved TestFixture exception.
     /// Version 7 (ADR-607) schedules the test accident at Day 2 19:00 (<see cref="TestAccidentContent"/>, not EVT_010) and
     /// lets the keeper attend on Days 1~7 with one wage per game day.
+    /// Version 17 (ADR-620) adds the passerby's memo, a third document of the same case (TestFixture).
     /// Version 16 (ADR-619) adds the test investigator, the keeper's log and the case they can prove (TestFixture).
     /// Version 15 (ADR-618) enables the monitor and adds the test lights, camera and breaker (TestFixture).
     /// Version 14 (ADR-617) enables the curtain and adds private moments of the test resident and keeper (TestFixture).
@@ -47,7 +48,7 @@ namespace PastFuture.Application.Content
         public const string ScenarioId = "PastFuture.Main";
         public const string LoopDefinitionId = "Loop.Main";
 
-        public static readonly ContentVersion Version = new ContentVersion(ScenarioId, 16);
+        public static readonly ContentVersion Version = new ContentVersion(ScenarioId, 17);
 
         public static readonly EntityId Protagonist = new EntityId(1);
 
@@ -74,6 +75,7 @@ namespace PastFuture.Application.Content
             Spatial(109,-0.55f,0.815f,1.5f,0.08f,0.12f,0.08f),
             TestMysteryContent.CreateNoteSpatial(),
             TestMysteryContent.CreateLogSpatial(),
+            TestMysteryContent.CreateMemoSpatial(),
             TestShopContent.CreateProductSpatial()
         };
         private static ItemSpatialDefinition Spatial(long id,float x,float y,float z,float sx,float sy,float sz)=>

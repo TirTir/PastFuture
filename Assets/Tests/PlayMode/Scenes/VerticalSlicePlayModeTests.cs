@@ -831,6 +831,37 @@ namespace PastFuture.Tests.PlayMode.Scenes
             yield return CloseNotebook();
         }
 
+        /// <summary>ADR-620: the note is never touched; the memo on the northern bench takes its place.</summary>
+        [UnityTest]
+        public IEnumerator Substitute_EKey_TheMemoAndTheLog_ProveTheCase_WithoutTheNote()
+        {
+            yield return StartMain();
+            yield return Choose();
+            yield return WalkOut();
+            yield return HearTheResident();
+            yield return AskInvestigator("[E] 들은 증언 알리기", "근거 부족");
+
+            yield return Aim(1.2f, -8f, TestMysteryContent.Memo);
+            yield return Wait(() => Panel.HudText.Contains("[R] 읽기"), "memo can be read");
+            PressAndRelease(_keys.eKey);
+            yield return Wait(() => Holds(TestMysteryContent.Memo), "pick up the memo");
+            PressAndRelease(_keys.rKey);
+            yield return Wait(() => Knows(TestMysteryContent.MemoKey), "read the memo");
+            yield return AskInvestigator("[E] 자료 제출 · " + TestMysteryContent.MemoName, "근거 부족");
+            yield return Wait(() => !IsShown(TestMysteryContent.Memo), "the memo leaves the hand");
+
+            yield return Checkpoint();
+            yield return Wait(() => Root.EntityPresentations.TryGetPresentation(TestMysteryContent.Investigator, out _) && IsShown(TestMysteryContent.Log), "lane after loading");
+            yield return Frames(5);
+            Assert.That(WasSubmitted(TestMysteryContent.Memo), Is.True);
+            Assert.That(IsShown(TestMysteryContent.Memo), Is.False);
+
+            yield return Take(-1.1f, -12.35f, TestMysteryContent.Log);
+            yield return AskInvestigator("[E] 자료 제출 · " + TestMysteryContent.LogName, TestMysteryContent.VerdictText);
+            Assert.That(IsShown(TestMysteryContent.Note), Is.True, "The note still lies where it was.");
+            Assert.That(Root.World.Activations.GetUseCount(Player, TelekinesisAbility.Id), Is.Zero);
+        }
+
         [UnityTest]
         public IEnumerator Submission_SurvivesF5F8_WithoutAnItemInTheWorld_AndF9BringsTheDocumentsBack()
         {

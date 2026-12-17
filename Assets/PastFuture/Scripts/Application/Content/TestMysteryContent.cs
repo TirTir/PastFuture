@@ -23,12 +23,18 @@ namespace PastFuture.Application.Content
         public static readonly EntityId Note = new EntityId(900511);
         /// <summary>The second, independent document and the assessor of the case (ADR-619, 2026-12-17 user choice).</summary>
         public static readonly EntityId Log = new EntityId(900513);
+        /// <summary>A third author's document, so that missing one of the others does not end the case (ADR-620, 2026-12-17 user choice).</summary>
+        public static readonly EntityId Memo = new EntityId(900514);
         public static readonly EntityId Investigator = new EntityId(900504);
         public const string LogEvidenceId = "TEST_EV_002";
         public const string LogName = "테스트 점원의 기록장";
         public const string InvestigatorName = "테스트 조사원";
         public static readonly KnowledgeKey LogKey = new KnowledgeKey("TestMystery.Log");
         public const string LogText = "테스트 점원의 기록: 요즘 매일 아침 07:15 무렵이면 테스트 주민이 골목 가운데 벤치 옆에 서 있다.";
+        public const string MemoEvidenceId = "TEST_EV_003";
+        public const string MemoName = "테스트 행인의 메모";
+        public static readonly KnowledgeKey MemoKey = new KnowledgeKey("TestMystery.Memo");
+        public const string MemoText = "테스트 행인의 메모: 아침 07:20 무렵 골목을 걸어 내려갈 때마다 가운데 벤치 옆에 테스트 주민이 서 있다.";
         public static readonly KnowledgeKey VerdictKey = new KnowledgeKey("TestMystery.Verdict");
         public const string VerdictText = "테스트 조사원: \"서로 다른 두 사람의 기록이 테스트 주민의 말과 어긋납니다. 그 증언은 그대로 받아들이기 어렵습니다.\"";
         public const string NoteEvidenceId = "TEST_EV_001";
@@ -77,6 +83,11 @@ namespace PastFuture.Application.Content
         public static readonly WorldPosition LogSize = new WorldPosition(0.2f, 0.03f, 0.15f);
         public static readonly ItemMass LogMass = new ItemMass(150);
 
+        /// <summary>On the northern bench, beside the passerby's walk and away from the note and the counter.</summary>
+        public static readonly WorldPosition MemoPosition = new WorldPosition(2.5f, 0.51f, -8f);
+        public static readonly WorldPosition MemoSize = new WorldPosition(0.12f, 0.01f, 0.16f);
+        public static readonly ItemMass MemoMass = new ItemMass(10);
+
         /// <summary>The lane's north-west corner: out of every walk, and far from the bench and the counter.</summary>
         public static readonly WorldPosition InvestigatorPost = new WorldPosition(-2.4f, 0, -4.5f);
 
@@ -116,15 +127,16 @@ namespace PastFuture.Application.Content
             new NpcRoutineStep("TestMystery.StandBy", GameTime.At(1, 7, 3), InvestigatorPost, new GameDuration(60_000), new GameDuration(7L * 24 * 60 * 60 * 1000)),
         });
 
-        /// <summary>Proven with two documents by different authors that speak against the resident's testimony (ADR-619).</summary>
+        /// <summary>Proven with any two of three documents by different authors that speak against the resident's testimony (ADR-619, ADR-620).</summary>
         public static CaseDefinition CreateCase() => new CaseDefinition("TestMystery.ResidentTestimony", Investigator, InvestigatorName, Resident,
-            new[] { Note, Log }, 2, VerdictKey, VerdictText);
+            new[] { Note, Log, Memo }, 2, VerdictKey, VerdictText);
 
         public static InvestigationDefinition CreateInvestigation() => new InvestigationDefinition(
             new[]
             {
                 new DocumentDefinition(NoteEvidenceId, NoteName, Note, NoteMass, Resident, NoteKey, NoteText, -10L * 60 * 60 * 1000),
                 new DocumentDefinition(LogEvidenceId, LogName, Log, LogMass, TestShopContent.Keeper, LogKey, LogText, -13L * 60 * 60 * 1000),
+                new DocumentDefinition(MemoEvidenceId, MemoName, Memo, MemoMass, TestShopContent.Passerby, MemoKey, MemoText, -20L * 60 * 60 * 1000),
             },
             new[] { new TestimonyDefinition(Resident, TestimonyKey, TestimonyText, KnowledgeTemporalScope.CurrentLoop, LeavesHome.Milliseconds, AnswersFrom) },
             new[]
@@ -153,5 +165,8 @@ namespace PastFuture.Application.Content
 
         public static ItemSpatialDefinition CreateLogSpatial() =>
             new ItemSpatialDefinition(Log, ItemSpatialPose.At(LogPosition), LogSize);
+
+        public static ItemSpatialDefinition CreateMemoSpatial() =>
+            new ItemSpatialDefinition(Memo, ItemSpatialPose.At(MemoPosition), MemoSize);
     }
 }

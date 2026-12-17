@@ -137,17 +137,17 @@ namespace PastFuture.Tests.EditMode.Investigation
         [Test] public void Content_UsesOnlyTestIds_AndTheInitialWorldHoldsTheNoteButNobodyKnowsAnything()
         {
             _session = Start(choose: false);
-            Assert.That(MainScenarioContent.Version, Is.EqualTo(new ContentVersion("PastFuture.Main", 16)));
+            Assert.That(MainScenarioContent.Version, Is.EqualTo(new ContentVersion("PastFuture.Main", 17)));
             Assert.That(EntityIdRanges.Classify(Resident) == EntityIdRange.TestFixture && EntityIdRanges.Classify(Note) == EntityIdRange.TestFixture, Is.True);
             var definition = Loop.Definition.Investigation;
-            Assert.That(definition.Documents.Select(d => d.EvidenceId), Is.EqualTo(new[] { "TEST_EV_001", "TEST_EV_002" }));
+            Assert.That(definition.Documents.Select(d => d.EvidenceId), Is.EqualTo(new[] { "TEST_EV_001", "TEST_EV_002", "TEST_EV_003" }));
             foreach (var key in new[] { TestMysteryContent.NoteKey, TestMysteryContent.TestimonyKey, TestMysteryContent.SightingKey })
                 Assert.That(key.Value, Does.StartWith("TestMystery."));
             Assert.That(InitialWorldBuilder.Validate(Loop.World, _session.Definition), Is.Empty);
             Assert.That(Loop.World.Items.TryGetPlacement(Note, out var placement) && placement.Kind == ItemPlacementKind.InWorld, Is.True);
             Assert.That(Loop.World.Items.TryGetMass(Note, out var mass) && mass.Grams == 10, Is.True);
             Assert.That(Loop.World.Items.TryGetSpatial(Note, out var spatial) && spatial.Pose.Position.Equals(TestMysteryContent.NotePosition), Is.True);
-            Assert.That(Loop.World.Investigation.Documents.Count, Is.EqualTo(2));
+            Assert.That(Loop.World.Investigation.Documents.Count, Is.EqualTo(3));
             Assert.That(Loop.World.Investigation.Testimonies.Count + Loop.World.Investigation.Sightings.Count, Is.Zero);
             Assert.That(Known(Loop, Player).Count, Is.Zero);
             Assert.That(Known(Loop, Resident).Count, Is.Zero, "Writing the note before the loop is a claim in the world, not knowledge.");
