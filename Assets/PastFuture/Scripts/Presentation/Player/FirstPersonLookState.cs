@@ -24,10 +24,14 @@ namespace PastFuture.Presentation.Player
             Pitch = ClampPitch(Pitch - vertical * settings.sensitivity, settings);
         }
 
-        private static float WrapYaw(float yaw)
+        /// <summary>The same direction in [0, 360), the range PlayerPose accepts.</summary>
+        public static float WrapYaw(float yaw)
         {
             var wrapped = yaw % 360f;
-            return wrapped < 0f ? wrapped + 360f : wrapped;
+            if (wrapped < 0f) wrapped += 360f;
+
+            // A tiny negative angle plus 360 rounds to exactly 360.
+            return wrapped >= 360f ? 0f : wrapped;
         }
 
         private static float NormalizeAngle(float angle)

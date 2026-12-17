@@ -83,7 +83,7 @@ namespace PastFuture.Tests.PlayMode.Scenes
             Rig.RestoreWorldPose(PlayerPose.At(new WorldPosition(at.x, at.y, at.z), 0));
             var eye = Rig.GetComponentInChildren<UnityEngine.Camera>().transform.position;
             var d = target - eye;
-            var yaw = UnityEngine.Mathf.Repeat(UnityEngine.Mathf.Atan2(d.x, d.z) * UnityEngine.Mathf.Rad2Deg, 360f);
+            var yaw = FirstPersonLookState.WrapYaw(UnityEngine.Mathf.Atan2(d.x, d.z) * UnityEngine.Mathf.Rad2Deg);
             var pitch = UnityEngine.Mathf.Clamp(-UnityEngine.Mathf.Atan2(d.y, new UnityEngine.Vector2(d.x, d.z).magnitude) * UnityEngine.Mathf.Rad2Deg, -85f, 85f);
             Rig.RestoreWorldPose(PlayerPose.At(new WorldPosition(at.x, at.y, at.z), yaw, pitch));
         }

@@ -101,7 +101,7 @@ namespace PastFuture.Tests.PlayMode.Scenes
             Rig.RestoreWorldPose(PlayerPose.At(feet));
             var eye = Rig.GetComponentInChildren<Camera>().transform.position;
             var direction = target.position + height * Vector3.up - eye;
-            var yaw = Mathf.Repeat(Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg, 360);
+            var yaw = FirstPersonLookState.WrapYaw(Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg);
             var pitch = -Mathf.Atan2(direction.y, new Vector2(direction.x, direction.z).magnitude) * Mathf.Rad2Deg;
             Rig.RestoreWorldPose(PlayerPose.At(feet, yaw, pitch));
             yield return null;
@@ -345,7 +345,7 @@ namespace PastFuture.Tests.PlayMode.Scenes
             var feet = new WorldPosition(from.x, from.y, from.z);
             Rig.RestoreWorldPose(PlayerPose.At(feet));
             var direction = at - Rig.GetComponentInChildren<Camera>().transform.position;
-            var yaw = Mathf.Repeat(Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg, 360);
+            var yaw = FirstPersonLookState.WrapYaw(Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg);
             var pitch = -Mathf.Atan2(direction.y, new Vector2(direction.x, direction.z).magnitude) * Mathf.Rad2Deg;
             Rig.RestoreWorldPose(PlayerPose.At(feet, yaw, pitch));
         }
