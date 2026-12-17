@@ -527,7 +527,19 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 혼자일 때의 행동은 `SightingDefinition`에 `awareness`(NPC가 주위를 살피는 범위)를 넣어 추가한다. 알아보는 거리는 발소리 거리 이내로 둔다. 다른 NPC가 그 범위에 계속 있으면 아무도 볼 수 없으므로 일과를 확인한다.
 - 이 목격은 실제로 본 것이므로 직접 관찰로 남긴다. 문장에 이유나 진실 여부를 쓰지 않는다.
 - 거리 3 m·5 m, 0.1 m/s, 120초·첫 효과 40초는 잠정값이다. 저장에 만료 시각이 들어가므로 지속 시간을 바꾸면 저장 호환성도 검토한다.
-- 현행 저장은 세계 v20·Main v14, 세션 v6·simulation v2·file format v1이다. 이전 세계 v1~v19·세션 v1~v5는 변환 없이 거부한다(사용자 승인).
+- ADR-617 당시 저장은 세계 v20·Main v14(현행은 7.41절), 세션 v6·simulation v2·file format v1이다. 이전 세계 v1~v19·세션 v1~v5는 변환 없이 거부한다(사용자 승인).
+
+## 7.41 장치와 AB_005 전자기기 제어 (ADR-618)
+
+- 장치의 스위치·전원·기록은 `DeviceStore`와 `DeviceOperations`만 정한다. `DeviceView`와 UI는 상태를 보여 주고 Command만 보낸다.
+- 장치가 켜져 있는지는 `IsOn`이 아니라 `IsWorking`(스위치 + 전원)으로 확인한다. 전원을 끊어도 장치의 스위치 상태는 바꾸지 않는다.
+- 차단기는 능력과 무관한 손 조작이다. AB_005로 차단기를 움직이거나, 전원 없는 장치를 쓰게 하지 않는다.
+- CCTV는 NPC가 그 장소에 실제로 있고 전원이 들어와 있을 때만 기록한다. 일어나지 않은 일의 기록을 만들지 않는다. 새 기록이 있는지 UI로 미리 알리지 않는다.
+- 읽은 기록은 `KnowledgeVerification.DeviceRecord`로 남긴다. 직접 관찰로 바꾸지 않는다. 문장에는 보이는 것만 쓰고 이유나 모순을 쓰지 않는다.
+- 새 장치는 `DeviceDefinition`, 새 기록은 `RecordingDefinition`(카메라, NPC, 일과 단계, key, 문장)으로 추가한다. 장치 모형은 `SliceStreamingHost`가 지역과 함께 만들고 없앤다.
+- 깜박임은 실제 시간으로 초당 3회를 넘기지 않는다(광과민 안전).
+- 거리 8 m·2.5 m, 시야 8 m, 첫 효과 40초는 잠정값이다.
+- 현행 저장은 세계 v21·Main v15, 세션 v6·simulation v2·file format v1이다. 이전 세계 v1~v20·세션 v1~v5는 변환 없이 거부한다(사용자 승인).
 
 ## 8. Windows 빌드 (ADR-571)
 
