@@ -19,6 +19,7 @@ using PastFuture.Domain.Time;
 using PastFuture.Presentation.Player;
 using PastFuture.UnityAdapters.Devices;
 using PastFuture.UnityAdapters.Entities;
+using PastFuture.UnityAdapters.Player;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
@@ -1050,6 +1051,83 @@ namespace PastFuture.Tests.PlayMode.Scenes
             Assert.That(Labels("board-card-acquired").Length, Is.EqualTo(2));
             Assert.That(Labels("board-card-acquired"), Is.All.Contain("이전 회차 · 현재 회차 확인 아님"));
             yield return CloseNotebook();
+        }
+
+        private IEnumerator ExpectNoJump(string when)
+        {
+            var floor = Rig.transform.position.y;
+            PressAndRelease(_keys.spaceKey);
+            var end = Time.realtimeSinceStartup + 0.25f;
+            while (Time.realtimeSinceStartup < end)
+            {
+                yield return null;
+                Assert.That(Rig.transform.position.y, Is.EqualTo(floor).Within(0.01f), "Jumped " + when);
+            }
+        }
+
+        // ADR-622. Handover ID 없음.
+        [UnityTest]
+        public IEnumerator Space_JumpsOnlyWhileFreelyMoving_PausesInTheAir_AndF8ContinuesTheSavedJump()
+        {
+            yield return StartMain();
+            yield return Wait(() => Rig.GetComponent<PlayerMotor>().IsGrounded, "stand");
+            yield return ExpectNoJump("during the ability choice");
+            yield return Choose();
+            Rig.RestoreWorldPose(PlayerPose.At(new WorldPosition(0.5f, 0.05f, -0.8f), 180));
+            yield return new WaitForSeconds(0.3f);
+            var floor = Rig.transform.position.y;
+
+            PressAndRelease(_keys.f10Key);
+            yield return Wait(() => Rig.GetComponent<PlayerLoopControls>().IsAskingToRestart, "restart question");
+            yield return ExpectNoJump("during the restart question");
+            PressAndRelease(_keys.nKey);
+            yield return Wait(() => !Rig.GetComponent<PlayerLoopControls>().IsAskingToRestart, "cancel restart");
+            yield return OpenNotebook();
+            yield return ExpectNoJump("with the notebook open");
+            yield return CloseNotebook();
+            yield return ExpectGroundedAt(floor);
+
+            PressAndRelease(_keys.spaceKey);
+            yield return Wait(() => Rig.transform.position.y > floor + 0.2f, "jump");
+            yield return OpenNotebook();
+            var held = Rig.transform.position.y;
+            Assert.That(held, Is.GreaterThan(floor + 0.1f), "The notebook must open in the air for this check.");
+            yield return new WaitForSeconds(0.3f);
+            Assert.That(Rig.transform.position.y, Is.EqualTo(held), "The body moved while the game was paused.");
+            yield return CloseNotebook();
+            yield return Wait(() => Rig.GetComponent<PlayerMotor>().IsGrounded, "land");
+            yield return ExpectGroundedAt(floor);
+
+            PressAndRelease(_keys.spaceKey);
+            yield return Wait(() => Rig.transform.position.y > floor + 0.1f, "jump before the save");
+            var seen = Root.LastSave;
+            PressAndRelease(_keys.f5Key);
+            yield return Wait(() => Root.LastSave != null && !ReferenceEquals(Root.LastSave, seen) && Root.LastSave.IsSaved, "save in the air");
+            var saved = Root.World.PlayerPose.Current.Pose;
+            yield return Wait(() => Rig.GetComponent<PlayerMotor>().IsGrounded, "land after the save");
+            var old = Rig;
+            var top = float.MinValue;
+            PressAndRelease(_keys.f8Key);
+            yield return Wait(() => Rig != null && Rig != old && Ready, "load");
+            var end = Time.realtimeSinceStartup + 1f;
+            while (Time.realtimeSinceStartup < end)
+            {
+                top = Mathf.Max(top, Rig.transform.position.y);
+                yield return null;
+            }
+
+            Assert.That(Root.LastLoad.Succeeded, Is.True, Root.LastLoad.ToString());
+            Assert.That(saved.Velocity.Y, Is.GreaterThan(1f), "The save must be taken on the way up for this check.");
+            Assert.That(top, Is.GreaterThan(saved.Position.Y + 0.05f), "The loaded body did not go on rising.");
+            Assert.That(top, Is.LessThan(floor + 0.6f), "The loaded jump went higher than one jump.");
+            yield return ExpectGroundedAt(floor);
+        }
+
+        private IEnumerator ExpectGroundedAt(float floor)
+        {
+            yield return null;
+            Assert.That(Rig.GetComponent<PlayerMotor>().IsGrounded, Is.True);
+            Assert.That(Rig.transform.position.y, Is.EqualTo(floor).Within(0.01f));
         }
 
         [UnityTest]

@@ -30,5 +30,11 @@ namespace PastFuture.UnityAdapters.Player
 
         /// <summary>Fastest allowed fall speed (m/s, positive value).</summary>
         public float maxFallSpeed = 50f;
+
+        /// <summary>
+        /// Height of the feet at the top of a jump from level ground (m, provisional, ADR-622). Enough for the 0.5 m
+        /// furniture, not for the 0.75 m desk.
+        /// </summary>
+        public float jumpHeight = 0.55f;
     }
 }

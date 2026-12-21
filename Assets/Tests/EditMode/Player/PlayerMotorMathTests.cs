@@ -110,5 +110,37 @@ namespace PastFuture.Tests.EditMode.Player
             Assert.That(PlayerMotorMath.StepVerticalVelocity(-49f, false, settings, 1f),
                 Is.EqualTo(-settings.maxFallSpeed));
         }
+
+        // ADR-622.
+        [TestCase(20)]
+        [TestCase(30)]
+        [TestCase(60)]
+        [TestCase(1000)]
+        public void PlayerMotorMath_Jump_ReachesJumpHeightAtEveryFrameRate(int fps)
+        {
+            var settings = new MovementSettings();
+            var speed = PlayerMotorMath.JumpSpeed(settings);
+            var height = 0f;
+            var top = 0f;
+            var grounded = true;
+            for (var i = 0; i < fps; i++)
+            {
+                var next = PlayerMotorMath.StepVerticalVelocity(speed, grounded, settings, 1f / fps);
+                height += PlayerMotorMath.VerticalDisplacement(speed, next, 1f / fps);
+                speed = next;
+                grounded = false;
+                top = UnityEngine.Mathf.Max(top, height);
+            }
+
+            Assert.That(top, Is.EqualTo(settings.jumpHeight).Within(0.005f));
+            Assert.That(height, Is.LessThan(0f), "Gravity must bring the body back down within a second.");
+        }
+
+        [TestCase(0f)]
+        [TestCase(-1f)]
+        public void PlayerMotorMath_NoJumpHeight_GivesNoJumpSpeed(float height)
+        {
+            Assert.That(PlayerMotorMath.JumpSpeed(new MovementSettings { jumpHeight = height }), Is.EqualTo(0f));
+        }
     }
 }

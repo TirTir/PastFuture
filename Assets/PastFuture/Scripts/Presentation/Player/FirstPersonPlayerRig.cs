@@ -37,6 +37,7 @@ namespace PastFuture.Presentation.Player
         private UnityEngine.InputSystem.InputAction _move;
         private UnityEngine.InputSystem.InputAction _look;
         private UnityEngine.InputSystem.InputAction _sprint;
+        private UnityEngine.InputSystem.InputAction _jump;
         private UnityEngine.InputSystem.InputAction _interact;
         private UnityEngine.InputSystem.InputAction _telekinesis;
         private UnityEngine.InputSystem.InputAction _read;
@@ -81,7 +82,7 @@ namespace PastFuture.Presentation.Player
         public FirstPersonLookState LookState => _lookState;
 
         /// <summary>
-        /// Whether gameplay input (move, look, sprint) is applied. Owned by the rig rather than read back
+        /// Whether gameplay input (move, look, sprint, jump) is applied. Owned by the rig rather than read back
         /// from <see cref="UnityEngine.Cursor.lockState"/>: the OS lock may not take effect (no window,
         /// Game view not focused yet) and must not silently swallow input.
         /// </summary>
@@ -145,6 +146,7 @@ namespace PastFuture.Presentation.Player
             _move = _gameplay.FindAction("Move", throwIfNotFound: true);
             _look = _gameplay.FindAction("Look", throwIfNotFound: true);
             _sprint = _gameplay.FindAction("Sprint", throwIfNotFound: true);
+            _jump = _gameplay.FindAction("Jump", throwIfNotFound: true);
             _interact = _interaction.FindAction("Interact", throwIfNotFound: true);
             _telekinesis = _interaction.FindAction("Telekinesis", throwIfNotFound: true);
             _read = _interaction.FindAction("Read", throwIfNotFound: true);
@@ -232,7 +234,16 @@ namespace PastFuture.Presentation.Player
             var input = captured ? _move.ReadValue<UnityEngine.Vector2>() : UnityEngine.Vector2.zero;
             var yaw = UnityEngine.Quaternion.Euler(0f, _lookState.Yaw, 0f);
             motor.SetMoveIntent(yaw * new UnityEngine.Vector3(input.x, 0f, input.y), captured && _sprint.IsPressed());
+            if (captured && _jump.WasPressedThisFrame() && !IsAnswering())
+            {
+                motor.RequestJump();
+            }
         }
+
+        /// <summary>The start-room choice or the restart question is open: walking stays possible, jumping does not (ADR-622).</summary>
+        private bool IsAnswering() =>
+            (TryGetComponent<PlayerAbilitySelection>(out var selection) && selection.IsChoosing)
+            || (TryGetComponent<PlayerLoopControls>(out var loops) && loops.IsAskingToRestart);
 
         public PlayerPose CaptureWorldPose()
         {

@@ -169,5 +169,63 @@ namespace PastFuture.Tests.PlayMode.Player
             yield return new UnityEngine.WaitForSeconds(0.3f);
             Assert.That(_motor.IsGrounded, Is.True);
         }
+
+        // ADR-622.
+        [UnityTest]
+        public IEnumerator Rig_HoldSpace_JumpsOnce_AndNotAgainInTheAir()
+        {
+            yield return LoadTestRoom();
+            var floor = _motor.transform.position.y;
+            var top = floor;
+
+            Press(_keyboard.spaceKey);
+            for (var elapsed = 0f; elapsed < 0.4f; elapsed += UnityEngine.Time.deltaTime)
+            {
+                yield return null;
+                top = UnityEngine.Mathf.Max(top, _motor.transform.position.y);
+            }
+
+            Assert.That(_motor.IsGrounded, Is.False);
+            Release(_keyboard.spaceKey);
+            yield return null;
+            Press(_keyboard.spaceKey); // In the air: neither a second jump nor one saved up for the landing.
+            var lowest = _motor.transform.position.y;
+            var landed = false;
+            for (var elapsed = 0f; elapsed < 1f; elapsed += UnityEngine.Time.deltaTime)
+            {
+                yield return null;
+                var height = _motor.transform.position.y;
+                Assert.That(height, Is.LessThanOrEqualTo(lowest + 0.01f), "The player rose again without a new press on the ground.");
+                lowest = UnityEngine.Mathf.Min(lowest, height);
+                landed |= _motor.IsGrounded;
+            }
+
+            Assert.That(top - floor, Is.EqualTo(_motor.Settings.jumpHeight).Within(0.03f));
+            Assert.That(landed, Is.True);
+
+            Release(_keyboard.spaceKey);
+            yield return null;
+            Press(_keyboard.spaceKey);
+            yield return new UnityEngine.WaitForSeconds(0.2f);
+            Assert.That(_motor.transform.position.y - floor, Is.GreaterThan(0.3f), "A new press on the ground must jump again.");
+        }
+
+        [UnityTest]
+        public IEnumerator Rig_SpaceWhileTheCursorIsReleased_DoesNotJump_AlsoNotAfterTheClick()
+        {
+            yield return LoadTestRoom();
+            var floor = _motor.transform.position.y;
+            PressAndRelease(_keyboard.escapeKey);
+            yield return null;
+            yield return null;
+
+            PressAndRelease(_keyboard.spaceKey);
+            yield return new UnityEngine.WaitForSeconds(0.2f);
+            PressAndRelease(_mouse.leftButton);
+            yield return new UnityEngine.WaitForSeconds(0.2f);
+
+            Assert.That(_rig.IsInputCaptured, Is.True);
+            Assert.That(_motor.transform.position.y, Is.EqualTo(floor).Within(0.01f));
+        }
     }
 }

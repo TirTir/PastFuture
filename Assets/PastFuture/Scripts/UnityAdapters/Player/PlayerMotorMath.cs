@@ -43,5 +43,31 @@ namespace PastFuture.UnityAdapters.Player
             var next = current - settings.gravity * deltaTime;
             return next < -settings.maxFallSpeed ? -settings.maxFallSpeed : next;
         }
+
+        /// <summary>Upward speed that reaches <see cref="MovementSettings.jumpHeight"/> under gravity; 0 when there is no jump.</summary>
+        public static float JumpSpeed(MovementSettings settings) =>
+            UnityEngine.Mathf.Sqrt(2f * UnityEngine.Mathf.Max(0f, settings.gravity) * UnityEngine.Mathf.Max(0f, settings.jumpHeight));
+
+        /// <summary>
+        /// Planar velocity without the part that pushes into an edge too steep to stand on; pushing would lift the body along it.
+        /// <paramref name="edge"/> is its contact normal, zero for none.
+        /// </summary>
+        public static UnityEngine.Vector3 WithoutPushInto(UnityEngine.Vector3 velocity, UnityEngine.Vector3 edge)
+        {
+            var away = new UnityEngine.Vector3(edge.x, 0f, edge.z).normalized;
+            return velocity - away * UnityEngine.Mathf.Min(0f, UnityEngine.Vector3.Dot(velocity, away));
+        }
+
+        /// <summary>Horizontal move that lets a body falling by <paramref name="fall"/> (negative) slide down along an edge.</summary>
+        public static UnityEngine.Vector3 SlideOffEdge(UnityEngine.Vector3 edge, float fall)
+        {
+            var horizontal = new UnityEngine.Vector3(edge.x, 0f, edge.z);
+            return fall >= 0f || horizontal.sqrMagnitude < 0.0001f
+                ? UnityEngine.Vector3.zero
+                : horizontal * (-fall * edge.y / horizontal.sqrMagnitude);
+        }
+
+        /// <summary>Height change of one step. The mean of both speeds keeps the jump height the same at every frame rate.</summary>
+        public static float VerticalDisplacement(float before, float after, float deltaTime) => (before + after) * 0.5f * deltaTime;
     }
 }

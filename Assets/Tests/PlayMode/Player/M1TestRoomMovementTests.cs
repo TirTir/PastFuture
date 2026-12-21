@@ -183,5 +183,127 @@ namespace PastFuture.Tests.PlayMode.Player
             _controller.enabled = true;
             yield return new UnityEngine.WaitForSeconds(0.2f); // Settle onto the floor.
         }
+
+        // ADR-622: 0.55 m jump, and no step offset on top of it.
+        [UnityTest]
+        public IEnumerator PlayerMotor_JumpAt30And60Fps_ReachesTheSameHeight_AndLands()
+        {
+            foreach (var frameRate in new[] { 30, 60 })
+            {
+                UnityEngine.Time.captureDeltaTime = 1f / frameRate;
+                yield return Teleport(new UnityEngine.Vector3(0f, 0.05f, -2f));
+                var floor = _motor.transform.position.y;
+                var top = floor;
+                _motor.RequestJump();
+                for (var frame = 0; frame < frameRate; frame++)
+                {
+                    yield return null;
+                    top = UnityEngine.Mathf.Max(top, _motor.transform.position.y);
+                }
+
+                Assert.That(top - floor, Is.EqualTo(0.55f).Within(0.02f), $"Jump height at {frameRate} FPS.");
+                Assert.That(_motor.transform.position.y, Is.EqualTo(floor).Within(0.01f), "The player did not land.");
+                Assert.That(_motor.IsGrounded, Is.True);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator PlayerMotor_JumpAtTheTallBlock_GetsOnIt([Values(30, 60, 240, 1000)] int frameRate)
+        {
+            UnityEngine.Time.captureDeltaTime = 1f / frameRate;
+            yield return Teleport(new UnityEngine.Vector3(1.5f, 0.05f, -0.3f));
+            _motor.SetMoveIntent(new UnityEngine.Vector3(0f, 0f, 1f), false);
+            _motor.RequestJump();
+            yield return new UnityEngine.WaitForSeconds(0.45f);
+            _motor.SetMoveIntent(UnityEngine.Vector3.zero, false);
+            yield return new UnityEngine.WaitForSeconds(0.5f);
+
+            Assert.That(_motor.transform.position.y, Is.EqualTo(0.5f).Within(0.06f), "The player did not get onto the 0.5 m block.");
+            Assert.That(_motor.IsGrounded, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator PlayerMotor_JumpAtTheTable_DoesNotGetOnIt_AndStepsWorkAgainAfterwards([Values(30, 60, 240, 1000)] int frameRate)
+        {
+            // 0.75 m table spans z -1.8..-1.2. The step offset (0.3 m), or a second jump off its edge, would carry the body
+            // over it. The request is repeated every frame: brushing the edge must not count as standing.
+            UnityEngine.Time.captureDeltaTime = 1f / frameRate;
+            yield return Teleport(new UnityEngine.Vector3(-1.5f, 0.05f, -2.5f));
+            _motor.SetMoveIntent(new UnityEngine.Vector3(0f, 0f, 1f), false);
+            var top = 0f;
+            for (var frame = 0; frame < frameRate * 3; frame++)
+            {
+                _motor.RequestJump();
+                yield return null;
+                top = UnityEngine.Mathf.Max(top, _motor.transform.position.y);
+            }
+
+            _motor.SetMoveIntent(UnityEngine.Vector3.zero, false);
+            yield return new UnityEngine.WaitForSeconds(1f);
+            Assert.That(top, Is.GreaterThan(0.5f), "The player did not jump.");
+            Assert.That(top, Is.LessThan(0.65f), "The player rose above the jump height at the table.");
+            Assert.That(_motor.transform.position.z, Is.LessThan(-1.8f), "The player got onto the table.");
+            Assert.That(_motor.transform.position.y, Is.LessThan(0.1f), "The player hung at the table edge.");
+            Assert.That(_motor.IsGrounded, Is.True);
+            Assert.That(_controller.stepOffset, Is.EqualTo(0.3f).Within(0.0001f), "The step offset did not come back after landing.");
+        }
+
+        [UnityTest]
+        public IEnumerator PlayerMotor_RestoredInTheAirAtTheTable_IsStillInItsJump([Values(30, 60, 240, 1000)] int frameRate)
+        {
+            UnityEngine.Time.captureDeltaTime = 1f / frameRate;
+            yield return Teleport(new UnityEngine.Vector3(-1.5f, 0.05f, -2.5f));
+            _motor.RestoreState(new UnityEngine.Vector3(-1.5f, 0.5f, -2.2f), new UnityEngine.Vector3(0f, 0.5f, 3f));
+            _motor.SetMoveIntent(new UnityEngine.Vector3(0f, 0f, 1f), false);
+            yield return new UnityEngine.WaitForSeconds(0.6f);
+
+            Assert.That(_motor.transform.position.z, Is.LessThan(-1.8f), "The restored body stepped onto the table.");
+            Assert.That(_motor.transform.position.y, Is.LessThan(0.1f));
+        }
+
+        [UnityTest]
+        public IEnumerator PlayerMotor_JumpRequestedInAPause_IsNotSavedUp()
+        {
+            yield return Teleport(new UnityEngine.Vector3(0f, 0.05f, -2f));
+            var floor = _motor.transform.position.y;
+            var pause = new Pause { IsPaused = true };
+            _motor.InitializeGameplayPause(pause);
+            _motor.RequestJump();
+            yield return null;
+            yield return null;
+            pause.IsPaused = false;
+            yield return new UnityEngine.WaitForSeconds(0.2f);
+
+            Assert.That(_motor.transform.position.y, Is.EqualTo(floor).Within(0.01f));
+        }
+
+        // 0.5 m wide gap between two 0.4 m high boxes: their edges are too steep to stand on, but together they hold the body.
+        [UnityTest]
+        public IEnumerator PlayerMotor_WedgedBetweenTwoEdges_CanStillJumpOut([Values(30, 240)] int frameRate)
+        {
+            UnityEngine.Time.captureDeltaTime = 1f / frameRate;
+            foreach (var x in new[] { -0.75f, 0.75f })
+            {
+                var box = UnityEngine.GameObject.CreatePrimitive(UnityEngine.PrimitiveType.Cube);
+                box.transform.position = new UnityEngine.Vector3(x, 0.2f, 0f);
+                box.transform.localScale = new UnityEngine.Vector3(1f, 0.4f, 1f);
+            }
+
+            // Restored in the air: the body is in a jump when it falls into the gap.
+            _motor.RestoreState(new UnityEngine.Vector3(0f, 0.6f, 0f), UnityEngine.Vector3.zero);
+            yield return new UnityEngine.WaitForSeconds(1f);
+            var rest = _motor.transform.position.y;
+            Assert.That(rest, Is.InRange(0.1f, 0.42f), "The body must be wedged for this check.");
+            Assert.That(_motor.IsGrounded, Is.True);
+
+            _motor.RequestJump();
+            yield return new UnityEngine.WaitForSeconds(0.2f);
+            Assert.That(_motor.transform.position.y - rest, Is.GreaterThan(0.3f), "The wedged player could not jump.");
+        }
+
+        private sealed class Pause : PastFuture.Application.Knowledge.IGameplayPauseState
+        {
+            public bool IsPaused { get; set; }
+        }
     }
 }
