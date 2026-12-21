@@ -66,6 +66,6 @@ F4는 Editor와 Development 빌드의 확인용이다. 노트를 열거나 F5로
 ## 사용자 피드백 (2026-12-14)
 
 - 사용자 원문: “점프가 안되네 근데 만족스러워”. 직접 플레이 후 전반적인 만족을 보고했다.
-- 점프: 현재 `PastFutureControls`의 Gameplay에는 Move·Look·Sprint만 있고, `FirstPersonPlayerRig`·`PlayerMotor`에도 점프 입력/동작이 없다. [ADR-572](ADR/ADR-572.md)에서 구현하지 않은 기능이다. 점프 추가는 개선 후보이며 조작·높이·추가 여부는 미정이다.
+- 점프: 현재 `PastFutureControls`의 Gameplay에는 Move·Look·Sprint만 있고, `FirstPersonPlayerRig`·`PlayerMotor`에도 점프 입력/동작이 없다. [ADR-572](ADR/ADR-572.md)에서 구현하지 않은 기능이다. 점프 추가는 개선 후보이며 조작·높이·추가 여부는 미정이다. (후속: 2026-12-17 [ADR-622](ADR/ADR-622.md)에서 Space 점프를 추가했다. 조작감은 [확인표](M5JumpPlaytest.md)에서 확인한다.)
 - 확인 범위: 만족도와 점프 미지원에 대한 사용자 보고를 기록했다. 플레이 시간, 개별 조작/재현 항목, 다른 미래의 자발적 재시도·반복 의향, 생존 후 목표, 한글 표시·IME는 확인되지 않았다. QG_007 판정과 마일스톤 종료는 보류한다.
 - 실행 맥락: 이 피드백 직전에 HEAD `b38b913`(게임 코드 `c574af1`)에서 Unity 6000.3.29f1의 Bootstrap 장면을 열어두었다. 사용자 보고에는 실제 플레이 경로·경과 시간·입력 장치가 포함되지 않았다.

@@ -568,6 +568,16 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 새 정보 종류(`KnowledgeVerification`)를 더하면 `BoardCard.KindOf`와 노트의 `VerificationText`를 함께 고친다.
 - 보드의 배치는 저장하지 않는다. 저장 버전은 7.43절과 같다.
 
+## 7.45 점프 (ADR-622)
+
+- 점프는 `PlayerMotor.RequestJump`로만 한다. Command를 만들지 않고, 세계에는 몸의 위치와 속도만 기록된다.
+- 걷기는 되고 점프는 막아야 하는 화면을 더하면 `FirstPersonPlayerRig.IsAnswering`에 넣는다. 걷기까지 막는 화면은 `IsInputCaptured`로 막힌다.
+- 수직 이동은 `PlayerMotorMath.VerticalDisplacement`를 쓴다. 뒤 속도만 곱하면 점프 높이가 프레임 수에 따라 달라진다.
+- 땅에 섰는지는 `PlayerMotor.IsGrounded`로 본다. 점프 중 `CharacterController.isGrounded`는 모서리에 스쳐도 참이 된다.
+- 몸의 움직임 검사는 `Time.captureDeltaTime`으로 프레임 수를 고정하고 여러 값으로 실행한다. batchmode의 빠른 프레임에서만 통과하는 경우가 있었다.
+- 가구 높이를 정할 때 바닥에서 오를 수 있는 한계가 0.55 m임을 고려한다. 높이를 바꾸면 0.5 m 벤치와 0.75 m 책상 검사를 함께 확인한다.
+- 저장 버전은 7.43절과 같다.
+
 ## 8. Windows 빌드 (ADR-571)
 
 - Mac에서는 Windows **Mono** Development Build만 만든다. Windows IL2CPP는 Windows 호스트가 필요하다.
