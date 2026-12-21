@@ -891,6 +891,119 @@ namespace PastFuture.Tests.PlayMode.Scenes
             yield return CloseNotebook();
         }
 
+        /// <summary>E at the lane recorder with the HUD line it shows first (ADR-623).</summary>
+        private IEnumerator UseRecorder(string hint, string answer)
+        {
+            var devices = Rig.GetComponent<PlayerDevices>();
+            yield return Wait(() => ViewOf(TestDeviceContent.Recorder) != null, "recorder");
+            Look(new Vector3(-1.2f, 0.05f, -16.5f), PlaceOf(TestDeviceContent.Recorder));
+            yield return Wait(() => Panel.HudText.Contains(hint), "hint " + hint);
+            Assert.That(devices.ClaimsInteract, Is.True);
+            var before = devices.NoticeSequence;
+            PressAndRelease(_keys.eKey);
+            yield return Wait(() => devices.NoticeSequence > before, "recorder answer");
+            Assert.That(devices.LastNotice, Does.Contain(answer));
+            yield return Wait(() => Panel.HudText.Contains(answer), "answer on the HUD");
+            yield return Wait(() => !Panel.HudText.Contains(answer), "answer is gone");
+        }
+
+        /// <summary>ADR-623: real keys from the blank card to the verdict, without the ability and with one paper.</summary>
+        [UnityTest]
+        public IEnumerator RecordCard_EAndRKeys_CopyReadAndHandInTheCamerasRecording()
+        {
+            yield return StartMain();
+            yield return Choose();
+            yield return WalkOut();
+            yield return HearTheResident();
+            yield return AskInvestigator("[E] 들은 증언 알리기", "근거 부족");
+
+            // Another item in hand: E at the recorder neither copies nor drops it.
+            yield return Take(2.5f, -24.6f, TestMysteryContent.Note);
+            yield return UseRecorder("복사할 수 있음", "복사할 수 있습니다");
+            Assert.That(Holds(TestMysteryContent.Note), Is.True);
+            yield return AskInvestigator("[E] 자료 제출 · " + TestMysteryContent.NoteName, "근거 부족");
+
+            yield return Take(1.2f, -18f, TestDeviceContent.Card);
+            var investigation = Rig.GetComponent<PlayerInvestigation>();
+            PressAndRelease(_keys.rKey);
+            yield return Wait(() => investigation.LastNotice.Contains("빈 카드"), "the card is blank");
+            yield return AskInvestigator("[E] 판단 묻기", "근거 부족");
+            Assert.That(Holds(TestDeviceContent.Card), Is.True, "A blank card is not handed over.");
+
+            yield return UseRecorder("[E] CCTV 최신 기록을 카드에 복사", "카드에 복사했습니다");
+            Assert.That(Holds(TestDeviceContent.Card), Is.True);
+            Assert.That(Knows(TestDeviceContent.BenchRecordKey), Is.False);
+            PressAndRelease(_keys.rKey);
+            yield return Wait(() => Knows(TestDeviceContent.BenchRecordKey), "read the card");
+            yield return Wait(() => investigation.LastNotice.Contains(TestDeviceContent.BenchRecordText), "content");
+            Assert.That(investigation.LastNotice, Does.Contain(TestDeviceContent.CardName).And.Contain("07:11"));
+            yield return UseRecorder("[E] CCTV 최신 기록을 카드에 복사", "새로 남은 기록이 없습니다");
+
+            yield return AskInvestigator("[E] 자료 제출 · " + TestDeviceContent.CardName, TestMysteryContent.VerdictText);
+            Assert.That(WasSubmitted(TestDeviceContent.Card), Is.True);
+            yield return Wait(() => !IsShown(TestDeviceContent.Card), "the card leaves the hand");
+            Assert.That(Root.World.Activations.GetUseCount(Player, TelekinesisAbility.Id), Is.Zero);
+            yield return OpenNotebook();
+            Assert.That(Labels("evidence-item").Single(t => t.Contains(TestDeviceContent.CardName)), Does.Contain("제출함"));
+            var sources = Labels("information-source");
+            var record = Labels("information-value").Select((value, i) => (value, source: sources[i])).Single(v => v.value == TestDeviceContent.BenchRecordText);
+            Assert.That(record.source, Does.Contain("CCTV 기록 · 직접 목격 아님"));
+            yield return CloseNotebook();
+        }
+
+        [UnityTest]
+        public IEnumerator RecordCard_SurvivesF5F8_NeedsPower_AndF9BringsABlankCardBack()
+        {
+            yield return StartMain();
+            yield return ChooseMonitor();
+            yield return WalkOut();
+            yield return Advance(GameTime.At(1, 7, 33));
+            yield return Take(1.2f, -18f, TestDeviceContent.Card);
+            var breakerSpot = new Vector3(-1.2f, 0.05f, -20f);
+            Look(breakerSpot, PlaceOf(TestDeviceContent.Breaker));
+            yield return Frames(3);
+            PressAndRelease(_keys.eKey);
+            yield return Wait(() => !ShowsOn(TestDeviceContent.Recorder), "power off");
+            yield return UseRecorder("전원 없음", "전원이 끊겨");
+            Look(breakerSpot, PlaceOf(TestDeviceContent.Breaker));
+            yield return Frames(3);
+            PressAndRelease(_keys.eKey);
+            yield return Wait(() => ShowsOn(TestDeviceContent.Recorder), "power on");
+            yield return UseRecorder("[E] CCTV 최신 기록을 카드에 복사", "카드에 복사했습니다");
+            Assert.That(Holds(TestDeviceContent.Card), Is.True);
+
+            yield return Checkpoint();
+            yield return Wait(() => ViewOf(TestDeviceContent.Recorder) != null && IsShown(TestDeviceContent.Card), "lane after loading");
+            yield return Frames(5);
+            Assert.That(Holds(TestDeviceContent.Card), Is.True);
+            PressAndRelease(_keys.rKey);
+            yield return Wait(() => Knows(TestDeviceContent.BenchRecordKey), "read the loaded card");
+            Assert.That(DeviceUses, Is.Zero);
+
+            // The same recording through the ability: two cards on the board, one source.
+            Look(new Vector3(0, 0.05f, -16f), PlaceOf(TestDeviceContent.Camera));
+            yield return Frames(3);
+            PressAndRelease(_keys.fKey);
+            yield return Wait(() => DeviceUses == 1, "read the camera");
+            yield return OpenNotebook();
+            Click("tab-board");
+            yield return null;
+            yield return AddToBoard(TestDeviceContent.BenchRecordText);
+            yield return AddToBoard(TestDeviceContent.BenchRecordText);
+            Assert.That(Labels("board-notice").Single(), Does.Contain("따로 확인한 것이 아닙니다"));
+            Assert.That(Labels("board-card-speaker"), Is.All.Contain("CCTV"));
+            yield return CloseNotebook();
+
+            var oldRig = Rig;
+            PressAndRelease(_keys.f9Key);
+            yield return Wait(() => Root.Loop.Id.Sequence == 2 && Ready && Rig != oldRig, "next loop", 20);
+            yield return Wait(() => IsShown(TestDeviceContent.Card), "card is back");
+            Assert.That((Holds(TestDeviceContent.Card), Root.World.Devices.CardClaim, Root.World.Devices.Copies.Count), Is.EqualTo((false, 0L, 0)));
+            yield return OpenNotebook();
+            Assert.That(Labels("evidence-item").Single(), Does.Contain(TestDeviceContent.CardName).And.Contain("이전 회차에 읽음"));
+            yield return CloseNotebook();
+        }
+
         private IEnumerator InvestigateAndLink()
         {
             yield return Read();

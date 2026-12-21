@@ -83,8 +83,8 @@ namespace PastFuture.Tests.EditMode.Abilities
         public void TheLoopStartsWithItsDevicesRunning_AndNothingRecorded()
         {
             Assert.That(World.Devices.Devices.Select(d => (d.Id, d.IsOn, d.Switches)),
-                Is.EqualTo(new[] { (RoomLight, true, 0L), (LaneLight, true, 0L), (Camera, true, 0L), (Breaker, true, 0L) }));
-            foreach (var device in new[] { RoomLight, LaneLight, Camera, Breaker })
+                Is.EqualTo(new[] { (RoomLight, true, 0L), (LaneLight, true, 0L), (Camera, true, 0L), (Breaker, true, 0L), (TestDeviceContent.Recorder, true, 0L) }));
+            foreach (var device in new[] { RoomLight, LaneLight, Camera, Breaker, TestDeviceContent.Recorder })
             {
                 Assert.That(EntityIdRanges.Classify(device), Is.EqualTo(EntityIdRange.TestFixture));
                 Assert.That(World.Entities.TryGetKind(device, out var kind) && kind == EntityKind.Device, Is.True);

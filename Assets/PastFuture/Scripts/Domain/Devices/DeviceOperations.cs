@@ -3,6 +3,7 @@ using PastFuture.Domain.Abilities;
 using PastFuture.Domain.Commands;
 using PastFuture.Domain.Entities;
 using PastFuture.Domain.Investigation;
+using PastFuture.Domain.Items;
 using PastFuture.Domain.Knowledge;
 using PastFuture.Domain.Loops;
 using PastFuture.Domain.Npcs;
@@ -18,6 +19,15 @@ namespace PastFuture.Domain.Devices
     public static class DeviceOperations
     {
         public static WorldOperation Initialize(DeviceDefinition device) => new InitializeOperation(device);
+
+        /// <summary>Declares the loop's blank record card; its item must exist (ADR-623).</summary>
+        public static WorldOperation InitializeCard(RecordCardDefinition card) => new InitializeCardOperation(card);
+
+        /// <summary>
+        /// The protagonist, card in hand, copies the camera's newest recording at the recorder (ADR-623). No ability, no use,
+        /// and nobody learns the content by it. An older recording never replaces a newer one.
+        /// </summary>
+        public static WorldOperation CopyByHand(EntityId actor, DeviceNetworkDefinition network) => new CopyOperation(actor, network);
 
         /// <summary>The protagonist moves a breaker within reach to the given position.</summary>
         public static WorldOperation SwitchByHand(EntityId actor, DeviceDefinition breaker, bool on) => new HandOperation(actor, breaker, on);
@@ -41,6 +51,32 @@ namespace PastFuture.Domain.Devices
             return !world.Devices.HasRecording(recording.Camera, recording.Npc, recording.Step) && world.Devices.IsWorking(recording.Camera)
                 && world.Npcs.TryGet(recording.Npc, out var npc) && npc.StepIndex == recording.Step && npc.Status == NpcRoutineStatus.Acting
                 && !world.Health.IsDead(recording.Npc) && view.CanSee(network.Find(recording.Camera).Position, view.Body(npc.PositionAt(time)));
+        }
+
+        /// <summary>The recording the card holds now, or null while it is blank (ADR-623).</summary>
+        public static RecordingDefinition CardContent(RuntimeWorldState world, DeviceNetworkDefinition network) =>
+            network?.Card != null && world.Devices.TryGetCopy(world.Devices.CardClaim, out var copy) ? network.FindRecording(copy.Camera, copy.Npc, copy.Step) : null;
+
+        /// <summary>The card and its copies are the defined ones, with the authored words of the very recording (ADR-623).</summary>
+        public static bool CopiesFollow(RuntimeWorldState world, DeviceNetworkDefinition network)
+        {
+            var card = network?.Card;
+            if (world.Devices.Card != (card?.Item ?? EntityId.None))
+            {
+                return false;
+            }
+
+            foreach (var copy in world.Devices.Copies)
+            {
+                var recording = network.FindRecording(copy.Camera, copy.Npc, copy.Step);
+                if (recording == null || copy.Recorder != card.Recorder || copy.Camera != card.Camera
+                    || !world.KnowledgeSources.TryGetClaim(copy.Claim, out var claim) || claim.Key != recording.Key || claim.Value != recording.Text)
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         /// <summary>True when the actor's recorded position is within <paramref name="reach"/> horizontal metres of the device.</summary>
@@ -174,6 +210,118 @@ namespace PastFuture.Domain.Devices
                 }
 
                 Switch(world, context, state, _actor);
+                return WorldRuleViolation.None;
+            }
+        }
+
+        private sealed class InitializeCardOperation : WorldOperation
+        {
+            private readonly RecordCardDefinition _card;
+
+            public InitializeCardOperation(RecordCardDefinition card) => _card = card ?? throw new ArgumentNullException(nameof(card));
+
+            internal override WorldRuleViolation Apply(RuntimeWorldState world, WorldOperationContext context)
+            {
+                if (world.Devices.Card.IsValid || !world.Items.TryGetPlacement(_card.Item, out _))
+                {
+                    return WorldRuleViolation.InvalidDevice;
+                }
+
+                world.Devices.SetCard(_card.Item, 0);
+                context.RecordUndo(() => world.Devices.SetCard(EntityId.None, 0));
+                return WorldRuleViolation.None;
+            }
+        }
+
+        private sealed class CopyOperation : WorldOperation
+        {
+            private readonly EntityId _actor;
+            private readonly DeviceNetworkDefinition _network;
+
+            public CopyOperation(EntityId actor, DeviceNetworkDefinition network)
+            {
+                _actor = actor;
+                _network = network ?? throw new ArgumentNullException(nameof(network));
+                if (network.Card == null)
+                {
+                    throw new ArgumentException("The network has no record card.", nameof(network));
+                }
+            }
+
+            internal override WorldRuleViolation Apply(RuntimeWorldState world, WorldOperationContext context)
+            {
+                if (_actor != world.LoopState.Protagonist)
+                {
+                    return WorldRuleViolation.InvalidActor;
+                }
+
+                if (world.Health.IsDead(_actor))
+                {
+                    return WorldRuleViolation.ActorDead;
+                }
+
+                var card = _network.Card;
+                var store = world.Devices;
+                if (store.Card != card.Item || !store.TryGet(card.Recorder, out var recorder) || recorder.Function != DeviceFunction.Recorder)
+                {
+                    return WorldRuleViolation.InvalidDevice;
+                }
+
+                if (!IsWithin(world, _actor, _network.Find(card.Recorder), DeviceNetworkDefinition.HandReach))
+                {
+                    return WorldRuleViolation.DeviceOutOfReach;
+                }
+
+                if (!store.IsWorking(card.Recorder))
+                {
+                    return WorldRuleViolation.DeviceWithoutPower;
+                }
+
+                if (!world.Items.TryGetPlacement(card.Item, out var placement) || !placement.Equals(ItemPlacement.HeldBy(_actor)))
+                {
+                    return WorldRuleViolation.NotHolding;
+                }
+
+                // Two recordings of the same moment replace each other, so that neither is lost for good.
+                var current = store.TryGetCopy(store.CardClaim, out var held) ? store.FindRecording(held.Camera, held.Npc, held.Step) : null;
+                RecordingRecord newest = null;
+                foreach (var recording in store.Recordings)
+                {
+                    if (recording.Camera == card.Camera && recording != current && (newest == null || recording.Time > newest.Time))
+                    {
+                        newest = recording;
+                    }
+                }
+
+                if (newest == null || (current != null && newest.Time < current.Time))
+                {
+                    return WorldRuleViolation.NoRecordingToRead;
+                }
+
+                RecordCopy copy = null;
+                foreach (var known in store.Copies)
+                {
+                    if (known.Camera == newest.Camera && known.Npc == newest.Npc && known.Step == newest.Step)
+                    {
+                        copy = known;
+                    }
+                }
+
+                if (copy == null)
+                {
+                    var definition = _network.FindRecording(newest.Camera, newest.Npc, newest.Step);
+                    var id = world.KnowledgeSources.NextClaimId;
+                    var claim = new ClaimRecord(id, definition.Key, definition.Text, newest.Camera, context.Time, KnowledgeTemporalScope.CurrentLoop, newest.Time.Milliseconds, 0, 0, id);
+                    ClaimOperations.AddClaim(world, context, claim);
+                    copy = new RecordCopy(card.Recorder, newest.Camera, newest.Npc, newest.Step, claim);
+                    store.Add(copy);
+                    context.RecordUndo(() => store.Remove(copy));
+                }
+
+                var before = store.CardClaim;
+                store.SetCard(card.Item, copy.Claim);
+                context.RecordUndo(() => store.SetCard(card.Item, before));
+                context.Emit(WorldEventType.DeviceRecordCopied, card.Item, card.Recorder);
                 return WorldRuleViolation.None;
             }
         }

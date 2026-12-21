@@ -377,7 +377,7 @@ namespace PastFuture.Presentation.Player
                     var info = _board[i];
                     row.Add(BoardCardView(i + 1, board.Cards[i], () => { _board.Remove(info); _refresh = true; }));
                 }
-                foreach (var notice in board.Notices) _list.Add(Text(NoticeText(notice), "board-notice"));
+                foreach (var notice in board.Notices) _list.Add(Text(NoticeText(board, notice), "board-notice"));
                 var actions = Row();
                 if (_board.Count >= JournalEntry.MinHypothesisLinks)
                     actions.Add(Action("이 카드들로 가설 만들기", "board-hypothesis", () => BeginDraft(null, null, JournalEntryKind.Hypothesis, _board)));
@@ -453,12 +453,13 @@ namespace PastFuture.Presentation.Player
                 default: return "알 수 없음";
             }
         }
-        private static string NoticeText(BoardNotice notice)
+        private static string NoticeText(InvestigationBoard board, BoardNotice notice)
         {
             var cards = new List<string>();
             foreach (var index in notice.Cards) cards.Add((index + 1).ToString(System.Globalization.CultureInfo.InvariantCulture));
             return "카드 " + string.Join("·", cards) + (notice.Relation == BoardRelation.SamePerson
-                ? " · 같은 사람에게서 나온 정보입니다." : " · 같은 정보를 여러 회차에서 얻었습니다.");
+                ? board.Cards[notice.Cards[0]].Source.Verification == KnowledgeVerification.DeviceRecord ? " · 같은 CCTV에서 나온 정보입니다." : " · 같은 사람에게서 나온 정보입니다."
+                : " · 같은 정보를 여러 번 얻은 것이며, 따로 확인한 것이 아닙니다.");
         }
         private static string JudgementText(HypothesisStatus status) =>
             status == HypothesisStatus.Supported ? "지지" : status == HypothesisStatus.Rejected ? "기각" : "검토 중";

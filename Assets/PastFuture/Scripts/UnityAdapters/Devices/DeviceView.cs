@@ -5,8 +5,8 @@ using PastFuture.UnityAdapters.Entities;
 namespace PastFuture.UnityAdapters.Devices
 {
     /// <summary>
-    /// Greybox body of one device (ADR-618): a light with a lamp, a camera with a recording light, or a breaker with a
-    /// handle. It shows the loop's device state and never changes it. The test devices' front faces +x.
+    /// Greybox body of one device (ADR-618): a light with a lamp, a camera or a recorder (ADR-623) with a small lamp, or a
+    /// breaker with a handle. It shows the loop's device state and never changes it. The test devices' front faces +x.
     /// </summary>
     [UnityEngine.DisallowMultipleComponent]
     public sealed class DeviceView : UnityEngine.MonoBehaviour
@@ -82,6 +82,9 @@ namespace PastFuture.UnityAdapters.Devices
                     break;
                 case DeviceFunction.Camera:
                     Paint(_part, ShowsOn ? Recording : Dark);
+                    break;
+                case DeviceFunction.Recorder:
+                    Paint(_part, ShowsOn ? LampOn : Dark);
                     break;
                 default:
                     _part.transform.localPosition = new UnityEngine.Vector3(0.7f, ShowsOn ? 0.25f : -0.25f, 0);

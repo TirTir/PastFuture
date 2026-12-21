@@ -221,5 +221,8 @@ namespace PastFuture.Domain.World
 
         /// <summary>The assessor was already told the testimony in this loop (ADR-619).</summary>
         StatementAlreadyReported = 87,
+
+        /// <summary>The record card is still blank: there is nothing to read or to hand in (ADR-623).</summary>
+        RecordCardBlank = 88,
     }
 }

@@ -17,6 +17,22 @@ namespace PastFuture.Domain.Persistence
         public long? FlickerStartedAt { get; set; }
         public DeviceData[] Devices { get; set; }
         public RecordingData[] Recordings { get; set; }
+
+        /// <summary>World schema 23 (ADR-623). 0 in a loop without a record card.</summary>
+        public long Card { get; set; }
+
+        /// <summary>The claim of the copy the card holds now; 0 while it is blank.</summary>
+        public long CardClaim { get; set; }
+        public RecordCopyData[] Copies { get; set; }
+    }
+
+    public sealed class RecordCopyData
+    {
+        public long Recorder { get; set; }
+        public long Camera { get; set; }
+        public long Npc { get; set; }
+        public int Step { get; set; }
+        public long Claim { get; set; }
     }
 
     public sealed class DeviceData
@@ -64,7 +80,17 @@ namespace PastFuture.Domain.Persistence
                 recordings.Add(new RecordingData { Camera = r.Camera.Value, Npc = r.Npc.Value, Step = r.Step, Time = r.Time.Milliseconds, Claim = r.Claim });
             }
 
-            return new DeviceStoreData { FlickerStartedAt = store.FlickerStartedAt?.Milliseconds, Devices = devices.ToArray(), Recordings = recordings.ToArray() };
+            var copies = new List<RecordCopyData>();
+            foreach (var c in store.Copies)
+            {
+                copies.Add(new RecordCopyData { Recorder = c.Recorder.Value, Camera = c.Camera.Value, Npc = c.Npc.Value, Step = c.Step, Claim = c.Claim });
+            }
+
+            return new DeviceStoreData
+            {
+                FlickerStartedAt = store.FlickerStartedAt?.Milliseconds, Devices = devices.ToArray(), Recordings = recordings.ToArray(),
+                Card = store.Card.Value, CardClaim = store.CardClaim, Copies = copies.ToArray(),
+            };
         }
 
         /// <summary>The knowledge sources must be restored first: a read recording without its claim is refused.</summary>
@@ -100,6 +126,18 @@ namespace PastFuture.Domain.Persistence
 
                     store.Add(new RecordingRecord(new EntityId(r.Camera), new EntityId(r.Npc), r.Step, new GameTime(r.Time), claim));
                 }
+
+                store.SetCard(data.Card == 0 ? EntityId.None : new EntityId(data.Card), data.CardClaim);
+                foreach (var c in WorldSnapshot.Require(data.Copies, "record copies"))
+                {
+                    WorldSnapshot.Require(c, "record copy");
+                    if (!world.KnowledgeSources.TryGetClaim(c.Claim, out var claim))
+                    {
+                        throw new SnapshotException("The claim of a record copy is missing.");
+                    }
+
+                    store.Add(new RecordCopy(new EntityId(c.Recorder), new EntityId(c.Camera), new EntityId(c.Npc), c.Step, claim));
+                }
             }
             catch (ArgumentException e)
             {
@@ -129,7 +167,7 @@ namespace PastFuture.Domain.Persistence
 
                 if (device.IsOn != (device.WasOnAtStart == (device.Switches % 2 == 0)) || device.ChangedAt > world.LastCommitTime
                     || (device.Switches == 0 && device.ChangedAt != LoopDefinition.StartTime)
-                    || (device.Switches > 0 && device.Function == DeviceFunction.Camera))
+                    || (device.Switches > 0 && (device.Function == DeviceFunction.Camera || device.Function == DeviceFunction.Recorder)))
                 {
                     errors.Add($"Device {device.Id} does not match how it was switched.");
                 }
@@ -157,6 +195,7 @@ namespace PastFuture.Domain.Persistence
                 }
             }
 
+            ValidateCard(world, errors);
             if (uses != world.Activations.GetUseCount(world.Abilities.Selector, TechnokinesisAbility.Id) || (uses > 0 && !selected))
             {
                 errors.Add("The used devices do not match the uses.");
@@ -183,6 +222,40 @@ namespace PastFuture.Domain.Persistence
             }
 
             return false;
+        }
+
+        /// <summary>True when the claim is what a camera recorded and a recorder copied onto the card (ADR-623).</summary>
+        internal static bool IsCopy(RuntimeWorldState world, ClaimRecord claim) =>
+            world.Devices.TryGetCopy(claim.Id, out var copy) && copy.Camera == claim.Speaker;
+
+        /// <summary>The card holds the newest recording that was really copied, or nothing.</summary>
+        private static void ValidateCard(RuntimeWorldState world, List<string> errors)
+        {
+            var store = world.Devices;
+            if ((store.Card.IsValid && !world.Items.TryGetPlacement(store.Card, out _)) || (!store.Card.IsValid && store.Copies.Count > 0)
+                || (store.CardClaim != 0) != (store.Copies.Count > 0))
+            {
+                errors.Add("The record card does not match what was copied.");
+                return;
+            }
+
+            var held = store.TryGetCopy(store.CardClaim, out var current) ? store.FindRecording(current.Camera, current.Npc, current.Step) : null;
+            var claims = new HashSet<long>();
+            var copied = new HashSet<RecordingRecord>();
+            foreach (var copy in store.Copies)
+            {
+                var recording = store.FindRecording(copy.Camera, copy.Npc, copy.Step);
+                if (recording == null || held == null || recording.Time > held.Time || !claims.Add(copy.Claim) || !copied.Add(recording)
+                    || copy.At < recording.Time || copy.At > world.LastCommitTime
+                    || !store.TryGet(copy.Recorder, out var recorder) || recorder.Function != DeviceFunction.Recorder || !recorder.IsOn
+                    || (store.TryGet(recorder.PowerSource, out var source) && !source.IsOn && copy.At > source.ChangedAt)
+                    || !world.KnowledgeSources.TryGetClaim(copy.Claim, out var claim) || claim.Speaker != copy.Camera
+                    || claim.Scope != KnowledgeTemporalScope.CurrentLoop || claim.OccurrenceTime != recording.Time.Milliseconds
+                    || claim.ObservationId != 0 || claim.ParentId != 0)
+                {
+                    errors.Add($"The copy of {copy.Npc} step {copy.Step} has no matching recording.");
+                }
+            }
         }
 
         /// <summary>The NPC really arrived at that step before the camera saw it there.</summary>

@@ -36,6 +36,11 @@ namespace PastFuture.Application.Devices
             loop.Simulation.RegisterHandler(BreakerCommand.TypeName, this);
             loop.Simulation.RegisterHandler(LightCommand.TypeName, this);
             loop.Simulation.RegisterHandler(ReadCommand.TypeName, this);
+            if (Definition.Card != null)
+            {
+                loop.Simulation.RegisterHandler(CopyCommand.TypeName, this);
+            }
+
             if (Definition.Recordings.Count > 0)
             {
                 loop.Simulation.RegisterStateReactionWork(this);
@@ -102,12 +107,21 @@ namespace PastFuture.Application.Devices
 
         public bool IsBreaker(EntityId device) => Definition?.Find(device)?.Function == DeviceFunction.Breaker;
 
+        /// <summary>The recorder that writes the loop's record card (ADR-623).</summary>
+        public bool IsRecorder(EntityId device) => Definition?.Card != null && Definition.Card.Recorder == device;
+
+        public bool HoldsCard => Definition?.Card != null && _loop.World.Items.TryGetPlacement(Definition.Card.Item, out var placement)
+            && placement.Equals(Domain.Items.ItemPlacement.HeldBy(_loop.Protagonist));
+
         public bool IsWithinHandReach(EntityId device) => IsWithin(device, DeviceNetworkDefinition.HandReach);
 
         public bool IsWithinRange(EntityId device) => IsWithin(device, TechnokinesisAbility.Range);
 
         /// <summary>Moves a breaker by hand to the other position.</summary>
         public CommandSubmission SwitchBreaker(EntityId actor, EntityId breaker) => SubmitOnce(actor, new BreakerCommand(breaker, !IsOn(breaker)));
+
+        /// <summary>Copies the camera's newest recording onto the held card by hand (ADR-623).</summary>
+        public CommandSubmission CopyRecord(EntityId actor, EntityId recorder) => SubmitOnce(actor, new CopyCommand(recorder));
 
         /// <summary>One AB_005 use on a light or a camera: switches the light to the other state, or reads the camera.</summary>
         public CommandSubmission Use(EntityId actor, EntityId device) =>
@@ -136,6 +150,14 @@ namespace PastFuture.Application.Devices
             {
                 case BreakerCommand breaker:
                     operation = DeviceOperations.SwitchByHand(actor, device, breaker.On);
+                    break;
+                case CopyCommand _:
+                    if (!IsRecorder(device.Id))
+                    {
+                        return CommandHandlerResult.Rejected(CommandRejection.InvalidPayload);
+                    }
+
+                    operation = DeviceOperations.CopyByHand(actor, Definition);
                     break;
                 case LightCommand light:
                     operation = DeviceOperations.SwitchLight(actor, device, light.On, context.Command.Id);
@@ -227,6 +249,11 @@ namespace PastFuture.Application.Devices
                     throw new ArgumentException("A saved recording is not defined.");
                 }
             }
+
+            if (!DeviceOperations.CopiesFollow(_loop.World, Definition))
+            {
+                throw new ArgumentException("The saved record card differs from the definition.");
+            }
         }
 
         /// <summary>GDD 5.2 "모니터의 전자 장치 이상", 15-2 "모니터는 조명": the room light flickers for a moment. Not a use.</summary>
@@ -250,6 +277,17 @@ namespace PastFuture.Application.Devices
 
             public string CommandType => TypeName;
             public bool On { get; }
+        }
+
+        private sealed class CopyCommand : DeviceCommand, ICommandPayload
+        {
+            public const string TypeName = "Device.CopyRecord";
+
+            public CopyCommand(EntityId device) : base(device)
+            {
+            }
+
+            public string CommandType => TypeName;
         }
 
         private sealed class LightCommand : DeviceCommand, ICommandPayload

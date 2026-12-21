@@ -245,7 +245,20 @@ namespace PastFuture.Domain.Loops
                     if (routine == null || recording.Step >= routine.Steps.Count)
                         throw new ArgumentException("Recordings must name a step of an NPC routine.", nameof(devices));
                 }
+
+                if (devices.Card != null && !items.Add(devices.Card.Item))
+                    throw new ArgumentException("The record card must be a new item.", nameof(devices));
             }
+
+            // A case can only ask for a recording that can be copied onto the card (ADR-623).
+            if (investigation?.Case != null)
+                foreach (var key in investigation.Case.ContradictingRecords)
+                {
+                    var recorded = false;
+                    if (devices?.Card != null)
+                        foreach (var recording in devices.Recordings) recorded |= recording.Camera == devices.Card.Camera && recording.Key == key;
+                    if (!recorded) throw new ArgumentException("A case names a recording that no card can hold.", nameof(investigation));
+                }
 
             Devices = devices;
             Commerce = commerce;
@@ -255,8 +268,8 @@ namespace PastFuture.Domain.Loops
             var spatialIds=new HashSet<EntityId>();
             foreach(var item in spatial)
                 if(item==null||!spatialIds.Add(item.Item)||!(Array.Exists(_abilities,a=>a.SelectionItem==item.Item&&a.SelectionItemMass.HasValue)
-                        ||investigation?.FindDocument(item.Item)!=null||commerce?.FindProduct(item.Item)!=null)
-                    ||selectionPolicy!=AbilitySelectionPolicy.ChooseOne)throw new ArgumentException("Spatial items must be distinct offered items, documents or products.",nameof(spatialItems));
+                        ||investigation?.FindDocument(item.Item)!=null||commerce?.FindProduct(item.Item)!=null||(devices?.Card!=null&&devices.Card.Item==item.Item))
+                    ||selectionPolicy!=AbilitySelectionPolicy.ChooseOne)throw new ArgumentException("Spatial items must be distinct offered items, documents, products or the record card.",nameof(spatialItems));
             spatial.Sort((a,b)=>a.Item.CompareTo(b.Item));
             SpatialItems=spatial.AsReadOnly();
             Id = id;

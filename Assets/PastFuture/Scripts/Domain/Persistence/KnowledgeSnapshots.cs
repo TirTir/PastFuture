@@ -98,7 +98,7 @@ namespace PastFuture.Domain.Persistence
             }
             foreach (var c in sources.Claims)
             {
-                if (c.Id >= sources.NextClaimId || !Actor(c.Speaker) || c.AssertedAt > world.LastCommitTime) errors.Add($"Invalid claim {c.Id}.");
+                if (c.Id >= sources.NextClaimId || (!Actor(c.Speaker) && !DeviceSnapshots.IsCopy(world, c)) || c.AssertedAt > world.LastCommitTime) errors.Add($"Invalid claim {c.Id}.");
                 if (!sources.TryGetClaim(c.RootId, out var root) || root.ParentId != 0 || root.RootId != root.Id) errors.Add($"Missing root of claim {c.Id}.");
                 if (c.ObservationId > 0 && (!sources.TryGetObservation(c.ObservationId, out var o) || !Matches(o, c))) errors.Add($"Invalid observation source of claim {c.Id}.");
                 if (c.ParentId > 0)
@@ -135,6 +135,8 @@ namespace PastFuture.Domain.Persistence
                             || c.ParentId > 0 || !RetrocognitionSnapshots.IsSource(world, c.Id)) errors.Add($"Knowledge {k.Id} is not an afterimage.");
                         break;
                     case KnowledgeVerification.DeviceRecord:
+                        // ADR-623: read from the card as an object. ADR-618: read with AB_005.
+                        if (k.Owner == world.LoopState.Protagonist && k.Channel == KnowledgeChannel.Document && DeviceSnapshots.IsCopy(world, c)) break;
                         if (k.Owner != world.LoopState.Protagonist || k.Channel != KnowledgeChannel.Ability || c.Speaker != k.Owner || c.ObservationId > 0
                             || c.ParentId > 0 || !DeviceSnapshots.IsSource(world, c.Id)) errors.Add($"Knowledge {k.Id} is not a device record.");
                         break;

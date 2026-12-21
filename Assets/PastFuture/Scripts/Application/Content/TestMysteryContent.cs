@@ -37,7 +37,7 @@ namespace PastFuture.Application.Content
         public static readonly KnowledgeKey MemoKey = new KnowledgeKey("TestMystery.Memo");
         public const string MemoText = "테스트 행인의 메모: 아침 07:20 무렵 골목을 걸어 내려갈 때마다 가운데 벤치 옆에 테스트 주민이 서 있다.";
         public static readonly KnowledgeKey VerdictKey = new KnowledgeKey("TestMystery.Verdict");
-        public const string VerdictText = "테스트 조사원: \"서로 다른 두 사람의 기록이 테스트 주민의 말과 어긋납니다. 그 증언은 그대로 받아들이기 어렵습니다.\"";
+        public const string VerdictText = "테스트 조사원: \"서로 다른 두 출처의 기록이 테스트 주민의 말과 어긋납니다. 그 증언은 그대로 받아들이기 어렵습니다.\"";
         public const string NoteEvidenceId = "TEST_EV_001";
         public const string ResidentName = "테스트 주민";
         public const string PasserbyName = "테스트 행인";
@@ -129,9 +129,12 @@ namespace PastFuture.Application.Content
             new NpcRoutineStep("TestMystery.StandBy", GameTime.At(1, 7, 3), InvestigatorPost, new GameDuration(60_000), new GameDuration(7L * 24 * 60 * 60 * 1000)),
         });
 
-        /// <summary>Proven with any two of three documents by different authors that speak against the resident's testimony (ADR-619, ADR-620).</summary>
+        /// <summary>
+        /// Proven with any two different sources that speak against the resident's testimony: three documents by different
+        /// authors (ADR-619, ADR-620) and the camera's recording of the bench on the record card (ADR-623).
+        /// </summary>
         public static CaseDefinition CreateCase() => new CaseDefinition("TestMystery.ResidentTestimony", Investigator, InvestigatorName, Resident,
-            new[] { Note, Log, Memo }, 2, VerdictKey, VerdictText);
+            new[] { Note, Log, Memo }, 2, VerdictKey, VerdictText, new[] { TestDeviceContent.BenchRecordKey });
 
         public static InvestigationDefinition CreateInvestigation() => new InvestigationDefinition(
             new[]

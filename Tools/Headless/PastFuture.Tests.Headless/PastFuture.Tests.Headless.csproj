@@ -40,6 +40,7 @@
     <Compile Include="../../../Assets/Tests/EditMode/Commerce/TestShopTests.cs" Link="TestShopTests.cs" />
     <Compile Include="../../../Assets/Tests/EditMode/Endings/TestEndingTests.cs" Link="TestEndingTests.cs" />
     <Compile Include="../../../Assets/Tests/EditMode/Investigation/EvidenceSubmissionTests.cs" Link="EvidenceSubmissionTests.cs" />
+    <Compile Include="../../../Assets/Tests/EditMode/Investigation/RecordCardTests.cs" Link="RecordCardTests.cs" />
     <Compile Include="../../../Assets/Tests/EditMode/Investigation/InvestigationBoardTests.cs" Link="InvestigationBoardTests.cs" />
     <Compile Include="../../../Assets/Tests/EditMode/Loops/VerticalSliceTests.cs" Link="VerticalSliceTests.cs" />
     <ProjectReference Include="../PastFuture.Domain.Headless/PastFuture.Domain.Headless.csproj" />

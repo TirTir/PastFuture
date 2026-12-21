@@ -91,6 +91,12 @@ namespace PastFuture.Domain.Loops
             {
                 foreach (var device in loopDefinition.Devices.Devices)
                     change.Add(EntityOperations.Register(device.Id, EntityKind.Device)).Add(PastFuture.Domain.Devices.DeviceOperations.Initialize(device));
+                var card = loopDefinition.Devices.Card;
+                if (card != null)
+                    change.Add(EntityOperations.Register(card.Item, EntityKind.Item))
+                        .Add(ItemOperations.PlaceInWorld(card.Item))
+                        .Add(ItemOperations.DeclareMass(card.Item, card.Mass))
+                        .Add(PastFuture.Domain.Devices.DeviceOperations.InitializeCard(card));
             }
 
             foreach(var item in loopDefinition.SpatialItems)change.Add(ItemSpatialOperations.Initialize(item.Item,item.Initial));
@@ -204,7 +210,9 @@ namespace PastFuture.Domain.Loops
                 problems.Add("Player initial pose differs from the definition.");
             var documents = loop.Investigation?.Documents ?? (IReadOnlyList<PastFuture.Domain.Investigation.DocumentDefinition>)Array.Empty<PastFuture.Domain.Investigation.DocumentDefinition>();
             var expectedEntities = 1 + loop.InitialActors.Count + (offers ? loop.Abilities.Count : 0) + loop.FallingHazards.Count + documents.Count
-                + (loop.Commerce?.Products.Count ?? 0) + (loop.Devices?.Devices.Count ?? 0);
+                + (loop.Commerce?.Products.Count ?? 0) + (loop.Devices?.Devices.Count ?? 0) + (loop.Devices?.Card != null ? 1 : 0);
+            if (world.Devices.Card != (loop.Devices?.Card?.Item ?? EntityId.None) || world.Devices.CardClaim != 0 || world.Devices.Copies.Count != 0)
+                problems.Add("The record card is not blank.");
             if (world.Devices.Devices.Count != (loop.Devices?.Devices.Count ?? 0) || world.Devices.Recordings.Count != 0 || world.Devices.FlickerStartedAt.HasValue)
                 problems.Add("Invalid initial device state.");
             foreach (var device in world.Devices.Devices)

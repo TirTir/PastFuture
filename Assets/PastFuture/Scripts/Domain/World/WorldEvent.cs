@@ -81,6 +81,9 @@ namespace PastFuture.Domain.World
 
         /// <summary>Subject: the item; related: who received it (ADR-619).</summary>
         ItemSubmitted = 49,
+
+        /// <summary>Subject: the record card; related: the recorder that wrote it (ADR-623).</summary>
+        DeviceRecordCopied = 50,
     }
 
     /// <summary>

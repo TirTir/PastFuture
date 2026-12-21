@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using PastFuture.Domain.Abilities;
+using PastFuture.Domain.Devices;
 using PastFuture.Domain.Entities;
 using PastFuture.Domain.Items;
 using PastFuture.Domain.Knowledge;
@@ -23,15 +24,24 @@ namespace PastFuture.Domain.Investigation
     {
         public static WorldOperation InitializeDocument(DocumentDefinition document) => new InitializeDocumentOperation(document);
         public static WorldOperation Talk(EntityId protagonist, TestimonyDefinition testimony, float reach) => new TalkOperation(protagonist, testimony, reach);
-        public static WorldOperation Read(EntityId protagonist, DocumentDefinition document, float reach) => new ReadOperation(protagonist, document, reach);
+        public static WorldOperation Read(EntityId protagonist, DocumentDefinition document, float reach) =>
+            new ReadOperation(protagonist, document?.Item ?? throw new ArgumentNullException(nameof(document)), document.EvidenceId, reach);
+
+        /// <summary>Reads what a recorder wrote on the card (ADR-623): a device's record, not something the reader saw.</summary>
+        public static WorldOperation ReadCard(EntityId protagonist, RecordCardDefinition card, float reach) =>
+            new ReadOperation(protagonist, card?.Item ?? throw new ArgumentNullException(nameof(card)), null, reach);
         public static WorldOperation RecordSighting(EntityId protagonist, SightingDefinition sighting) => new SightingOperation(protagonist, sighting);
 
         /// <summary>Hands the held document over to the case's assessor, who reads it (ADR-619).</summary>
         public static WorldOperation Submit(EntityId protagonist, CaseDefinition definition, DocumentDefinition document, float reach) =>
-            new SubmitOperation(protagonist, definition, document ?? throw new ArgumentNullException(nameof(document)), reach);
+            new SubmitOperation(protagonist, definition, document?.Item ?? throw new ArgumentNullException(nameof(document)), document.EvidenceId, reach);
+
+        /// <summary>Hands the held record card over; a blank one is refused (ADR-623).</summary>
+        public static WorldOperation SubmitCard(EntityId protagonist, CaseDefinition definition, RecordCardDefinition card, float reach) =>
+            new SubmitOperation(protagonist, definition, card?.Item ?? throw new ArgumentNullException(nameof(card)), null, reach);
 
         /// <summary>Tells the case's assessor the testimony that the protagonist heard in this loop (ADR-619).</summary>
-        public static WorldOperation Report(EntityId protagonist, CaseDefinition definition, float reach) => new SubmitOperation(protagonist, definition, null, reach);
+        public static WorldOperation Report(EntityId protagonist, CaseDefinition definition, float reach) => new SubmitOperation(protagonist, definition, EntityId.None, null, reach);
 
         public static string SightingOccurrence(EntityId npc, int step, bool isPrivate) =>
             "Investigation.Sighting." + npc.Value.ToString(CultureInfo.InvariantCulture) + "." + step.ToString(CultureInfo.InvariantCulture)
@@ -95,6 +105,26 @@ namespace PastFuture.Domain.Investigation
             if (!world.Investigation.TryGetTestimony(definition.Assessor, out var verdict)) return !proven;
             return proven && world.KnowledgeSources.TryGetClaim(verdict.Claim, out var claim) && claim.Key == definition.VerdictKey && claim.Value == definition.VerdictText
                 && world.Knowledge.KnowsClaim(world.LoopState.Protagonist, verdict.Claim);
+        }
+
+        /// <summary>The claim an item carries now: a document's, or without an evidence id what the record card holds (ADR-623).</summary>
+        private static WorldRuleViolation FindContent(RuntimeWorldState world, EntityId item, string evidenceId, out ClaimRecord claim)
+        {
+            claim = null;
+            long id;
+            if (evidenceId == null)
+            {
+                if (world.Devices.Card != item) return WorldRuleViolation.InvalidInvestigation;
+                if (world.Devices.CardClaim == 0) return WorldRuleViolation.RecordCardBlank;
+                id = world.Devices.CardClaim;
+            }
+            else
+            {
+                if (!world.Investigation.TryGetDocument(item, out var record) || record.EvidenceId != evidenceId) return WorldRuleViolation.InvalidInvestigation;
+                id = record.Claim;
+            }
+
+            return world.KnowledgeSources.TryGetClaim(id, out claim) ? WorldRuleViolation.None : WorldRuleViolation.InvalidInvestigation;
         }
 
         private static float Horizontal(WorldPosition a, WorldPosition b)
@@ -185,32 +215,34 @@ namespace PastFuture.Domain.Investigation
         private sealed class ReadOperation : WorldOperation
         {
             private readonly EntityId _protagonist;
-            private readonly DocumentDefinition _document;
+            private readonly EntityId _item;
+            private readonly string _evidenceId;
             private readonly float _reach;
-            public ReadOperation(EntityId protagonist, DocumentDefinition document, float reach)
-            { _protagonist = protagonist; _document = document ?? throw new ArgumentNullException(nameof(document)); _reach = reach; }
+            public ReadOperation(EntityId protagonist, EntityId item, string evidenceId, float reach)
+            { _protagonist = protagonist; _item = item; _evidenceId = evidenceId; _reach = reach; }
             internal override WorldRuleViolation Apply(RuntimeWorldState world, WorldOperationContext context)
             {
                 var violation = CheckProtagonist(world, _protagonist);
                 if (violation != WorldRuleViolation.None) return violation;
-                if (!world.Investigation.TryGetDocument(_document.Item, out var record) || record.EvidenceId != _document.EvidenceId
-                    || !world.KnowledgeSources.TryGetClaim(record.Claim, out var claim) || !world.Items.TryGetPlacement(_document.Item, out var placement))
-                    return WorldRuleViolation.InvalidInvestigation;
+                if (!world.Items.TryGetPlacement(_item, out var placement)) return WorldRuleViolation.InvalidInvestigation;
                 if (!(placement.Kind == ItemPlacementKind.HeldBy && placement.Holder == _protagonist))
                 {
                     if (placement.Kind != ItemPlacementKind.InWorld || !TryGetPlayerPosition(world, _protagonist, out var player))
                         return WorldRuleViolation.InvestigationOutOfReach;
                     WorldPosition at;
-                    if (world.Items.TryGetSpatial(_document.Item, out var spatial)) at = spatial.Pose.Position;
+                    if (world.Items.TryGetSpatial(_item, out var spatial)) at = spatial.Pose.Position;
                     else
                     {
-                        var resting = world.Items.GetRestingPositionOrNull(_document.Item);
+                        var resting = world.Items.GetRestingPositionOrNull(_item);
                         if (!resting.HasValue) return WorldRuleViolation.InvestigationOutOfReach;
                         at = resting.Value;
                     }
                     if (!(player.DistanceTo(at) <= _reach)) return WorldRuleViolation.InvestigationOutOfReach;
                 }
-                ClaimOperations.LearnClaim(world, context, _protagonist, claim, KnowledgeChannel.Document, KnowledgeVerification.Reported);
+                violation = FindContent(world, _item, _evidenceId, out var claim);
+                if (violation != WorldRuleViolation.None) return violation;
+                ClaimOperations.LearnClaim(world, context, _protagonist, claim, KnowledgeChannel.Document,
+                    _evidenceId == null ? KnowledgeVerification.DeviceRecord : KnowledgeVerification.Reported);
                 return WorldRuleViolation.None;
             }
         }
@@ -224,10 +256,11 @@ namespace PastFuture.Domain.Investigation
         {
             private readonly EntityId _protagonist;
             private readonly CaseDefinition _case;
-            private readonly DocumentDefinition _document;
+            private readonly EntityId _item;
+            private readonly string _evidenceId;
             private readonly float _reach;
-            public SubmitOperation(EntityId protagonist, CaseDefinition definition, DocumentDefinition document, float reach)
-            { _protagonist = protagonist; _case = definition ?? throw new ArgumentNullException(nameof(definition)); _document = document; _reach = reach; }
+            public SubmitOperation(EntityId protagonist, CaseDefinition definition, EntityId item, string evidenceId, float reach)
+            { _protagonist = protagonist; _case = definition ?? throw new ArgumentNullException(nameof(definition)); _item = item; _evidenceId = evidenceId; _reach = reach; }
             internal override WorldRuleViolation Apply(RuntimeWorldState world, WorldOperationContext context)
             {
                 var violation = CheckProtagonist(world, _protagonist);
@@ -236,28 +269,27 @@ namespace PastFuture.Domain.Investigation
                 if (violation != WorldRuleViolation.None) return violation;
 
                 var store = world.Investigation;
-                long claimId;
-                if (_document != null)
+                ClaimRecord claim;
+                if (_item.IsValid)
                 {
-                    if (!store.TryGetDocument(_document.Item, out var record) || record.EvidenceId != _document.EvidenceId
-                        || !world.Items.TryGetPlacement(_document.Item, out var placement)) return WorldRuleViolation.InvalidInvestigation;
+                    if (!world.Items.TryGetPlacement(_item, out var placement)) return WorldRuleViolation.InvalidInvestigation;
                     if (placement.Kind != ItemPlacementKind.HeldBy || placement.Holder != _protagonist) return WorldRuleViolation.NotHolding;
-                    claimId = record.Claim;
-                    ItemOperations.HandOver(world, context, _document.Item, _case.Assessor);
+                    violation = FindContent(world, _item, _evidenceId, out claim);
+                    if (violation != WorldRuleViolation.None) return violation;
+                    ItemOperations.HandOver(world, context, _item, _case.Assessor);
                 }
                 else
                 {
                     if (!store.TryGetTestimony(_case.Witness, out var testimony) || !world.Knowledge.KnowsClaim(_protagonist, testimony.Claim))
                         return WorldRuleViolation.NoStatementToReport;
                     if (store.TryGetSubmission(testimony.Claim, out _)) return WorldRuleViolation.StatementAlreadyReported;
-                    claimId = testimony.Claim;
+                    if (!world.KnowledgeSources.TryGetClaim(testimony.Claim, out claim)) return WorldRuleViolation.InvalidInvestigation;
                 }
 
-                if (!world.KnowledgeSources.TryGetClaim(claimId, out var claim)) return WorldRuleViolation.InvalidInvestigation;
-                var submission = new SubmissionRecord(claimId, _case.Assessor, _document?.Item ?? EntityId.None, context.Time);
+                var submission = new SubmissionRecord(claim.Id, _case.Assessor, _item, context.Time);
                 store.Add(submission);
                 context.RecordUndo(() => store.Remove(submission));
-                ClaimOperations.LearnClaim(world, context, _case.Assessor, claim, _document != null ? KnowledgeChannel.Document : KnowledgeChannel.Communication, KnowledgeVerification.Reported);
+                ClaimOperations.LearnClaim(world, context, _case.Assessor, claim, _item.IsValid ? KnowledgeChannel.Document : KnowledgeChannel.Communication, KnowledgeVerification.Reported);
                 context.Emit(WorldEventType.InvestigationChanged, _case.Assessor, _protagonist);
 
                 if (CaseAssessment.Of(world.KnowledgeSources, store, _case).Outcome == CaseOutcome.Proven && !store.TryGetTestimony(_case.Assessor, out _))

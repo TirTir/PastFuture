@@ -26,7 +26,7 @@ namespace PastFuture.Application.Knowledge
         {
             if (!IsActive || IsChoosing || !_loop.Investigation.IsAssessor(npc) || distance > _loop.Investigation.Reach) return null;
             foreach (var held in _items.GetHeldItems(_loop.Protagonist))
-                if (_loop.Investigation.IsDocument(held)) return "[E] 자료 제출 · " + _loop.Investigation.Definition.FindDocument(held).Name + " (돌려받을 수 없음)";
+                if (_loop.Investigation.CanSubmit(held)) return "[E] 자료 제출 · " + _loop.Investigation.NameOf(held) + " (돌려받을 수 없음)";
             return _loop.Investigation.CanReport ? "[E] 들은 증언 알리기" : "[E] 판단 묻기";
         }
 
@@ -42,6 +42,10 @@ namespace PastFuture.Application.Knowledge
             var devices = _loop.Devices;
             if (!IsActive || IsChoosing) return null;
             if (devices.IsBreaker(device)) return !devices.IsWithinHandReach(device) ? null : devices.IsOn(device) ? "[E] 차단기 내리기" : "[E] 차단기 올리기";
+            // ADR-623: by hand, with any ability. It does not say whether there is anything new to copy.
+            if (devices.IsRecorder(device))
+                return !devices.IsWithinHandReach(device) ? null : !devices.IsPowered(device) ? "전원 없음"
+                    : devices.HoldsCard ? "[E] CCTV 최신 기록을 카드에 복사" : "기록 카드를 들고 있어야 복사할 수 있음";
             if (!devices.IsAvailable || !devices.IsWithinRange(device)) return null;
             if (!devices.IsPowered(device)) return "전원 없음";
             return devices.Definition.Find(device).Function == Domain.Devices.DeviceFunction.Camera ? "[F] CCTV 기록 읽기" : devices.IsOn(device) ? "[F] 조명 끄기" : "[F] 조명 켜기";

@@ -177,7 +177,7 @@ namespace PastFuture.Bootstrap
                     var region=SliceRegions.At(placement.Kind==ItemPlacementKind.HeldBy?player:pose.Position);
                     if(Policy.Get(region).Status!=RegionStatus.Active)continue;
                     var item=UnityEngine.GameObject.CreatePrimitive(UnityEngine.PrimitiveType.Cube);
-                    item.name=(_loop.Definition.Investigation?.FindDocument(d.Item)!=null?"Document_":_loop.Definition.Commerce?.FindProduct(d.Item)!=null?"Product_":"Choice_")+d.Item.Value;item.SetActive(false);SceneManager.MoveGameObjectToScene(item,_persistent);
+                    item.name=(_loop.Definition.Investigation?.FindDocument(d.Item)!=null?"Document_":_loop.Definition.Commerce?.FindProduct(d.Item)!=null?"Product_":_loop.Definition.Devices?.Card?.Item==d.Item?"Record_":"Choice_")+d.Item.Value;item.SetActive(false);SceneManager.MoveGameObjectToScene(item,_persistent);
                     item.transform.localScale=Vector(d.Size);
                     var body=item.AddComponent<UnityEngine.Rigidbody>();
                     _loop.World.Items.TryGetMass(d.Item,out var mass);body.mass=(float)mass.Kilograms;

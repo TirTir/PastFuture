@@ -10,7 +10,7 @@ using PastFuture.UnityAdapters.Entities;
 namespace PastFuture.Presentation.Player
 {
     /// <summary>
-    /// The player's devices (ADR-618): E moves the aimed-at breaker with any ability, F uses AB_005 on the aimed-at light or
+    /// The player's devices (ADR-618): E moves the aimed-at breaker, or copies a recording at the recorder (ADR-623), with any ability; F uses AB_005 on the aimed-at light or
     /// camera. Both are Commands decided by the loop. It also says what a device did and what a camera had recorded.
     /// </summary>
     [UnityEngine.DisallowMultipleComponent]
@@ -52,8 +52,8 @@ namespace PastFuture.Presentation.Player
             _flickering = devices.IsFlickering;
         }
 
-        /// <summary>E belongs to the aimed-at breaker in this frame: the item interaction leaves it alone.</summary>
-        public bool ClaimsInteract => TryGetTarget(out var device) && _devices.IsBreaker(device) && _devices.IsWithinHandReach(device);
+        /// <summary>E belongs to the aimed-at breaker or recorder in this frame: the item interaction leaves it alone.</summary>
+        public bool ClaimsInteract => TryGetTarget(out var device) && (_devices.IsBreaker(device) || _devices.IsRecorder(device)) && _devices.IsWithinHandReach(device);
 
         /// <summary>The device the player is aiming at; walls and things in front hide it.</summary>
         public bool TryGetTarget(out EntityId device)
@@ -93,6 +93,13 @@ namespace PastFuture.Presentation.Player
                     Submit(device, _devices.SwitchBreaker(_actor.EntityId, device));
                 }
             }
+            else if (_devices.IsRecorder(device))
+            {
+                if (_rig.InteractPressedThisFrame && _devices.IsWithinHandReach(device))
+                {
+                    Submit(device, _devices.CopyRecord(_actor.EntityId, device));
+                }
+            }
             else if (_rig.AbilityPressedThisFrame && _devices.IsAvailable)
             {
                 Submit(device, _devices.Use(_actor.EntityId, device));
@@ -125,6 +132,10 @@ namespace PastFuture.Presentation.Player
                 else if (_devices.IsBreaker(_used))
                 {
                     Notice(_devices.IsOn(_used) ? "차단기를 올렸습니다. 연결된 장치에 전원이 들어옵니다." : "차단기를 내렸습니다. 연결된 장치가 꺼집니다.");
+                }
+                else if (_devices.IsRecorder(_used))
+                {
+                    Notice("CCTV 최신 기록을 카드에 복사했습니다. [R]로 읽을 수 있습니다.");
                 }
                 else if (_devices.ReadCount == _read)
                 {
@@ -164,6 +175,7 @@ namespace PastFuture.Presentation.Player
             {
                 case WorldRuleViolation.DeviceWithoutPower: return "전원이 끊겨 반응이 없습니다.";
                 case WorldRuleViolation.NoRecordingToRead: return "새로 남은 기록이 없습니다.";
+                case WorldRuleViolation.NotHolding: return "기록 카드를 들고 있어야 복사할 수 있습니다.";
                 case WorldRuleViolation.DeviceOutOfReach: return "장치가 너무 멉니다.";
                 default: return "지금은 장치를 조작할 수 없습니다.";
             }

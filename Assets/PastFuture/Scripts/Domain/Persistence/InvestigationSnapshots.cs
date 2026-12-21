@@ -138,7 +138,8 @@ namespace PastFuture.Domain.Persistence
                     valid = valid && world.KnowledgeSources.TryGetClaim(s.Claim, out claim) && store.TryGetTestimony(claim.Speaker, out var testimony)
                         && testimony.Claim == s.Claim && Acquired(world, protagonist, s.Claim, out var heard) && heard <= s.At;
                 else
-                    valid = valid && submitted.Add(s.Item) && store.TryGetDocument(s.Item, out var document) && document.Claim == s.Claim
+                    valid = valid && submitted.Add(s.Item)
+                        && (store.TryGetDocument(s.Item, out var document) ? document.Claim == s.Claim : s.Item == world.Devices.Card && s.Claim == world.Devices.CardClaim)
                         && world.Items.TryGetPlacement(s.Item, out var placement) && placement.Equals(ItemPlacement.SubmittedTo(s.Recipient));
                 if (!valid) errors.Add($"Submission of claim {s.Claim} has no matching item, testimony or receipt.");
             }

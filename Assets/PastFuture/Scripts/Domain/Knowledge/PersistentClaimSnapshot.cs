@@ -26,14 +26,16 @@ namespace PastFuture.Domain.Knowledge
                     throw new ArgumentException("Broken persistent claim chain.");
             }
             var last = copy[copy.Count - 1];
+            // ADR-623: a recording read from the card is the camera's record; read with AB_005 it is the reader's own (ADR-618).
+            var fromCard = verification == KnowledgeVerification.DeviceRecord && channel == KnowledgeChannel.Document;
             if (acquiredAt < last.AssertedAt
                 || (verification == KnowledgeVerification.DirectObservation && (last.ObservationId == 0 || last.Speaker != owner || channel != KnowledgeChannel.Observation))
                 || (verification == KnowledgeVerification.Reported && !(last.ParentId > 0 ? channel == KnowledgeChannel.Communication
                     // ADR-605: someone else's root claim heard face to face (testimony) or read (document), never one's own or observed.
                     : last.ObservationId == 0 && last.Speaker != owner && (channel == KnowledgeChannel.Communication || channel == KnowledgeChannel.Document)))
-                || ((verification == KnowledgeVerification.Recalled || verification == KnowledgeVerification.Afterimage || verification == KnowledgeVerification.DeviceRecord) != (channel == KnowledgeChannel.Ability))
+                || ((verification == KnowledgeVerification.Recalled || verification == KnowledgeVerification.Afterimage || (verification == KnowledgeVerification.DeviceRecord && !fromCard)) != (channel == KnowledgeChannel.Ability))
                 || (verification == KnowledgeVerification.Recalled && (last.ObservationId > 0 || last.ParentId > 0 || last.Speaker == owner))
-                || ((verification == KnowledgeVerification.Unverified || verification == KnowledgeVerification.Afterimage || verification == KnowledgeVerification.DeviceRecord) && (last.ObservationId > 0 || last.ParentId > 0 || last.Speaker != owner)))
+                || ((verification == KnowledgeVerification.Unverified || verification == KnowledgeVerification.Afterimage || verification == KnowledgeVerification.DeviceRecord) && (last.ObservationId > 0 || last.ParentId > 0 || (last.Speaker != owner) != fromCard)))
                 throw new ArgumentException("Invalid persistent acquisition.");
             Owner = owner; Chain = copy.AsReadOnly(); Observation = observation; AcquiredAt = acquiredAt; Channel = channel; Verification = verification;
         }

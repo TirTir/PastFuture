@@ -107,7 +107,7 @@ namespace PastFuture.Application.Loops
             Witnesses = new WitnessService(Simulation, Definition.Perception);
             PlayerPoses = new PlayerPoseService(this);
             ItemSpatial = new ItemSpatialService(this);
-            Investigation = new PastFuture.Application.Investigation.InvestigationService(Simulation, Definition.Protagonist, Definition.Investigation);
+            Investigation = new PastFuture.Application.Investigation.InvestigationService(Simulation, Definition.Protagonist, Definition.Investigation, Definition.Devices);
             Commerce = new PastFuture.Application.Commerce.CommerceService(Simulation, Definition.Protagonist, Definition.Commerce);
         }
 

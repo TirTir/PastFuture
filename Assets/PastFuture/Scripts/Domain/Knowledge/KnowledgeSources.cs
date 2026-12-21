@@ -9,7 +9,7 @@ namespace PastFuture.Domain.Knowledge
     public enum KnowledgeTemporalScope { Historical = 1, CurrentLoop = 2, Predictive = 3 }
     /// <summary>Recalled (ADR-615): someone else's memory read with AB_004; not a fact and possibly incomplete.
     /// Afterimage (ADR-616): the past of a place seen with AB_003; not a present sighting.
-    /// DeviceRecord (ADR-618): what a camera recorded, read with AB_005; not seen by its reader.</summary>
+    /// DeviceRecord (ADR-618): what a camera recorded, read with AB_005 or from a record card (ADR-623); not seen by its reader.</summary>
     public enum KnowledgeVerification { Unverified = 1, DirectObservation = 2, Reported = 3, Recalled = 4, Afterimage = 5, DeviceRecord = 6 }
 
     /// <summary>A recorded first-person experience, not a lookup of hidden truth. Only self-arrival is implemented (ADR-594).</summary>

@@ -170,6 +170,7 @@ namespace PastFuture.Domain.Investigation
                 var authors = new HashSet<EntityId>();
                 foreach (var d in docs) if (@case.Contradicts(d.Item)) authors.Add(d.Author);
                 foreach (var item in @case.Contradicting) if (!items.Contains(item)) throw new ArgumentException("A case names an unknown document.");
+                foreach (var key in @case.ContradictingRecords) if (!keys.Add(key)) throw new ArgumentException("A record needs its own key.");
                 if (!npcs.Contains(@case.Witness) || npcs.Contains(@case.Assessor) || !keys.Add(@case.VerdictKey) || authors.Count < @case.RequiredSources)
                     throw new ArgumentException("Invalid case.");
             }

@@ -194,9 +194,30 @@ namespace PastFuture.Application.Knowledge
                     result.Add(new NotebookEvidence(document.Name, held ? NotebookEvidenceStatus.HeldNow
                         : current ? NotebookEvidenceStatus.ReadNotHeld : NotebookEvidenceStatus.RememberedOnly));
                 }
+                AddCard(result);
                 return result.AsReadOnly();
             }
         }
+        /// <summary>The record card once its content was read, now or in an earlier loop, or once it was handed over (ADR-623).</summary>
+        private void AddCard(List<NotebookEvidence> result)
+        {
+            var card = _loop.Investigation.Card;
+            if (card == null || !_loop.World.Items.TryGetPlacement(card.Item, out var placement)) return;
+            if (placement.Kind == PastFuture.Domain.Items.ItemPlacementKind.SubmittedTo)
+            {
+                result.Add(new NotebookEvidence(card.Name, NotebookEvidenceStatus.Submitted));
+                return;
+            }
+
+            // Only the card's content has the camera as its source: a recording read with AB_005 is the reader's own.
+            bool current = false, remembered = false;
+            foreach (var view in _knowledge.Reader.GetAll()) current |= view.Speaker == card.Camera;
+            foreach (var view in _knowledge.Past.GetAll()) remembered |= view.Speaker == card.Camera;
+            if (!current && !remembered) return;
+            result.Add(new NotebookEvidence(card.Name, !current ? NotebookEvidenceStatus.RememberedOnly
+                : placement.Equals(PastFuture.Domain.Items.ItemPlacement.HeldBy(Owner)) ? NotebookEvidenceStatus.HeldNow : NotebookEvidenceStatus.ReadNotHeld));
+        }
+
         /// <summary>This loop's case once something was submitted or told, else null: an untouched case is not announced.</summary>
         public NotebookCase Case
         {

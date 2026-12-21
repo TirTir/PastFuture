@@ -29,6 +29,8 @@ namespace PastFuture.Presentation.Player
         private ObserverKnowledgeReader _reader;
         private CommandId _pending;
         private KnowledgeKey _pendingKey;
+        private string _pendingName;
+        private bool _pendingCard;
         private bool _pendingTalk, _pendingAssessor;
 
         public bool IsInitialized => _investigation?.Definition != null;
@@ -84,12 +86,13 @@ namespace PastFuture.Presentation.Player
             if (_rig.InteractPressedThisFrame && TryGetTalkTarget(out var npc, out var distance) && distance <= _investigation.Reach)
             {
                 if (_investigation.IsAssessor(npc)) { Approach(); return; }
-                _pendingKey = _investigation.Definition.FindTestimony(npc).Key; _pendingTalk = true; _pendingAssessor = false;
+                _pendingKey = _investigation.Definition.FindTestimony(npc).Key; _pendingTalk = true; _pendingAssessor = false; _pendingCard = false;
                 Track(_investigation.Talk(npc));
             }
             else if (_rig.ReadPressedThisFrame && TryGetReadTarget(out var item, out _, out _))
             {
-                _pendingKey = _investigation.Definition.FindDocument(item).Key; _pendingTalk = false; _pendingAssessor = false;
+                if (!_investigation.TryGetContentKey(item, out _pendingKey)) { Show("아직 아무 기록도 없는 빈 카드입니다."); return; }
+                _pendingName = _investigation.NameOf(item); _pendingCard = _investigation.IsCard(item); _pendingTalk = false; _pendingAssessor = false;
                 Track(_investigation.Read(item));
             }
         }
@@ -99,7 +102,7 @@ namespace PastFuture.Presentation.Player
         {
             _pendingTalk = true; _pendingAssessor = true;
             foreach (var held in _items.GetHeldItems(_actor.EntityId))
-                if (_investigation.IsDocument(held)) { Track(_investigation.Submit(held)); return; }
+                if (_investigation.CanSubmit(held)) { Track(_investigation.Submit(held)); return; }
             if (_investigation.CanReport) Track(_investigation.Report());
             else Show(JudgementText());
         }
@@ -113,7 +116,7 @@ namespace PastFuture.Presentation.Player
             switch (_investigation.Assessment.Outcome)
             {
                 case CaseOutcome.Proven: return "입증됨 · " + _investigation.Definition.Case.VerdictText;
-                case CaseOutcome.Insufficient: return "근거 부족 · 조사원: \"증언과 어긋나는 자료가 서로 다른 사람에게서 "
+                case CaseOutcome.Insufficient: return "근거 부족 · 조사원: \"증언과 어긋나는 자료가 서로 다른 출처에서 "
                     + _investigation.Definition.Case.RequiredSources.ToString(System.Globalization.CultureInfo.InvariantCulture) + "개는 나와야 합니다.\"";
                 default: return "조사원: \"누가 무슨 말을 했는지 먼저 듣고 와서 알려 주세요.\"";
             }
@@ -135,8 +138,8 @@ namespace PastFuture.Presentation.Player
             if (receipt.IsCompleted)
             {
                 string learned = null;
-                foreach (var view in _reader.GetClaims(_pendingKey)) learned = view.Value;
-                Show(learned == null ? "새로 알게 된 것이 없습니다." : (_pendingTalk ? "" : _investigation.Definition.FindDocument(_pendingKey).Name + ": ") + learned);
+                foreach (var view in _reader.GetClaims(_pendingKey)) learned = _pendingCard ? RecordText(view) : view.Value;
+                Show(learned == null ? "새로 알게 된 것이 없습니다." : (_pendingTalk ? "" : _pendingName + ": ") + learned);
                 return;
             }
             switch (receipt.Violation)
@@ -145,6 +148,13 @@ namespace PastFuture.Presentation.Player
                 case WorldRuleViolation.TestimonyUnavailable: Show("대답이 없습니다."); break;
                 default: Show(_pendingTalk ? "지금은 말을 걸 수 없습니다." : "지금은 읽을 수 없습니다."); break;
             }
+        }
+
+        /// <summary>A device's record comes with its exact time (ADR-618, ADR-623).</summary>
+        private static string RecordText(KnownClaimView view)
+        {
+            var time = new Domain.Time.GameTime(view.OccurrenceTime);
+            return $"Day {time.Day} {time.Hour:00}:{time.Minute:00} · {view.Value}";
         }
 
         private void Show(string notice) { LastNotice = notice; NoticeSequence++; }

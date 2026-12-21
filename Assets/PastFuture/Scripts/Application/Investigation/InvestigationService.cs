@@ -2,6 +2,7 @@ using System;
 using PastFuture.Application.Commands;
 using PastFuture.Application.Simulation;
 using PastFuture.Domain.Commands;
+using PastFuture.Domain.Devices;
 using PastFuture.Domain.Entities;
 using PastFuture.Domain.Investigation;
 using PastFuture.Domain.Time;
@@ -64,9 +65,12 @@ namespace PastFuture.Application.Investigation
     {
         private readonly SimulationCoordinator _simulation;
         private readonly EntityId _protagonist;
+        private readonly DeviceNetworkDefinition _devices;
 
-        public InvestigationService(SimulationCoordinator simulation, EntityId protagonist, InvestigationDefinition definition)
+        public InvestigationService(SimulationCoordinator simulation, EntityId protagonist, InvestigationDefinition definition, DeviceNetworkDefinition devices = null)
         {
+            _devices = devices;
+            Card = definition == null ? null : devices?.Card;
             _simulation = simulation ?? throw new ArgumentNullException(nameof(simulation));
             _protagonist = protagonist;
             Definition = definition;
@@ -107,7 +111,26 @@ namespace PastFuture.Application.Investigation
         public InvestigationDefinition Definition { get; }
         public float Reach => Definition?.Reach ?? 0f;
         public bool CanTalkTo(EntityId npc) => Definition?.FindTestimony(npc) != null;
-        public bool IsDocument(EntityId item) => Definition?.FindDocument(item) != null;
+
+        /// <summary>The card a camera recording can be copied onto (ADR-623), or null.</summary>
+        public RecordCardDefinition Card { get; }
+
+        /// <summary>A paper or the record card, also while the card is blank.</summary>
+        public bool IsDocument(EntityId item) => Definition?.FindDocument(item) != null || IsCard(item);
+
+        /// <summary>It carries something that can be handed over: a blank card does not.</summary>
+        public bool CanSubmit(EntityId item) => Definition?.FindDocument(item) != null || (IsCard(item) && !IsCardBlank);
+        public bool IsCardBlank => DeviceOperations.CardContent(_simulation.World, _devices) == null;
+        public bool IsCard(EntityId item) => Card != null && Card.Item == item;
+        public string NameOf(EntityId item) => IsCard(item) ? Card.Name : Definition?.FindDocument(item)?.Name;
+
+        /// <summary>The key of what the item carries now; false for a blank card.</summary>
+        public bool TryGetContentKey(EntityId item, out Domain.Knowledge.KnowledgeKey key)
+        {
+            var document = Definition?.FindDocument(item);
+            key = document?.Key ?? (IsCard(item) ? DeviceOperations.CardContent(_simulation.World, _devices)?.Key : null) ?? default;
+            return key.IsValid;
+        }
 
         public bool IsAssessor(EntityId npc) => npc.IsValid && Definition?.Case?.Assessor == npc;
 
@@ -137,13 +160,15 @@ namespace PastFuture.Application.Investigation
                     break;
                 case ReadDocumentCommand read:
                     var document = Definition.FindDocument(read.Item);
-                    if (document == null) return CommandHandlerResult.Rejected(CommandRejection.InvalidPayload);
-                    operation = InvestigationOperations.Read(_protagonist, document, Definition.Reach);
+                    if (document == null && !IsCard(read.Item)) return CommandHandlerResult.Rejected(CommandRejection.InvalidPayload);
+                    operation = document != null ? InvestigationOperations.Read(_protagonist, document, Definition.Reach)
+                        : InvestigationOperations.ReadCard(_protagonist, Card, Definition.Reach);
                     break;
                 case SubmitDocumentCommand submit:
                     var submitted = Definition.FindDocument(submit.Item);
-                    if (submitted == null || Definition.Case == null) return CommandHandlerResult.Rejected(CommandRejection.InvalidPayload);
-                    operation = InvestigationOperations.Submit(_protagonist, Definition.Case, submitted, Definition.Reach);
+                    if ((submitted == null && !IsCard(submit.Item)) || Definition.Case == null) return CommandHandlerResult.Rejected(CommandRejection.InvalidPayload);
+                    operation = submitted != null ? InvestigationOperations.Submit(_protagonist, Definition.Case, submitted, Definition.Reach)
+                        : InvestigationOperations.SubmitCard(_protagonist, Definition.Case, Card, Definition.Reach);
                     break;
                 case ReportTestimonyCommand _:
                     if (Definition.Case == null) return CommandHandlerResult.Rejected(CommandRejection.InvalidPayload);
