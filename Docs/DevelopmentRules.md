@@ -576,7 +576,17 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 땅에 섰는지는 `PlayerMotor.IsGrounded`로 본다. 점프 중 `CharacterController.isGrounded`는 모서리에 스쳐도 참이 된다.
 - 몸의 움직임 검사는 `Time.captureDeltaTime`으로 프레임 수를 고정하고 여러 값으로 실행한다. batchmode의 빠른 프레임에서만 통과하는 경우가 있었다.
 - 가구 높이를 정할 때 바닥에서 오를 수 있는 한계가 0.55 m임을 고려한다. 높이를 바꾸면 0.5 m 벤치와 0.75 m 책상 검사를 함께 확인한다.
-- 저장 버전은 7.43절과 같다.
+- 점프는 저장 버전을 바꾸지 않았다(현행 버전은 7.46절).
+
+## 7.46 CCTV 기록 카드 (ADR-623)
+
+- 제출할 수 있는 것은 실제 물건뿐이다. AB_005로 읽어 안 것은 여전히 낼 수 없다. 기록물은 `RecordCardDefinition`의 카드 하나이고, 세계 생성 때 빈 카드로 등록한다. 실행 중에 물건을 새로 만들지 않는다.
+- 카드에 담긴 claim의 `Speaker`는 사람이 아니라 **CCTV의 EntityId**다. 그래서 판단 규칙이 CCTV를 출처 1개로 센다. Speaker가 장치인 claim은 `DeviceStore.Copies`에 있는 것만 유효하다.
+- 같은 `DeviceRecord`라도 AB_005로 읽은 것은 Ability 경로·Speaker가 본인이고, 카드에서 읽은 것은 Document 경로·Speaker가 CCTV다. 둘은 Key와 Value가 같아 보드에서 겹치는 정보로 나온다. 둘을 구분할 때 Key를 쓰지 않는다.
+- 복사는 AB_005의 “읽음”을 바꾸지 않고 아무에게도 내용을 가르치지 않는다. 더 오래된 기록으로 되돌릴 수 없다.
+- 덮어쓴 기록도 `Copies`에 남긴다. 이미 읽은 사람의 지식이 그 claim을 가리키기 때문이다.
+- 사건에 쓸 기록은 `CaseDefinition.ContradictingRecords`에 Key로 적는다. 카드에 담길 수 없는 기록을 적으면 LoopDefinition이 거부한다.
+- 저장은 세계 **v23**·Main **v18**이다. 세션 v6·simulation v2·file format v1은 그대로다. 이전 세계 v1~v22와 Main v17 이하는 변환 없이 거부하고 파일은 지우지 않는다(사용자 승인).
 
 ## 8. Windows 빌드 (ADR-571)
 

@@ -1,7 +1,7 @@
 # Past, Future — 진행 현황
 
-- 갱신: 2026-12-18
-- 현재 단계: 로드맵 17 핵심 게임플레이 프로토타입 / **M0 개발 환경 종료** (실제 Windows 실행은 이월, 2026-11-26 사용자 결정) → **M1 1인칭 기본** (자동 검증 완료, 직접 플레이 확인 대기) → **M2 TimeLoop Core (진행 중, 2026-12-04 사용자 지시로 M1 종료 전에 시작. 8단계까지 자동 테스트 완료, 염력 조작감·회차 키·F5/F8 직접 확인 대기)** → **M3 Causal Simulation** (8단계 자동 검증 완료, 직접 플레이 확인 대기) → **M4 Vertical Slice (진행 중, 2026-12-09 시작. 1~8단계 자동 검증 완료, 직접 플레이·QG_007 확인 대기)** → 로드맵 18 **M5 능력·추리 확장 (1~14단계 자동 검증 완료, 진행 중)**
+- 갱신: 2026-12-21
+- 현재 단계: 로드맵 17 핵심 게임플레이 프로토타입 / **M0 개발 환경 종료** (실제 Windows 실행은 이월, 2026-11-26 사용자 결정) → **M1 1인칭 기본** (자동 검증 완료, 직접 플레이 확인 대기) → **M2 TimeLoop Core (진행 중, 2026-12-04 사용자 지시로 M1 종료 전에 시작. 8단계까지 자동 테스트 완료, 염력 조작감·회차 키·F5/F8 직접 확인 대기)** → **M3 Causal Simulation** (8단계 자동 검증 완료, 직접 플레이 확인 대기) → **M4 Vertical Slice (진행 중, 2026-12-09 시작. 1~8단계 자동 검증 완료, 직접 플레이·QG_007 확인 대기)** → 로드맵 18 **M5 능력·추리 확장 (1~15단계 자동 검증 완료, 진행 중)**
 - 규칙: 실제 실행 근거(명령, 결과, 커밋)가 있는 항목만 완료로 적는다. 근거가 없으면 NotRun 또는 미확인이다.
 - **M3 1단계 NPC 기본 일과**: 2026-12-07 범위 승인 후 논리 이동·활동·저장·회차 격리·예측 연결의 자동 검증 완료(43452b5, ADR-593). M1·M2 직접 플레이 확인은 계속 대기한다.
 - **M3 2단계 지식·정보 전달**: 2026-12-07~08 관찰·주장·출처, 전송/전달/읽기, 관찰자 범위, 저장·계승·예측 격리의 자동 검증 완료(43452b5, ADR-594). UI·목격·신뢰도·대화 AI는 이후이다.
@@ -32,9 +32,10 @@
 - **M5 9단계 AB_006 투명화**: 2026-12-17 사용자가 범위(혼자일 때의 행동 관찰, 움직이면 발소리로 들킴, 이전 저장 미지원)를 고른 뒤 구현했다(c1227b5, [ADR-617](ADR/ADR-617.md)). 커튼 선택·첫 투명화·F로 켜고 끄기·발소리·충돌 유지·혼자일 때의 행동 목격·화면 테두리·F5/F8·회차 계승을 연결했다. 전체 EditMode 1103/1103·PlayMode 140/140·headless 861/861 통과, 결함 주입 23종·8종 검출 후 복원했다. 실제 조작감·한글/IME·Player 빌드·Windows는 NotRun이다. 당시 세계 v20·Main v14, 세션 v6이었다.
 - **M5 10단계 AB_005 전자기기 제어**: 2026-12-17 사용자가 범위(조명 + CCTV 기록, 손으로 내리는 차단기 포함, 이전 저장 미지원)를 고른 뒤 구현했다(a27284d, [ADR-618](ADR/ADR-618.md)). 모니터 선택·조명 깜박임·F로 조명 전환과 CCTV 읽기·E로 차단기 조작·정전 중 미기록·노트의 “CCTV 기록” 구분·F5/F8·회차 계승을 연결했다. 시작 방의 9개 능력을 모두 고를 수 있다. 전체 EditMode 1157/1157·PlayMode 142/142·headless 910/910 통과, 결함 주입 28종·10종 검출 후 복원했다. 실제 조작감·한글/IME·Player 빌드·Windows는 NotRun이다. 당시 세계 v21·Main v15, 세션 v6이었다.
 - **M5 11단계 자료 제출과 입증**: 2026-12-17 사용자가 범위(자료 제출과 입증, 서로 다른 출처 2개, 이전 저장 미지원)를 고른 뒤 구현했다(d48d4c2, [ADR-619](ADR/ADR-619.md)). 골목의 테스트 조사원에게 E로 실제 자료 제출·들은 증언 알리기·판단 묻기, 점원의 기록장, 노트의 제출·판단 표시, F5/F8·회차 초기화를 연결했다. 능력 없이 입증되지만, 당시에는 쪽지와 기록장이 모두 필요했다. 전체 EditMode 1201/1201·PlayMode 144/144·headless 953/953 통과, 결함 주입 31종·11종 검출 후 복원했다. 실제 조작감·한글/IME·Player 빌드·Windows는 NotRun이다. 당시 세계 v22·Main v16, 세션 v6이었다.
-- **M5 12단계 대체 자료**: 2026-12-17 사용자가 대체 경로(세 번째 자료 추가)와 이전 저장 미지원을 고른 뒤 구현했다(6b939b6, [ADR-620](ADR/ADR-620.md)). 골목 북쪽 벤치의 테스트 행인의 메모를 더해, 쪽지·기록장·메모 중 하나를 놓쳐도 나머지 둘로 입증할 수 있다. 전체 EditMode 1213/1213·PlayMode 145/145·headless 965/965 통과, 결함 주입 13종·3종 검출 후 복원했다. 실제 조작감·한글/IME·Player 빌드·Windows는 NotRun이다. 현재 세계 v22·Main v17, 세션 v6이며 Main v16 이하의 저장은 미지원이다.
+- **M5 12단계 대체 자료**: 2026-12-17 사용자가 대체 경로(세 번째 자료 추가)와 이전 저장 미지원을 고른 뒤 구현했다(6b939b6, [ADR-620](ADR/ADR-620.md)). 골목 북쪽 벤치의 테스트 행인의 메모를 더해, 쪽지·기록장·메모 중 하나를 놓쳐도 나머지 둘로 입증할 수 있다. 전체 EditMode 1213/1213·PlayMode 145/145·headless 965/965 통과, 결함 주입 13종·3종 검출 후 복원했다. 실제 조작감·한글/IME·Player 빌드·Windows는 NotRun이다. 당시 세계 v22·Main v17, 세션 v6이었다.
 - **M5 13단계 추리 보드**: 2026-12-17 사용자가 “추리 보드 UI”를 고른 뒤 구현했다(5831bc3, [ADR-621](ADR/ADR-621.md)). J 노트에서 아는 정보를 4개까지 나란히 놓고 출처·얻은 방법·때를 비교하고, 그 카드로 가설을 만들거나 만든 가설을 다시 펼친다. 정답이나 모순은 알려 주지 않는다. 전체 EditMode 1227/1227·PlayMode 146/146·headless 979/979 통과, 결함 주입 20종·11종 검출 후 복원했다. 저장 형식과 콘텐츠 버전은 그대로다. 실제 조작감·한글/IME·Player 빌드·Windows는 NotRun이다.
 - **M5 14단계 점프**: 2026-12-17 사용자가 “점프”를 고른 뒤 구현했다(7a17ba6, [ADR-622](ADR/ADR-622.md)). Space로 땅에서 한 번 0.55 m를 뛴다. 노트·능력 선택·재시작 확인 중에는 뛰지 않고, 공중 저장은 불러온 뒤 이어진다. 전체 EditMode 1233/1233·PlayMode 165/165·headless 979/979 통과, 결함 주입 18종 중 17종 검출 후 복원했다. 저장 형식과 콘텐츠 버전은 그대로다. 실제 조작감·Player 빌드·Windows는 NotRun이다.
+- **M5 15단계 CCTV 기록 카드**: 2026-12-21 사용자가 범위안의 추천안을 고른 뒤 구현했다(da81f1a, [ADR-623](ADR/ADR-623.md)). 골목의 빈 카드를 들고 녹화기에 E로 최신 CCTV 기록을 복사하고, R로 읽고, 조사원에게 제출한다. CCTV를 출처 1개로 세므로 자료 둘을 놓쳐도 남은 하나와 카드로 입증할 수 있다. 능력은 필요 없다. 전체 EditMode 1288/1288·PlayMode 167/167·headless 1033/1033 통과, 결함 주입 28종·4종 검출 후 복원했다. 실제 조작감·한글/IME·Player 빌드·Windows는 NotRun이다. 현재 세계 v23·Main v18, 세션 v6이며 이전 저장은 미지원이다.
 
 ## 1. 확인된 개발 환경 (2026-11-24~25 실측)
 
@@ -67,6 +68,8 @@
 | Windows 경로 확인 | Mac 범위 완료, 실제 실행 이월 | 커밋 7646731, ADR-571. Mac에서 Windows Mono Development Build 성공 (프로젝트 사본, exit 0, errors 0, PE32+ x86-64). 2026-11-26 원래 프로젝트 Editor에서 `PastFuture.Editor.dll` 재컴파일 성공 (`BuildWindows.cs` 포함, CS 오류·경고 0건). 실제 Windows 실행(UNITY_T049)은 Windows 장비가 없어 NotRun, 장비 확보 때까지 이월 (2026-11-26 사용자 결정) |
 
 ## 3. 테스트 실행 기록
+
+2026-12-21 M5 15단계는 **EditMode 1288/1288·PlayMode 167/167·headless 1033/1033** 통과했다. failed/skipped 0·C# 경고/오류 0이다. PlayMode는 두 부분으로 나눠 실행했다. 첫 전체 실행의 실패 1건(기존 개수 기대값)과 근거는 [ADR-623](ADR/ADR-623.md)에 있다.
 
 2026-12-18 M5 14단계는 **EditMode 1233/1233·PlayMode 165/165·headless 979/979** 통과했다. failed/skipped 0·C# 경고/오류 0이다. 첫 구현이 전체 검사를 통과한 뒤 찾은 모서리 버그와 근거는 [ADR-622](ADR/ADR-622.md)에 있다.
 
@@ -362,6 +365,7 @@ M4의 기술 검증은 Main의 두 지역, 테스트용 주민·점원·행인 3
 | 12. 쪽지·기록장·메모 중 둘로 입증하는 대체 자료 | 자동 검증 완료 (6b939b6) | [ADR-620](ADR/ADR-620.md) Validated. 공유 12개·PlayMode 1개, 전체 EditMode 1213/1213·PlayMode 145/145·headless 965/965. 결함 주입 13종·3종 검출 후 복원. Main v17, 세계 v22·세션 v6·simulation v2·file format v1 유지 |
 | 13. 노트의 추리 보드: 카드 비교·겹치는 출처 안내·가설 연결 | 자동 검증 완료 (5831bc3) | [ADR-621](ADR/ADR-621.md) Validated. 공유 14개·PlayMode 1개, 전체 EditMode 1227/1227·PlayMode 146/146·headless 979/979. 결함 주입 20종·11종 검출 후 복원. 저장 버전 변경 없음 |
 | 14. Space 점프·모서리 처리·화면별 차단·공중 저장 | 자동 검증 완료 (7a17ba6) | [ADR-622](ADR/ADR-622.md) Validated. EditMode 6개·PlayMode 19개, 전체 EditMode 1233/1233·PlayMode 165/165·headless 979/979. 결함 주입 18종 중 17종 검출 후 복원. 저장 버전 변경 없음 |
+| 15. CCTV 기록 카드: 녹화기 복사·읽기·제출·출처 판단 | 자동 검증 완료 (da81f1a) | [ADR-623](ADR/ADR-623.md) Validated. 공유 54개·PlayMode 2개, 전체 EditMode 1288/1288·PlayMode 167/167·headless 1033/1033. 결함 주입 28종·4종 검출 후 복원. 세계 v23·Main v18, 세션 v6·simulation v2·file format v1 유지 |
 
 검증은 원본 Editor가 열려 있어 Unity를 `/private/tmp/pastfuture-m5-step1/engine` 사본에서 실행했다. 기준 EditMode 767/767·headless 524/524, 최종 세 검사는 exit 0·실패/건너뜀/inconclusive 0·C# 경고/오류 0이다. 로그는 `TestResults/m5-step1-{baseline-,}editmode.*`, `m5-step1-playmode.*`, headless `m5-step1-{baseline-headless,headless2}.trx`, 결함 주입 `TestResults/m5-step1-negative/`이다. 새 24개는 같은 소스를 Unity/headless에서 실행하며 Handover ID 없는 관찰 경계 검사와 의미가 맞는 LOOP_T050·SAVE_T019·T_015를 구분했다. Main 목격의 07:11:01 시각은 실제 진행 결과와 대조했다. 중간 컴파일 실패·NUnit 호환 처리·URP 사본 자동 갱신과 복원 근거는 ADR-609에 있다.
 
@@ -456,6 +460,8 @@ M4의 기술 검증은 Main의 두 지역, 테스트용 주민·점원·행인 3
 | 5831bc3 | M5 13단계: 노트의 추리 보드, 저장 버전 변경 없음 (ADR-621) |
 | 275f29b | ADR-621, M5 13단계 기록과 직접 확인표 |
 | 7a17ba6 | M5 14단계: Space 점프, 저장 버전 변경 없음 (ADR-622) |
+| e536dac | ADR-622, M5 14단계 기록과 직접 확인표 |
+| da81f1a | M5 15단계: CCTV 기록 카드와 녹화기, 세계 v23·Main v18 (ADR-623) |
 
 ## 6. 이번 단계에서 정한 사항
 
@@ -463,7 +469,7 @@ ADR-563~571 ([ADR/README.md](ADR/README.md)).
 
 ## 7. 미결정 / 다음 작업
 
-- M5 다음 개발: 9개 능력(ADR-618)에 이어 [ADR-619](ADR/ADR-619.md) 11단계 자료 제출과 입증(d48d4c2), [ADR-620](ADR/ADR-620.md) 12단계 대체 자료(6b939b6), [ADR-621](ADR/ADR-621.md) 13단계 추리 보드(5831bc3), [ADR-622](ADR/ADR-622.md) 14단계 점프(7a17ba6)까지 구현했다. [점프 확인표](M5JumpPlaytest.md)·[추리 보드 확인표](M5InvestigationBoardPlaytest.md)·[자료 제출 확인표](M5EvidenceSubmissionPlaytest.md)·[전자기기 확인표](M5TechnokinesisPlaytest.md)·[투명화 확인표](M5InvisibilityPlaytest.md)·[과거 관찰 확인표](M5RetrocognitionPlaytest.md)·[기억 탐색 확인표](M5MemoryReadingPlaytest.md)·[투시 확인표](M5XRayVisionPlaytest.md)·[시간 조작 확인표](M5TimeControlPlaytest.md)·[바람 직접 확인표](M5AerokinesisPlaytest.md)와 [예지 확인표](M5PrecognitionPlaytest.md)의 조작감·한글 표시 결과를 반영한다. 다음 범위는 정하지 않았다. 현재 저장은 세계 v22·세션 v6·Main v17이며 Main v16 이하·이전 세계 v1~v21·세션 v1~v5는 미지원이다.
+- M5 다음 개발: 9개 능력(ADR-618)에 이어 [ADR-619](ADR/ADR-619.md) 11단계 자료 제출과 입증(d48d4c2), [ADR-620](ADR/ADR-620.md) 12단계 대체 자료(6b939b6), [ADR-621](ADR/ADR-621.md) 13단계 추리 보드(5831bc3), [ADR-622](ADR/ADR-622.md) 14단계 점프(7a17ba6), [ADR-623](ADR/ADR-623.md) 15단계 CCTV 기록 카드(da81f1a)까지 구현했다. [점프 확인표](M5JumpPlaytest.md)·[추리 보드 확인표](M5InvestigationBoardPlaytest.md)·[자료 제출 확인표](M5EvidenceSubmissionPlaytest.md)·[전자기기 확인표](M5TechnokinesisPlaytest.md)·[투명화 확인표](M5InvisibilityPlaytest.md)·[과거 관찰 확인표](M5RetrocognitionPlaytest.md)·[기억 탐색 확인표](M5MemoryReadingPlaytest.md)·[투시 확인표](M5XRayVisionPlaytest.md)·[시간 조작 확인표](M5TimeControlPlaytest.md)·[바람 직접 확인표](M5AerokinesisPlaytest.md)와 [예지 확인표](M5PrecognitionPlaytest.md)의 조작감·한글 표시 결과를 반영한다. 다음 범위는 정하지 않았다. 현재 저장은 세계 v23·세션 v6·Main v18이며 Main v17 이하·이전 세계 v1~v22·세션 v1~v5는 미지원이다.
 - M4 8단계 직접 확인(사용자): 2026-12-14 “점프가 안되네 근데 만족스러워”라는 만족 피드백을 받았다. [기록표](M4Playtest.md)의 첫 5·15·30분 관찰과 개별 재현 결과는 미확인이다. 사고 지점이나 단서를 알려 준 재현 결과는 자발적인 선택과 구분한다. 사망 후 새로 시도한 행동, 이전 기록을 활용한 이유, 생존 뒤 스스로 정한 목표를 기록한다. QG_007은 판단 보류이며 참가 규모와 합격률은 미정이다. M4 종료와 후속 범위는 나머지 결과 확인 뒤 결정한다.
 - M4 8단계의 게임 코드와 저장 형식은 7단계(c574af1, [ADR-607](ADR/ADR-607.md))와 같다. 당시 세계 v13·세션 v5·Main v7이었다. 정식 EVT_010·END_001~012·수면/시간 건너뛰기·신고·서점·회사는 아직 없다.
 - M4 7단계 직접 확인(사용자): Bootstrap Play → 연필꽂이 선택 → F4(시계 1,200배, Day 2 18:55에 자동 정지, Console `[PastFuture.Debug]` 로그) → (가) 골목 남쪽 끝 (0, -32) 근처 반경 3 m 안에 서서 19:00 → 사망·회차 002가 시작 방에서 시작, J 노트 "기록" 탭에 "테스트 사고로 사망 · 회차 001 · Day 2 19:00" / (나) 지점 밖(방 등)에서 19:00 → HUD "기록: 테스트 사고 시각을 살아서 넘김", 회차 유지, Day 3 07:05 이후 점원 출근·다시 근무 가능. F4 중 J·F5를 누르면 원래 배율로 돌아오는지.
