@@ -1,7 +1,7 @@
 # Past, Future — 진행 현황
 
 - 갱신: 2026-12-22
-- 현재 단계: 로드맵 17 핵심 게임플레이 프로토타입 / **M0 개발 환경 종료** (실제 Windows 실행은 이월, 2026-11-26 사용자 결정) → **M1 1인칭 기본** (자동 검증 완료, 직접 플레이 확인 대기) → **M2 TimeLoop Core (진행 중, 2026-12-04 사용자 지시로 M1 종료 전에 시작. 8단계까지 자동 테스트 완료, 염력 조작감·회차 키·F5/F8 직접 확인 대기)** → **M3 Causal Simulation** (8단계 자동 검증 완료, 직접 플레이 확인 대기) → **M4 Vertical Slice (진행 중, 2026-12-09 시작. 1~8단계 자동 검증 완료, 직접 플레이·QG_007 확인 대기)** → 로드맵 18 **M5 능력·추리 확장 (1~17단계 자동 검증 완료, 진행 중)**
+- 현재 단계: 로드맵 17 핵심 게임플레이 프로토타입 / **M0 개발 환경 종료** (실제 Windows 실행은 이월, 2026-11-26 사용자 결정) → **M1 1인칭 기본** (자동 검증 완료, 직접 플레이 확인 대기) → **M2 TimeLoop Core (진행 중, 2026-12-04 사용자 지시로 M1 종료 전에 시작. 8단계까지 자동 테스트 완료, 염력 조작감·회차 키·F5/F8 직접 확인 대기)** → **M3 Causal Simulation** (8단계 자동 검증 완료, 직접 플레이 확인 대기) → **M4 Vertical Slice (진행 중, 2026-12-09 시작. 1~8단계 자동 검증 완료, 직접 플레이·QG_007 확인 대기)** → 로드맵 18 **M5 능력·추리 확장 (1~17단계 자동 검증 완료, 직접 플레이 확인 전까지 종료 보류, ADR-626)**
 - 규칙: 실제 실행 근거(명령, 결과, 커밋)가 있는 항목만 완료로 적는다. 근거가 없으면 NotRun 또는 미확인이다.
 - **M3 1단계 NPC 기본 일과**: 2026-12-07 범위 승인 후 논리 이동·활동·저장·회차 격리·예측 연결의 자동 검증 완료(43452b5, ADR-593). M1·M2 직접 플레이 확인은 계속 대기한다.
 - **M3 2단계 지식·정보 전달**: 2026-12-07~08 관찰·주장·출처, 전송/전달/읽기, 관찰자 범위, 저장·계승·예측 격리의 자동 검증 완료(43452b5, ADR-594). UI·목격·신뢰도·대화 AI는 이후이다.
@@ -38,6 +38,7 @@
 - **M5 15단계 CCTV 기록 카드**: 2026-12-21 사용자가 범위안의 추천안을 고른 뒤 구현했다(da81f1a, [ADR-623](ADR/ADR-623.md)). 골목의 빈 카드를 들고 녹화기에 E로 최신 CCTV 기록을 복사하고, R로 읽고, 조사원에게 제출한다. CCTV를 출처 1개로 세므로 자료 둘을 놓쳐도 남은 하나와 카드로 입증할 수 있다. 능력은 필요 없다. 전체 EditMode 1288/1288·PlayMode 167/167·headless 1033/1033 통과, 결함 주입 28종·4종 검출 후 복원했다. 실제 조작감·한글/IME·Player 빌드·Windows는 NotRun이다. 당시 세계 v23·Main v18, 세션 v6이었다.
 - **M5 16단계 전해 들은 증언**: 2026-12-21 사용자가 범위안을 승인한 뒤 구현했다(2c93c20, [ADR-624](ADR/ADR-624.md)). 주민은 Day 1 12:00부터 대답하지 않고, 07:33에 같은 말을 들은 테스트 행인이 E로 옮겨 준다. 조사원은 이를 비교할 증언으로 받지만 자료 출처로 세지 않는다. 화면에는 전해 들은 말이라고 표시한다. 전체 EditMode 1319/1319·PlayMode 168/168·headless 1063/1063 통과, 결함 주입 27종·2종 검출 후 복원했다. 실제 조작감·한글/IME·Player 빌드·Windows는 NotRun이다. 현재 세계 v24·Main v19, 세션 v6이며 이전 저장은 미지원이다.
 - **M5 17단계 9개 능력 공통 계약·일반 조사 경로**: 2026-12-22 사용자가 권장안(“권장안대로 진행”)을 승인한 뒤 검사를 더했다(7ba9dde, [ADR-625](ADR/ADR-625.md)). 9개 능력 모두 같은 틀로 선택·초기 효과 1회·다른 능력 거부(9×8)·선택 전 거부·1회 사용 기록·저장/불러오기·다음 회차 초기화를 확인하고, 9개 선택 각각에서 능력을 쓰지 않고 증언·전해 들은 말·CCTV 카드의 세 경로로 입증한다. cost·cooldown·interrupt는 원문에 공통 정의가 없어 Blocked다. 게임 코드·저장 형식은 바꾸지 않았고 제품 결함은 나오지 않았다. 전체 EditMode 1448/1448·PlayMode 170/170·headless 1192/1192 통과, 결함 주입 headless 7종·PlayMode 1종 검출 후 복원했다. 직접 플레이는 NotRun이다.
+- **M5 종료 판단**: 2026-12-22 사용자 “M5 종료 기록 진행”으로 [ADR-626](ADR/ADR-626.md)을 기록했다. Handover M5 완료 기준(능력별 계약, 일반 조사 경로, 증거/주장/입증 구분)은 원문이 허용하는 범위에서 자동 검증을 마쳤다. 직접 플레이 확인표 11개가 모두 NotRun이고 QG_007도 판단 보류라 M5 종료는 보류한다. 정식 E_001~035·M_001~007과 능력 공통 cost·cooldown·interrupt는 원문 상세가 없어 범위 밖(M7 또는 새 ADR)이다. 코드·저장 형식 변경과 테스트 실행은 없다.
 
 ## 1. 확인된 개발 환경 (2026-11-24~25 실측)
 
@@ -374,6 +375,7 @@ M4의 기술 검증은 Main의 두 지역, 테스트용 주민·점원·행인 3
 | 15. CCTV 기록 카드: 녹화기 복사·읽기·제출·출처 판단 | 자동 검증 완료 (da81f1a) | [ADR-623](ADR/ADR-623.md) Validated. 공유 54개·PlayMode 2개, 전체 EditMode 1288/1288·PlayMode 167/167·headless 1033/1033. 결함 주입 28종·4종 검출 후 복원. 세계 v23·Main v18, 세션 v6·simulation v2·file format v1 유지 |
 | 16. 전해 들은 증언: 정오부터 침묵·이웃에게 전달·출처 표시·판단 | 자동 검증 완료 (2c93c20) | [ADR-624](ADR/ADR-624.md) Validated. 공유 30개·PlayMode 1개, 전체 EditMode 1319/1319·PlayMode 168/168·headless 1063/1063. 결함 주입 27종·2종 검출 후 복원. 세계 v24·Main v19, 세션 v6·simulation v2·file format v1 유지 |
 | 17. 9개 능력 공통 계약·능력 없이 푸는 조사 경로 | 자동 검증 완료 (7ba9dde) | [ADR-625](ADR/ADR-625.md) Validated. 공유 129개·PlayMode 2개, 전체 EditMode 1448/1448·PlayMode 170/170·headless 1192/1192. 결함 주입 headless 7종(1종은 보강 후 검출)·PlayMode 1종 검출 후 복원. 저장 버전 변경 없음 |
+| 종료 판단 | 자동 검증 완료, 종료 보류 (직접 플레이 확인표 11개 NotRun·QG_007 판단 보류) | [ADR-626](ADR/ADR-626.md) Accepted. Handover M5 항목별 근거 표. 문서 결정만, 테스트 실행 없음 |
 
 검증은 원본 Editor가 열려 있어 Unity를 `/private/tmp/pastfuture-m5-step1/engine` 사본에서 실행했다. 기준 EditMode 767/767·headless 524/524, 최종 세 검사는 exit 0·실패/건너뜀/inconclusive 0·C# 경고/오류 0이다. 로그는 `TestResults/m5-step1-{baseline-,}editmode.*`, `m5-step1-playmode.*`, headless `m5-step1-{baseline-headless,headless2}.trx`, 결함 주입 `TestResults/m5-step1-negative/`이다. 새 24개는 같은 소스를 Unity/headless에서 실행하며 Handover ID 없는 관찰 경계 검사와 의미가 맞는 LOOP_T050·SAVE_T019·T_015를 구분했다. Main 목격의 07:11:01 시각은 실제 진행 결과와 대조했다. 중간 컴파일 실패·NUnit 호환 처리·URP 사본 자동 갱신과 복원 근거는 ADR-609에 있다.
 
@@ -474,6 +476,7 @@ M4의 기술 검증은 Main의 두 지역, 테스트용 주민·점원·행인 3
 | 2c93c20 | M5 16단계: 전해 들은 증언(이웃에게 전달), 세계 v24·Main v19 (ADR-624) |
 | 6bef62c | ADR-624, M5 16단계 기록과 직접 확인표 |
 | 7ba9dde | M5 17단계: 9개 능력 공통 계약과 능력 없이 푸는 조사 경로 검사, 저장 버전 변경 없음 (ADR-625) |
+| af52179 | ADR-625, M5 17단계 기록과 직접 확인표 |
 
 ## 6. 이번 단계에서 정한 사항
 
@@ -481,7 +484,7 @@ ADR-563~571 ([ADR/README.md](ADR/README.md)).
 
 ## 7. 미결정 / 다음 작업
 
-- M5 다음 개발: 9개 능력(ADR-618)에 이어 [ADR-619](ADR/ADR-619.md) 11단계 자료 제출과 입증(d48d4c2), [ADR-620](ADR/ADR-620.md) 12단계 대체 자료(6b939b6), [ADR-621](ADR/ADR-621.md) 13단계 추리 보드(5831bc3), [ADR-622](ADR/ADR-622.md) 14단계 점프(7a17ba6), [ADR-623](ADR/ADR-623.md) 15단계 CCTV 기록 카드(da81f1a), [ADR-624](ADR/ADR-624.md) 16단계 전해 들은 증언(2c93c20)까지 구현했고, [ADR-625](ADR/ADR-625.md) 17단계(7ba9dde)에서 9개 능력 공통 계약과 9개 선택 × 3경로의 능력 미사용 입증을 검사로 확인했다(cost·cooldown·interrupt는 Blocked). [점프 확인표](M5JumpPlaytest.md)·[추리 보드 확인표](M5InvestigationBoardPlaytest.md)·[자료 제출 확인표](M5EvidenceSubmissionPlaytest.md)·[전자기기 확인표](M5TechnokinesisPlaytest.md)·[투명화 확인표](M5InvisibilityPlaytest.md)·[과거 관찰 확인표](M5RetrocognitionPlaytest.md)·[기억 탐색 확인표](M5MemoryReadingPlaytest.md)·[투시 확인표](M5XRayVisionPlaytest.md)·[시간 조작 확인표](M5TimeControlPlaytest.md)·[바람 직접 확인표](M5AerokinesisPlaytest.md)와 [예지 확인표](M5PrecognitionPlaytest.md)의 조작감·한글 표시 결과를 반영한다. 다음 범위는 정하지 않았다. 현재 저장은 세계 v24·세션 v6·Main v19이며 Main v18 이하·이전 세계 v1~v23·세션 v1~v5는 미지원이다.
+- M5 다음 개발: 9개 능력(ADR-618)에 이어 [ADR-619](ADR/ADR-619.md) 11단계 자료 제출과 입증(d48d4c2), [ADR-620](ADR/ADR-620.md) 12단계 대체 자료(6b939b6), [ADR-621](ADR/ADR-621.md) 13단계 추리 보드(5831bc3), [ADR-622](ADR/ADR-622.md) 14단계 점프(7a17ba6), [ADR-623](ADR/ADR-623.md) 15단계 CCTV 기록 카드(da81f1a), [ADR-624](ADR/ADR-624.md) 16단계 전해 들은 증언(2c93c20)까지 구현했고, [ADR-625](ADR/ADR-625.md) 17단계(7ba9dde)에서 9개 능력 공통 계약과 9개 선택 × 3경로의 능력 미사용 입증을 검사로 확인했다(cost·cooldown·interrupt는 Blocked). [점프 확인표](M5JumpPlaytest.md)·[추리 보드 확인표](M5InvestigationBoardPlaytest.md)·[자료 제출 확인표](M5EvidenceSubmissionPlaytest.md)·[전자기기 확인표](M5TechnokinesisPlaytest.md)·[투명화 확인표](M5InvisibilityPlaytest.md)·[과거 관찰 확인표](M5RetrocognitionPlaytest.md)·[기억 탐색 확인표](M5MemoryReadingPlaytest.md)·[투시 확인표](M5XRayVisionPlaytest.md)·[시간 조작 확인표](M5TimeControlPlaytest.md)·[바람 직접 확인표](M5AerokinesisPlaytest.md)와 [예지 확인표](M5PrecognitionPlaytest.md)의 조작감·한글 표시 결과를 반영한다. [ADR-626](ADR/ADR-626.md)에 따라 M5는 자동 검증 완료·종료 보류이며, 위 확인표의 직접 플레이 결과를 받아 고칠 점을 범위 승인 후 반영한 뒤 종료를 다시 판단한다. 07:33 전 주민 사망 회차의 대체 경로는 만들지 않았다(필요하면 새 ADR 제안). M6 범위는 정하지 않았고, 직접 플레이 결과를 먼저 받는 것을 권장한다. 현재 저장은 세계 v24·세션 v6·Main v19이며 Main v18 이하·이전 세계 v1~v23·세션 v1~v5는 미지원이다.
 - M4 8단계 직접 확인(사용자): 2026-12-14 “점프가 안되네 근데 만족스러워”라는 만족 피드백을 받았다. [기록표](M4Playtest.md)의 첫 5·15·30분 관찰과 개별 재현 결과는 미확인이다. 사고 지점이나 단서를 알려 준 재현 결과는 자발적인 선택과 구분한다. 사망 후 새로 시도한 행동, 이전 기록을 활용한 이유, 생존 뒤 스스로 정한 목표를 기록한다. QG_007은 판단 보류이며 참가 규모와 합격률은 미정이다. M4 종료와 후속 범위는 나머지 결과 확인 뒤 결정한다.
 - M4 8단계의 게임 코드와 저장 형식은 7단계(c574af1, [ADR-607](ADR/ADR-607.md))와 같다. 당시 세계 v13·세션 v5·Main v7이었다. 정식 EVT_010·END_001~012·수면/시간 건너뛰기·신고·서점·회사는 아직 없다.
 - M4 7단계 직접 확인(사용자): Bootstrap Play → 연필꽂이 선택 → F4(시계 1,200배, Day 2 18:55에 자동 정지, Console `[PastFuture.Debug]` 로그) → (가) 골목 남쪽 끝 (0, -32) 근처 반경 3 m 안에 서서 19:00 → 사망·회차 002가 시작 방에서 시작, J 노트 "기록" 탭에 "테스트 사고로 사망 · 회차 001 · Day 2 19:00" / (나) 지점 밖(방 등)에서 19:00 → HUD "기록: 테스트 사고 시각을 살아서 넘김", 회차 유지, Day 3 07:05 이후 점원 출근·다시 근무 가능. F4 중 J·F5를 누르면 원래 배율로 돌아오는지.
