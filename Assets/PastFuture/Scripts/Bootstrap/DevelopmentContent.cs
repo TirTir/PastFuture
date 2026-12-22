@@ -51,6 +51,7 @@ namespace PastFuture.Bootstrap
                     return new DevelopmentStartup("Main", MainScenarioContent.CreateSessionDefinition(), null, StartRoomSceneName);
                 case StartRoomSceneName:
                 case "ResidentialLane":
+                case "HarborTest":
                 case "PersistentGameplay":
                     return new DevelopmentStartup("Main", MainScenarioContent.CreateSessionDefinition(), null);
                 case CausalChainSceneName:

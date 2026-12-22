@@ -15,6 +15,7 @@ namespace PastFuture.Editor.Scenes
         public const string ScenePath = "Assets/PastFuture/Scenes/StartRoom.unity";
         public const string PersistentScenePath = "Assets/PastFuture/Scenes/PersistentGameplay.unity";
         public const string LaneScenePath = "Assets/PastFuture/Scenes/ResidentialLane.unity";
+        public const string HarborScenePath = "Assets/PastFuture/Scenes/HarborTest.unity";
         public const string PanelSettingsPath = "Assets/PastFuture/Settings/UI/RuntimePanelSettings.asset";
         public const string ThemePath = "Assets/PastFuture/Settings/UI/RuntimeTheme.tss";
 
@@ -78,6 +79,18 @@ namespace PastFuture.Editor.Scenes
             UnityEngine.Debug.Log($"{LogPrefix} Generated {ScenePath}.");
             BuildPersistent(controls,panelSettings);
             BuildLane();
+            BuildHarbor();
+        }
+
+        /// <summary>
+        /// Regenerates only the lane and the test harbor (ADR-628), leaving the start room and persistent scenes as they are.
+        /// <para>Batchmode: <c>Unity -batchmode -nographics -projectPath . -executeMethod PastFuture.Editor.Scenes.StartRoomSceneBuilder.BuildStreamingEnvironments -quit</c></para>
+        /// </summary>
+        [UnityEditor.MenuItem("PastFuture/Scenes/Generate Lane and Harbor Scenes")]
+        public static void BuildStreamingEnvironments()
+        {
+            BuildLane();
+            BuildHarbor();
         }
 
         private static void BuildPersistent(UnityEngine.InputSystem.InputActionAsset controls,UnityEngine.UIElements.PanelSettings settings)
@@ -109,7 +122,9 @@ namespace PastFuture.Editor.Scenes
             M1TestSceneBuilder.Box(root,"Lane_Floor",new UnityEngine.Vector3(0,-0.1f,-19.1f),new UnityEngine.Vector3(6,0.2f,34.2f));
             M1TestSceneBuilder.Box(root,"Lane_West",new UnityEngine.Vector3(-3.1f,1.4f,-19.1f),new UnityEngine.Vector3(0.2f,2.8f,34.2f));
             M1TestSceneBuilder.Box(root,"Lane_East",new UnityEngine.Vector3(3.1f,1.4f,-19.1f),new UnityEngine.Vector3(0.2f,2.8f,34.2f));
-            M1TestSceneBuilder.Box(root,"Lane_End",new UnityEngine.Vector3(0,1.4f,-36.2f),new UnityEngine.Vector3(6.4f,2.8f,0.2f));
+            // South end wall with a 2 m door at x -1..1 to the test harbor road (ADR-628; MainCityContent.LaneSouthDoorPosition).
+            M1TestSceneBuilder.Box(root,"Lane_EndWest",new UnityEngine.Vector3(-2.1f,1.4f,-36.2f),new UnityEngine.Vector3(2.2f,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Lane_EndEast",new UnityEngine.Vector3(2.1f,1.4f,-36.2f),new UnityEngine.Vector3(2.2f,2.8f,0.2f));
             M1TestSceneBuilder.Box(root,"Lane_NorthLeft",new UnityEngine.Vector3(-1.5f,1.4f,-2.1f),new UnityEngine.Vector3(3,2.8f,0.2f));
             M1TestSceneBuilder.Box(root,"Lane_NorthRight",new UnityEngine.Vector3(2,1.4f,-2.1f),new UnityEngine.Vector3(2,2.8f,0.2f));
             for(var i=0;i<3;i++)M1TestSceneBuilder.Box(root,"Lane_Bench_"+i,new UnityEngine.Vector3(2.5f,0.25f,-8-i*9),new UnityEngine.Vector3(0.5f,0.5f,1.5f));
@@ -117,6 +132,29 @@ namespace PastFuture.Editor.Scenes
             M1TestSceneBuilder.Box(root,"Shop_Counter",new UnityEngine.Vector3(-2.5f,0.45f,-11.8f),new UnityEngine.Vector3(0.8f,0.9f,1.6f));
             root.gameObject.SetActive(false);
             if(!UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene,LaneScenePath))throw new InvalidOperationException("Could not save lane scene.");
+            UnityEditor.AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>
+        /// Test harbor of 05 (ADR-628): a 6 m wide, 60 m road south of the lane door and a 20 m square at its end. Greybox
+        /// only; no formal facility. Boxes match MainCityContent's HarborRoad/HarborSquare sites and the Harbor region.
+        /// </summary>
+        private static void BuildHarbor()
+        {
+            var scene=UnityEditor.SceneManagement.EditorSceneManager.NewScene(UnityEditor.SceneManagement.NewSceneSetup.EmptyScene,UnityEditor.SceneManagement.NewSceneMode.Single);
+            var root=new UnityEngine.GameObject("HarborTestEnvironment").transform;
+            M1TestSceneBuilder.Box(root,"Road_Floor",new UnityEngine.Vector3(0,-0.1f,-66.1f),new UnityEngine.Vector3(6,0.2f,59.8f));
+            M1TestSceneBuilder.Box(root,"Road_West",new UnityEngine.Vector3(-3.1f,1.4f,-66.1f),new UnityEngine.Vector3(0.2f,2.8f,59.8f));
+            M1TestSceneBuilder.Box(root,"Road_East",new UnityEngine.Vector3(3.1f,1.4f,-66.1f),new UnityEngine.Vector3(0.2f,2.8f,59.8f));
+            M1TestSceneBuilder.Box(root,"Square_Floor",new UnityEngine.Vector3(0,-0.1f,-106),new UnityEngine.Vector3(20,0.2f,20));
+            M1TestSceneBuilder.Box(root,"Square_NorthWest",new UnityEngine.Vector3(-6.6f,1.4f,-95.9f),new UnityEngine.Vector3(7.2f,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Square_NorthEast",new UnityEngine.Vector3(6.6f,1.4f,-95.9f),new UnityEngine.Vector3(7.2f,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Square_West",new UnityEngine.Vector3(-10.1f,1.4f,-106),new UnityEngine.Vector3(0.2f,2.8f,20.2f));
+            M1TestSceneBuilder.Box(root,"Square_East",new UnityEngine.Vector3(10.1f,1.4f,-106),new UnityEngine.Vector3(0.2f,2.8f,20.2f));
+            M1TestSceneBuilder.Box(root,"Square_South",new UnityEngine.Vector3(0,1.4f,-116.1f),new UnityEngine.Vector3(20.4f,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Square_Bollard",new UnityEngine.Vector3(6,0.5f,-110),new UnityEngine.Vector3(0.4f,1,0.4f));
+            root.gameObject.SetActive(false);
+            if(!UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene,HarborScenePath))throw new InvalidOperationException("Could not save harbor scene.");
             UnityEditor.AssetDatabase.SaveAssets();
         }
 

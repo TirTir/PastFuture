@@ -100,14 +100,56 @@ namespace PastFuture.Application.Streaming
         private bool Current(RegionRequest request)=>!_disposed&&request!=null&&ReferenceEquals(_inflight,request);
         public void Dispose(){_disposed=true;_inflight=null;}
     }
+    /// <summary>
+    /// A doorway between two regions that the presentation must guard until both are active (ADR-603 guard, generalised
+    /// in ADR-628). Centre and size are in world metres.
+    /// </summary>
+    public sealed class RegionThreshold
+    {
+        public RegionThreshold(string regionA,string regionB,WorldPosition centre,WorldPosition size)
+        {
+            if(string.IsNullOrEmpty(regionA)||string.IsNullOrEmpty(regionB)||regionA==regionB)throw new ArgumentException("A threshold joins two regions.");
+            if(size.X<=0||size.Y<=0||size.Z<=0)throw new ArgumentException("Threshold size must be positive.");
+            RegionA=regionA;RegionB=regionB;Centre=centre;Size=size;
+        }
+        public string RegionA { get; }
+        public string RegionB { get; }
+        public WorldPosition Centre { get; }
+        public WorldPosition Size { get; }
+    }
+    /// <summary>
+    /// Presentation regions of the Main slice (ADR-603) and, since ADR-628, the test harbor of 05. A region box may hold
+    /// more than one logical site; region ids are never site ids.
+    /// </summary>
     public static class SliceRegions
     {
-        public const string Room="Slice.StartRoom", Lane="Slice.ResidentialLane", PersistentScene="PersistentGameplay";
-        public static string At(WorldPosition p)=>p.Z < -2.2f?Lane:Room;
+        public const string Room="Slice.StartRoom", Lane="Slice.ResidentialLane", Harbor="Slice.HarborTest", PersistentScene="PersistentGameplay";
+        private static readonly RegionDefinition[] Regions=Create();
+        /// <summary>
+        /// The region whose box holds <paramref name="p"/> on the ground plane (Min inside, Max outside); outside every box,
+        /// the nearest one, earlier regions first on a tie. The room keeps z = -2.2 and the lane keeps z = -36, as before.
+        /// </summary>
+        public static string At(WorldPosition p)
+        {
+            RegionDefinition nearest=null;var best=double.PositiveInfinity;
+            foreach(var r in Regions)
+            {
+                if(p.X>=r.Min.X&&p.X<r.Max.X&&p.Z>=r.Min.Z&&p.Z<r.Max.Z)return r.Id;
+                var d=r.Distance(p);if(d<best){best=d;nearest=r;}
+            }
+            return nearest.Id;
+        }
         public static RegionDefinition[] Create()=>new[]
         {
             new RegionDefinition(Room,"StartRoom",new WorldPosition(-2.7f,-1,-2.2f),new WorldPosition(2.7f,4,2.2f)),
-            new RegionDefinition(Lane,"ResidentialLane",new WorldPosition(-3,-1,-36),new WorldPosition(3,4,-2.2f))
+            new RegionDefinition(Lane,"ResidentialLane",new WorldPosition(-3,-1,-36),new WorldPosition(3,4,-2.2f)),
+            new RegionDefinition(Harbor,"HarborTest",new WorldPosition(-10,-1,-116),new WorldPosition(10,4,-36))
+        };
+        /// <summary>The room's south door (ADR-603) and the lane's south door (ADR-628).</summary>
+        public static RegionThreshold[] Thresholds()=>new[]
+        {
+            new RegionThreshold(Room,Lane,new WorldPosition(0.5f,1.05f,-2.1f),new WorldPosition(1,2.1f,0.15f)),
+            new RegionThreshold(Lane,Harbor,new WorldPosition(0,1.05f,-36.2f),new WorldPosition(2,2.1f,0.15f))
         };
     }
 }

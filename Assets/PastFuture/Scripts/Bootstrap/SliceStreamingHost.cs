@@ -75,7 +75,7 @@ namespace PastFuture.Bootstrap
             private readonly Dictionary<EntityId,UnityEngine.GameObject> _deviceViews=new Dictionary<EntityId,UnityEngine.GameObject>();
             private IRegionSceneOperation _operation;private RegionRequest _request;
             private bool _persistentLoaded,_closing;private GameClock.HoldToken _hold;
-            private FirstPersonPlayerRig _rig;private UnityEngine.GameObject _barrier;
+            private FirstPersonPlayerRig _rig;private readonly List<(RegionThreshold Threshold,UnityEngine.GameObject Guard)> _barriers=new List<(RegionThreshold,UnityEngine.GameObject)>();
             private UnityEngine.SceneManagement.Scene _persistent;
             private readonly Action<FirstPersonPlayerRig> _onReady;
             public SliceRuntime(CompositionRoot root,IRegionSceneBackend backend,GameClock.HoldToken hold,Action<FirstPersonPlayerRig> onReady)
@@ -267,15 +267,23 @@ namespace PastFuture.Bootstrap
             }
             private void CreateBarrier()
             {
-                _barrier=UnityEngine.GameObject.CreatePrimitive(UnityEngine.PrimitiveType.Cube);_barrier.name="RegionBoundaryGuard";
-                SceneManager.MoveGameObjectToScene(_barrier,_persistent);_barrier.transform.position=new UnityEngine.Vector3(0.5f,1.05f,-2.1f);
-                _barrier.transform.localScale=new UnityEngine.Vector3(1,2.1f,0.15f);
+                // One guard per doorway (ADR-603 room door, ADR-628 lane south door). The first keeps its original name.
+                foreach(var threshold in SliceRegions.Thresholds())
+                {
+                    var guard=UnityEngine.GameObject.CreatePrimitive(UnityEngine.PrimitiveType.Cube);
+                    guard.name=_barriers.Count==0?"RegionBoundaryGuard":"RegionBoundaryGuard_"+threshold.RegionA+"_"+threshold.RegionB;
+                    SceneManager.MoveGameObjectToScene(guard,_persistent);guard.transform.position=Vector(threshold.Centre);
+                    guard.transform.localScale=Vector(threshold.Size);_barriers.Add((threshold,guard));
+                }
             }
             private void Barrier()
             {
-                if(_barrier==null)return;
-                _barrier.SetActive(!Ready||_loop.World.Abilities.Status!=AbilitySelectionStatus.Completed
-                    ||Policy.Get(SliceRegions.Room).Status!=RegionStatus.Active||Policy.Get(SliceRegions.Lane).Status!=RegionStatus.Active);
+                foreach(var (threshold,guard) in _barriers)
+                {
+                    if(guard==null)continue;
+                    guard.SetActive(!Ready||_loop.World.Abilities.Status!=AbilitySelectionStatus.Completed
+                        ||Policy.Get(threshold.RegionA).Status!=RegionStatus.Active||Policy.Get(threshold.RegionB).Status!=RegionStatus.Active);
+                }
             }
             public void Retry()
             {

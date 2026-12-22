@@ -3,30 +3,48 @@ using PastFuture.Domain.Spatial;
 namespace PastFuture.Application.Content
 {
     /// <summary>
-    /// The city of the main scenario (M6 step 1, ADR-627, 2026-12-22 user approval). The nine districts, their numbers and
-    /// names are GDD 7.3; the id format "District.NN" is provisional because the source has none. Only 02 Residential has
-    /// sites: the start room and the test lane of the vertical slice (greybox, not formal places). Their boxes equal the
-    /// streaming regions of ADR-603 but are logical sites, independent of Scene and Region. The other eight districts are
-    /// names only (Unauthored) until a later step authors a place in them.
+    /// The city of the main scenario (M6, ADR-627 and ADR-628). The nine districts, their numbers and names are GDD 7.3;
+    /// the id format "District.NN" is provisional because the source has none.
+    /// <para>
+    /// 02 Residential has the start room and the test lane of the vertical slice (step 1). 05 Harbor, directly south of
+    /// Residential on the GDD 7.2 map, has a test road and a test square behind a door at the lane's south end (step 2,
+    /// 2026-12-22 user approval). All four are greybox test places, not formal facilities; the 60 m road and 20 m square
+    /// are provisional sizes. Site boxes are logical places, independent of Scene and Region. The other seven districts are
+    /// names only (Unauthored).
+    /// </para>
     /// </summary>
     public static class MainCityContent
     {
         public const string WorldId = "Haerim";
         public const string StartRoomSite = "Site.Test.StartRoom", ResidentialLaneSite = "Site.Test.ResidentialLane";
+        public const string HarborRoadSite = "Site.Test.HarborRoad", HarborSquareSite = "Site.Test.HarborSquare";
+        public const string RoomDoor = "Portal.Test.RoomDoor", LaneSouthDoor = "Portal.Test.LaneSouthDoor", SquareEntrance = "Portal.Test.SquareEntrance";
 
         public static readonly DistrictId Central = new DistrictId("District.01"), Residential = new DistrictId("District.02"),
             OldTown = new DistrictId("District.03"), Medical = new DistrictId("District.04"), Harbor = new DistrictId("District.05"),
             BaekrimEstate = new DistrictId("District.06"), NorthernMountains = new DistrictId("District.07"),
             Seaside = new DistrictId("District.08"), Outskirts = new DistrictId("District.09");
 
+        /// <summary>Centre of the door in the room's south wall (StartRoomSceneBuilder, the region guard of ADR-603).</summary>
+        public static readonly WorldPosition RoomDoorPosition = new WorldPosition(0.5f, 0, -2.2f);
+
+        /// <summary>Centre of the 2 m door in the lane's south end wall (ADR-628).</summary>
+        public static readonly WorldPosition LaneSouthDoorPosition = new WorldPosition(0, 0, -36);
+
+        /// <summary>Where the road opens into the square (ADR-628).</summary>
+        public static readonly WorldPosition SquareEntrancePosition = new WorldPosition(0, 0, -96);
+
+        /// <summary>Centre of the test square.</summary>
+        public static readonly WorldPosition HarborSquareCentre = new WorldPosition(0, 0, -106);
+
         public static CityDefinition Create() => new CityDefinition(WorldId,
             new[]
             {
                 District(Central, 1, "중심 시가지", "Central District"),
-                new DistrictDefinition(Residential, 2, "주거지역", "Residential District", DistrictAuthoring.Connected),
+                Connected(Residential, 2, "주거지역", "Residential District"),
                 District(OldTown, 3, "구시가지", "Old Town"),
                 District(Medical, 4, "의료 구역", "Medical District"),
-                District(Harbor, 5, "항구", "Harbor District"),
+                Connected(Harbor, 5, "항구", "Harbor District"),
                 District(BaekrimEstate, 6, "백림 가문 거주지역", "Baekrim Estate"),
                 District(NorthernMountains, 7, "북쪽 산악 지역", "Northern Mountains"),
                 District(Seaside, 8, "해안 지역", "Seaside"),
@@ -37,9 +55,21 @@ namespace PastFuture.Application.Content
                 // Room z from -2.2 (inside) to 2.2; the lane ends at -2.2 (outside), the same split as SliceRegions.At.
                 new SiteDefinition(StartRoomSite, Residential, new WorldPosition(-2.7f, -1, -2.2f), new WorldPosition(2.7f, 4, 2.2f)),
                 new SiteDefinition(ResidentialLaneSite, Residential, new WorldPosition(-3, -1, -36), new WorldPosition(3, 4, -2.2f)),
+                // The road starts where the lane ends (z = -36 belongs to the lane) and opens into the square at z = -96.
+                new SiteDefinition(HarborRoadSite, Harbor, new WorldPosition(-3, -1, -96), new WorldPosition(3, 4, -36)),
+                new SiteDefinition(HarborSquareSite, Harbor, new WorldPosition(-10, -1, -116), new WorldPosition(10, 4, -96)),
+            },
+            new[]
+            {
+                new SitePortal(RoomDoor, StartRoomSite, ResidentialLaneSite, RoomDoorPosition),
+                new SitePortal(LaneSouthDoor, ResidentialLaneSite, HarborRoadSite, LaneSouthDoorPosition),
+                new SitePortal(SquareEntrance, HarborRoadSite, HarborSquareSite, SquareEntrancePosition),
             });
 
         private static DistrictDefinition District(DistrictId id, int number, string name, string englishName) =>
             new DistrictDefinition(id, number, name, englishName, DistrictAuthoring.Unauthored);
+
+        private static DistrictDefinition Connected(DistrictId id, int number, string name, string englishName) =>
+            new DistrictDefinition(id, number, name, englishName, DistrictAuthoring.Connected);
     }
 }

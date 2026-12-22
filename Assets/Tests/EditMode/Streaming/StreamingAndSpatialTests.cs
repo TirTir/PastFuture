@@ -175,20 +175,21 @@ namespace PastFuture.Tests.EditMode.Streaming
             Assert.That(p.Complete(room),Is.False,"Cannot grant physics authority before binding.");Complete(p,room);
             var lane=p.Next();Assert.That(lane.Region.Id,Is.EqualTo(SliceRegions.Lane));Complete(p,lane);
         }
+        // ADR-628: the far lane point moved from z -30 to -27 so the test harbor (from z -36) stays beyond preload distance.
         [Test]public void RegionPolicy_HysteresisAndMinimumResidencePreventBoundaryThrash()
         {
             var p=new RegionStreamingPolicy(SliceRegions.Create());p.Update(default,SliceRegions.Room,null,0);Complete(p,p.Next());Complete(p,p.Next());
-            p.Update(new WorldPosition(0,0,-30),SliceRegions.Lane,null,1);Assert.That(p.Next(),Is.Null);
+            p.Update(new WorldPosition(0,0,-27),SliceRegions.Lane,null,1);Assert.That(p.Next(),Is.Null);
             p.Update(new WorldPosition(0,0,-12),SliceRegions.Lane,null,3);Assert.That(p.Next(),Is.Null,"Inside unload distance, beyond preload distance.");
-            p.Update(new WorldPosition(0,0,-30),SliceRegions.Lane,null,4);var unload=p.Next();Assert.That(unload.Load,Is.False);Complete(p,unload);
+            p.Update(new WorldPosition(0,0,-27),SliceRegions.Lane,null,4);var unload=p.Next();Assert.That(unload.Load,Is.False);Complete(p,unload);
             p.Update(new WorldPosition(0,0,-12),SliceRegions.Lane,null,5);Assert.That(p.Next(),Is.Null);
             p.Update(new WorldPosition(0,0,-9),SliceRegions.Lane,null,6);Assert.That(p.Next().Region.Id,Is.EqualTo(SliceRegions.Room));
         }
         [Test]public void RegionPin_KeepsAnOtherwiseDistantPhysicalRegionResident()
         {
             var p=new RegionStreamingPolicy(SliceRegions.Create());p.Update(default,SliceRegions.Room,null,0);Complete(p,p.Next());Complete(p,p.Next());
-            p.Update(new WorldPosition(0,0,-30),SliceRegions.Lane,new HashSet<string>{SliceRegions.Room},3);Assert.That(p.Next(),Is.Null);
-            p.Update(new WorldPosition(0,0,-30),SliceRegions.Lane,null,4);Assert.That(p.Next().Load,Is.False);
+            p.Update(new WorldPosition(0,0,-27),SliceRegions.Lane,new HashSet<string>{SliceRegions.Room},3);Assert.That(p.Next(),Is.Null);
+            p.Update(new WorldPosition(0,0,-27),SliceRegions.Lane,null,4);Assert.That(p.Next().Load,Is.False);
         }
         [Test]public void FailedLoad_IsNotRetriedEveryFrameAndExplicitRetryCreatesANewRequest()
         {
@@ -209,7 +210,7 @@ namespace PastFuture.Tests.EditMode.Streaming
             var p=new RegionStreamingPolicy(SliceRegions.Create());p.Update(default,SliceRegions.Room,null,0);Complete(p,p.Next());Complete(p,p.Next());
             loop.Simulation.Tick(4);loop.World.Npcs.TryGet(NpcRoutineTestContent.FirstNpc,out var before);
             var start=before.PositionAt(loop.Simulation.Now);
-            p.Update(new WorldPosition(0,0,-30),SliceRegions.Lane,null,4);Complete(p,p.Next());
+            p.Update(new WorldPosition(0,0,-27),SliceRegions.Lane,null,4);Complete(p,p.Next());
             loop.Simulation.Tick(4);loop.World.Npcs.TryGet(NpcRoutineTestContent.FirstNpc,out var after);
             Assert.That(after.PositionAt(loop.Simulation.Now),Is.Not.EqualTo(start));
             var position=after.PositionAt(loop.Simulation.Now);

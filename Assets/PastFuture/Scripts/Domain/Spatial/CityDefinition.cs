@@ -111,8 +111,10 @@ namespace PastFuture.Domain.Spatial
     {
         private readonly DistrictDefinition[] _districts;
         private readonly SiteDefinition[] _sites;
+        private readonly SitePortal[] _portals;
 
-        public CityDefinition(string worldId, IEnumerable<DistrictDefinition> districts, IEnumerable<SiteDefinition> sites)
+        public CityDefinition(string worldId, IEnumerable<DistrictDefinition> districts, IEnumerable<SiteDefinition> sites,
+            IEnumerable<SitePortal> portals = null)
         {
             if (string.IsNullOrWhiteSpace(worldId)) throw new ArgumentException("World id must not be empty.", nameof(worldId));
             var districtList = new List<DistrictDefinition>(districts ?? throw new ArgumentNullException(nameof(districts)));
@@ -148,6 +150,20 @@ namespace PastFuture.Domain.Spatial
             WorldId = worldId;
             _districts = districtList.ToArray();
             _sites = siteList.ToArray();
+
+            // ADR-628: a portal joins two known sites and lies in one of them.
+            var portalList = new List<SitePortal>(portals ?? Array.Empty<SitePortal>());
+            var portalIds = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var portal in portalList)
+            {
+                if (portal == null || !portalIds.Add(portal.Id)) throw new ArgumentException("Portals must be distinct.", nameof(portals));
+                if (FindSite(portal.SiteA) == null || FindSite(portal.SiteB) == null) throw new ArgumentException("A portal names an unknown site.", nameof(portals));
+                if (!TryLocate(portal.Position, out var at) || !portal.Joins(at.Site))
+                    throw new ArgumentException("A portal must lie in one of the sites it joins.", nameof(portals));
+            }
+
+            portalList.Sort((a, b) => string.CompareOrdinal(a.Id, b.Id));
+            _portals = portalList.ToArray();
         }
 
         public string WorldId { get; }
@@ -157,6 +173,21 @@ namespace PastFuture.Domain.Spatial
 
         /// <summary>Sites in ordinal id order.</summary>
         public IReadOnlyList<SiteDefinition> Sites => _sites;
+
+        /// <summary>Portals in ordinal id order (ADR-628).</summary>
+        public IReadOnlyList<SitePortal> Portals => _portals;
+
+        /// <summary>
+        /// The shortest walking route between two positions through the portals (ADR-628); false when either position is
+        /// outside every site or no chain of portals connects them.
+        /// </summary>
+        public bool TryFindWalkingRoute(WorldPosition from, WorldPosition to, out WalkingRoute route)
+        {
+            route = null;
+            if (!TryLocate(from, out var start) || !TryLocate(to, out var end)) return false;
+            route = LocationGraph.Find(_portals, start, end);
+            return route != null;
+        }
 
         public DistrictDefinition FindDistrict(DistrictId id) => Array.Find(_districts, d => d.Id == id);
 

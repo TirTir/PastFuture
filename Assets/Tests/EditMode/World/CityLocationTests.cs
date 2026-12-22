@@ -110,7 +110,7 @@ namespace PastFuture.Tests.EditMode.World
         // --- Content: GDD 7.3 -----------------------------------------------------------------------------------------
 
         [Test]
-        public void MainCity_HasTheNineGddDistrictsInNumberOrder_AndOnlyResidentialIsConnected()
+        public void MainCity_HasTheNineGddDistrictsInNumberOrder_AndOnlyResidentialAndHarborAreConnected()
         {
             var city = MainCityContent.Create();
             Assert.That(city.WorldId, Is.EqualTo(MainCityContent.WorldId));
@@ -120,23 +120,33 @@ namespace PastFuture.Tests.EditMode.World
             Assert.That(city.Districts.Select(d => d.EnglishName), Is.EqualTo(new[]
                 { "Central District", "Residential District", "Old Town", "Medical District", "Harbor District", "Baekrim Estate", "Northern Mountains", "Seaside", "Outskirts" }));
             Assert.That(city.Districts.Select(d => d.Id.Value), Is.EqualTo(Enumerable.Range(1, 9).Select(n => $"District.{n:00}")));
-            Assert.That(city.Districts.Where(d => d.Authoring == DistrictAuthoring.Connected).Select(d => d.Id), Is.EqualTo(new[] { MainCityContent.Residential }));
-            Assert.That(city.FindDistrict(MainCityContent.Harbor).Authoring, Is.EqualTo(DistrictAuthoring.Unauthored));
+            Assert.That(city.Districts.Where(d => d.Authoring == DistrictAuthoring.Connected).Select(d => d.Id), Is.EqualTo(new[] { MainCityContent.Residential, MainCityContent.Harbor }));
+            Assert.That(city.FindDistrict(MainCityContent.Medical).Authoring, Is.EqualTo(DistrictAuthoring.Unauthored));
             Assert.That(city.FindDistrict(new DistrictId("District.10")), Is.Null);
         }
 
         [Test]
-        public void MainCity_SitesAreInResidential_WithTheRegionBoxesButTheirOwnIds()
+        public void MainCity_SitesBelongToResidentialAndHarbor_WithinTheRegionBoxesButWithTheirOwnIds()
         {
             var city = MainCityContent.Create();
-            Assert.That(city.Sites.Select(s => s.Id), Is.EqualTo(new[] { MainCityContent.ResidentialLaneSite, MainCityContent.StartRoomSite }));
-            Assert.That(city.Sites.All(s => s.District == MainCityContent.Residential), Is.True);
+            Assert.That(city.Sites.Select(s => s.Id), Is.EqualTo(new[]
+                { MainCityContent.HarborRoadSite, MainCityContent.HarborSquareSite, MainCityContent.ResidentialLaneSite, MainCityContent.StartRoomSite }));
+            Assert.That(city.Sites.Select(s => s.District), Is.EqualTo(new[]
+                { MainCityContent.Harbor, MainCityContent.Harbor, MainCityContent.Residential, MainCityContent.Residential }));
             var regions = SliceRegions.Create();
+            Assert.That(regions.Select(r => r.Id), Is.EqualTo(new[] { SliceRegions.Room, SliceRegions.Lane, SliceRegions.Harbor }));
             var room = city.FindSite(MainCityContent.StartRoomSite);
             var lane = city.FindSite(MainCityContent.ResidentialLaneSite);
+            var road = city.FindSite(MainCityContent.HarborRoadSite);
+            var square = city.FindSite(MainCityContent.HarborSquareSite);
             Assert.That((room.Min, room.Max), Is.EqualTo((regions[0].Min, regions[0].Max)));
             Assert.That((lane.Min, lane.Max), Is.EqualTo((regions[1].Min, regions[1].Max)));
-            Assert.That(regions.Select(r => r.Id), Has.None.EqualTo(room.Id).And.None.EqualTo(lane.Id));
+            // One harbor region box holds both harbor sites exactly.
+            Assert.That(regions[2].Min, Is.EqualTo(new WorldPosition(square.Min.X, square.Min.Y, square.Min.Z)));
+            Assert.That(regions[2].Max, Is.EqualTo(new WorldPosition(square.Max.X, road.Max.Y, road.Max.Z)));
+            Assert.That(road.Min.Z, Is.EqualTo(square.Max.Z));
+            Assert.That(road.Max.Z, Is.EqualTo(lane.Min.Z));
+            foreach (var site in city.Sites) Assert.That(regions.Select(r => r.Id), Has.None.EqualTo(site.Id));
             Assert.That(city.FindSite("Site.Unknown"), Is.Null);
         }
 
@@ -150,22 +160,27 @@ namespace PastFuture.Tests.EditMode.World
                 (new WorldPosition(0, 0, -2.21f), MainCityContent.ResidentialLaneSite),
                 (new WorldPosition(-3, 0, -36), MainCityContent.ResidentialLaneSite),
                 (new WorldPosition(2.9f, 3.9f, -10), MainCityContent.ResidentialLaneSite),
+                (new WorldPosition(0, 0, -36.01f), MainCityContent.HarborRoadSite),
+                (new WorldPosition(0, 0, -96), MainCityContent.HarborRoadSite),
+                (new WorldPosition(0, 0, -96.01f), MainCityContent.HarborSquareSite),
+                (new WorldPosition(-10, 0, -116), MainCityContent.HarborSquareSite),
             };
             foreach (var (p, site) in cases)
             {
                 var location = Locate(p);
                 Assert.That(location.Site, Is.EqualTo(site), p.ToString());
-                Assert.That(location.District, Is.EqualTo(MainCityContent.Residential));
+                var harbor = site == MainCityContent.HarborRoadSite || site == MainCityContent.HarborSquareSite;
+                Assert.That(location.District, Is.EqualTo(harbor ? MainCityContent.Harbor : MainCityContent.Residential));
                 Assert.That(location.WorldId, Is.EqualTo(MainCityContent.WorldId));
                 Assert.That(location.Position, Is.EqualTo(p));
-                Assert.That(SliceRegions.At(p), Is.EqualTo(site == MainCityContent.StartRoomSite ? SliceRegions.Room : SliceRegions.Lane));
+                Assert.That(SliceRegions.At(p), Is.EqualTo(harbor ? SliceRegions.Harbor : site == MainCityContent.StartRoomSite ? SliceRegions.Room : SliceRegions.Lane));
             }
 
             var city = MainCityContent.Create();
             foreach (var outside in new[]
                      {
                          new WorldPosition(0, 0, 2.2f), new WorldPosition(2.7f, 0, 0), new WorldPosition(3, 0, -10),
-                         new WorldPosition(0, 0, -36.01f), new WorldPosition(0, 4, -10), new WorldPosition(0, -1.01f, 0),
+                         new WorldPosition(5, 0, -50), new WorldPosition(0, 0, -116.01f), new WorldPosition(10, 0, -100), new WorldPosition(0, 4, -10), new WorldPosition(0, -1.01f, 0),
                          new WorldPosition(500, 0, 500),
                      })
             {
@@ -258,6 +273,10 @@ namespace PastFuture.Tests.EditMode.World
             Assert.That(lane.Position, Is.EqualTo(new WorldPosition(0, 0.05f, -12)));
 
             Move(new WorldPosition(0, 0.05f, -40));
+            Assert.That(LocationQueries.TryLocatePlayer(Loop, out var road) && road.District == MainCityContent.Harbor, Is.True);
+            Assert.That(road.Site, Is.EqualTo(MainCityContent.HarborRoadSite));
+
+            Move(new WorldPosition(0, 0.05f, -130));
             Assert.That(LocationQueries.TryLocatePlayer(Loop, out var none), Is.False, "outside every authored site");
             Assert.That(none, Is.EqualTo(default(LocationRef)));
 

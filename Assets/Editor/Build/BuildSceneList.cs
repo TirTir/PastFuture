@@ -22,7 +22,8 @@ namespace PastFuture.Editor.Build
 
         /// <summary>Build scene order. Index 0 is loaded first in a player build; it loads the start room.</summary>
         private static readonly string[] ScenePaths = { BootstrapScenePath, StartRoomScenePath,
-            "Assets/PastFuture/Scenes/PersistentGameplay.unity", "Assets/PastFuture/Scenes/ResidentialLane.unity" };
+            "Assets/PastFuture/Scenes/PersistentGameplay.unity", "Assets/PastFuture/Scenes/ResidentialLane.unity",
+            "Assets/PastFuture/Scenes/HarborTest.unity" };
 
         [UnityEditor.MenuItem("PastFuture/Build/Apply Build Scene List")]
         public static void Apply()
