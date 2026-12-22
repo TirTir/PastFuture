@@ -66,3 +66,4 @@
 | [ADR-621](ADR-621.md) | 추리 보드: 아는 정보를 4개까지 나란히 비교, 겹치는 출처만 알리고 판정하지 않음 | Validated (13단계 자동 검증. 직접 조작감·한글/IME·Player 빌드·Windows NotRun) | 2026-12-17 |
 | [ADR-622](ADR-622.md) | 점프: Space로 땅에서 한 번, 0.55 m. 모서리에 스친 것은 착지로 보지 않음 | Validated (14단계 자동 검증. 직접 조작감·Player 빌드·Windows NotRun) | 2026-12-18 |
 | [ADR-623](ADR-623.md) | CCTV 기록 카드: 녹화를 실제 물건에 담아 제출, CCTV를 출처 1개로 셈·저장·UI | Validated (15단계 자동 검증. 직접 조작감·한글/IME·Player 빌드·Windows NotRun) | 2026-12-21 |
+| [ADR-624](ADR-624.md) | 전해 들은 증언: 주민은 정오부터 침묵, 07:33에 들은 이웃이 옮김. 증언 1개로만 셈·저장·UI | Validated (16단계 자동 검증. 직접 조작감·한글/IME·Player 빌드·Windows NotRun) | 2026-12-21 |

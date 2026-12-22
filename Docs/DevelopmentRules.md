@@ -576,7 +576,7 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 땅에 섰는지는 `PlayerMotor.IsGrounded`로 본다. 점프 중 `CharacterController.isGrounded`는 모서리에 스쳐도 참이 된다.
 - 몸의 움직임 검사는 `Time.captureDeltaTime`으로 프레임 수를 고정하고 여러 값으로 실행한다. batchmode의 빠른 프레임에서만 통과하는 경우가 있었다.
 - 가구 높이를 정할 때 바닥에서 오를 수 있는 한계가 0.55 m임을 고려한다. 높이를 바꾸면 0.5 m 벤치와 0.75 m 책상 검사를 함께 확인한다.
-- 점프는 저장 버전을 바꾸지 않았다(현행 버전은 7.46절).
+- 점프는 저장 버전을 바꾸지 않았다(현행 버전은 7.47절).
 
 ## 7.46 CCTV 기록 카드 (ADR-623)
 
@@ -586,7 +586,18 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 복사는 AB_005의 “읽음”을 바꾸지 않고 아무에게도 내용을 가르치지 않는다. 더 오래된 기록으로 되돌릴 수 없다.
 - 덮어쓴 기록도 `Copies`에 남긴다. 이미 읽은 사람의 지식이 그 claim을 가리키기 때문이다.
 - 사건에 쓸 기록은 `CaseDefinition.ContradictingRecords`에 Key로 적는다. 카드에 담길 수 없는 기록을 적으면 LoopDefinition이 거부한다.
-- 저장은 세계 **v23**·Main **v18**이다. 세션 v6·simulation v2·file format v1은 그대로다. 이전 세계 v1~v22와 Main v17 이하는 변환 없이 거부하고 파일은 지우지 않는다(사용자 승인).
+- ADR-623 당시 저장은 세계 v23·Main v18이다(현행은 7.47절). 세션 v6·simulation v2·file format v1은 그대로다. 이전 세계 v1~v22와 Main v17 이하는 변환 없이 거부하고 파일은 지우지 않는다(사용자 승인).
+
+## 7.47 전해 들은 증언 (ADR-624)
+
+- 다른 사람의 증언을 옮기는 말은 `TestimonyDefinition`에 `heardFrom`(원래 말한 NPC)을 적어 추가한다. 옮기는 사람의 말이므로 claim의 `Speaker`는 옮긴 NPC다.
+- 옮기는 NPC는 실제로 들은 뒤에만 안다. 전달은 `InvestigationOperations.Relay`만 하고 `InvestigationStore.Relays`에 남는다. 정의에 있다고 해서 NPC가 아는 것으로 처리하지 않는다.
+- 증언 1개는 누구에게 몇 번 들었든 1개다. 조사원에게 알릴 말은 `FindStatement`로 고른다(본인에게 들은 말 우선). 전해 들은 말은 자료 출처로 세지 않는다.
+- `AvailableUntil`부터는 대답하지 않는다. 대답이 끊기는 증언을 사건에 쓰면, 능력 없이 갈 수 있는 다른 경로를 함께 둔다.
+- 화면에는 `PlayerHudReader.HearsayText`의 “○○에게 전해 들음 · 직접 들은 말 아님”을 쓴다. 원래 증언과 함께 보드에 놓으면 같은 정보로 알린다.
+- 07:33 뒤에는 플레이어가 말을 걸지 않아도 주민의 증언 기록과 claim이 있다. 증언 기록이 있다는 것만으로 주인공이 들었다고 판단하지 않는다.
+- 07:33·12:00과 전달 거리 5 m는 잠정값이다.
+- 저장은 세계 **v24**·Main **v19**다. 세션 v6·simulation v2·file format v1은 그대로다. 이전 세계 v1~v23과 Main v18 이하는 변환 없이 거부하고 파일은 지우지 않는다(사용자 승인).
 
 ## 8. Windows 빌드 (ADR-571)
 
