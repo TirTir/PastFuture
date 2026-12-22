@@ -608,6 +608,16 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - cost·cooldown·interrupt는 원문에 공통 정의가 없다. 값을 지어내지 않고 Blocked로 둔다.
 - headless 결함 주입 사본을 `rsync -a`로 되돌리면 원본의 수정 시각도 돌아와 이전 주입으로 만든 DLL이 재사용될 수 있다. 주입마다 깨끗한 사본을 `--no-incremental`로 먼저 빌드하고, 주입 없이 통과하는지 확인한 뒤 주입한다.
 
+## 7.49 도시 구역과 위치 조회 (ADR-627)
+
+- 논리 District/Site(`CityDefinition`)와 표현 Region(`RegionDefinition`, streaming)은 따로 둔다. 같은 상자를 쓰더라도 Id를 섞지 않고, Site Id를 Scene 이름이나 Region Id로 쓰지 않는다.
+- Site 상자는 모든 축에서 반열림 구간이다(Min 포함, Max 제외). 두 Site가 면을 공유할 수는 있지만 겹치면 안 된다. 경계 처리는 `SliceRegions.At`의 방/골목 경계와 맞춘다.
+- `LocationRef`는 정의와 확정된 세계 위치에서 계산하며 세계에 저장하지 않는다. 그래서 구역을 더해도 세계 저장 버전은 바뀌지 않는다. 구역 정의가 세계 상태를 처음 만들게 되면(예: 시설 상태) 그때 저장 버전과 콘텐츠 버전을 다시 판단한다.
+- `LoopDefinition`에 city가 있으면 플레이어 시작, 공간 물건, NPC 시작 위치와 일과 목적지가 모두 어떤 Site 안에 있어야 한다. 새 장소에 물건이나 NPC를 두려면 먼저 그 Site를 정의한다. Site 밖이면 추정하지 않고 거부한다.
+- 구역 번호와 이름은 GDD 7.3을 따른다. `District.NN` 형식은 잠정이고, 원문에 장소가 없는 8개 구역은 이름만 둔다(Unauthored). 정식 장소·시설을 지어내지 않는다.
+- 위치 조회(`LocationQueries`)는 플레이어에게 보이는 정보가 아니다. UI에 구역이나 NPC 위치를 보이려면 Knowledge를 거친다(Handover 16-11: 지도에 모든 NPC 위치를 실시간으로 공개하지 않는다).
+- 테스트에서 게임 시간을 진행할 때 `Tick` 한 번은 최대 60초(heartbeat 상한)다. 그 이상은 나눠 부르고 `Simulation.Now`를 확인한다. 능력을 고른 직후 `Tick(0)`을 한 번 더 불러 시계 hold가 풀렸는지도 확인한다.
+
 ## 8. Windows 빌드 (ADR-571)
 
 - Mac에서는 Windows **Mono** Development Build만 만든다. Windows IL2CPP는 Windows 호스트가 필요하다.
