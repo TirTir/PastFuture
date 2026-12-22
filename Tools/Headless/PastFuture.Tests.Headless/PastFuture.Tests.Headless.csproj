@@ -14,6 +14,7 @@
     <Compile Include="../../../Assets/Tests/EditMode/Abilities/RetrocognitionTests.cs" Link="RetrocognitionTests.cs" />
     <Compile Include="../../../Assets/Tests/EditMode/Abilities/InvisibilityTests.cs" Link="InvisibilityTests.cs" />
     <Compile Include="../../../Assets/Tests/EditMode/Abilities/TechnokinesisTests.cs" Link="TechnokinesisTests.cs" />
+    <Compile Include="../../../Assets/Tests/EditMode/Abilities/AbilityContractTests.cs" Link="AbilityContractTests.cs" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
     <PackageReference Include="NUnit" Version="4.6.1" />
     <PackageReference Include="NUnit3TestAdapter" Version="6.3.1" />
@@ -42,6 +43,7 @@
     <Compile Include="../../../Assets/Tests/EditMode/Investigation/EvidenceSubmissionTests.cs" Link="EvidenceSubmissionTests.cs" />
     <Compile Include="../../../Assets/Tests/EditMode/Investigation/RecordCardTests.cs" Link="RecordCardTests.cs" />
     <Compile Include="../../../Assets/Tests/EditMode/Investigation/HearsayTests.cs" Link="HearsayTests.cs" />
+    <Compile Include="../../../Assets/Tests/EditMode/Investigation/GeneralRouteTests.cs" Link="GeneralRouteTests.cs" />
     <Compile Include="../../../Assets/Tests/EditMode/Investigation/InvestigationBoardTests.cs" Link="InvestigationBoardTests.cs" />
     <Compile Include="../../../Assets/Tests/EditMode/Loops/VerticalSliceTests.cs" Link="VerticalSliceTests.cs" />
     <ProjectReference Include="../PastFuture.Domain.Headless/PastFuture.Domain.Headless.csproj" />

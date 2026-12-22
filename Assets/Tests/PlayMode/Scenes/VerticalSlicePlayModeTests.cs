@@ -832,6 +832,74 @@ namespace PastFuture.Tests.PlayMode.Scenes
             yield return CloseNotebook();
         }
 
+        /// <summary>Stands at <paramref name="feet"/> and looks at a point in the start room (the selection objects have no NPC to wait for).</summary>
+        private IEnumerator StandAndLook(Vector3 feet, Vector3 look)
+        {
+            Rig.RestoreWorldPose(PlayerPose.At(new WorldPosition(feet.x, feet.y, feet.z)));
+            var direction = look - Rig.GetComponentInChildren<Camera>().transform.position;
+            var yaw = FirstPersonLookState.WrapYaw(Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg);
+            var pitch = -Mathf.Atan2(direction.y, new Vector2(direction.x, direction.z).magnitude) * Mathf.Rad2Deg;
+            Rig.RestoreWorldPose(PlayerPose.At(new WorldPosition(feet.x, feet.y, feet.z), yaw, pitch));
+            yield return null;
+            yield return null;
+        }
+
+        private long AllUses => Root.World.Abilities.Options.Sum(o => Root.World.Activations.GetUseCount(Player, o.Ability));
+
+        /// <summary>ADR-625: E chooses the object, its real initial effect runs, and the ability is never used afterwards.</summary>
+        private IEnumerator ChooseAndLeaveUnused(AbilityId ability, Vector3 feet, Vector3 look)
+        {
+            yield return StandAndLook(feet, look);
+            yield return Wait(() => Rig.GetComponent<PlayerAbilitySelection>().IsTargetPlayable, "aim at " + ability);
+            PressAndRelease(_keys.eKey);
+            yield return Wait(() => Root.Loop.Lifecycle == LoopLifecycleState.Running && !Root.Simulation.Clock.IsHeld, "choose " + ability);
+            Root.Simulation.SetTimeScale(1);
+            Assert.That(Root.World.Abilities.Selected, Is.EqualTo(ability));
+            Assert.That(Root.World.Abilities.InitialEffectOutcome, Is.EqualTo(InitialAbilityEffectOutcome.Applied));
+        }
+
+        /// <summary>The testimony, the note and the log, handed over with E; the chosen ability is never used.</summary>
+        private IEnumerator ProveWithoutTheAbility()
+        {
+            yield return WalkOut();
+            yield return HearTheResident();
+            yield return AskInvestigator("[E] 들은 증언 알리기", "근거 부족");
+            yield return Take(2.5f, -24.6f, TestMysteryContent.Note);
+            yield return AskInvestigator("[E] 자료 제출 · " + TestMysteryContent.NoteName, "근거 부족");
+            yield return Take(-1.1f, -12.35f, TestMysteryContent.Log);
+            yield return AskInvestigator("[E] 자료 제출 · " + TestMysteryContent.LogName, TestMysteryContent.VerdictText);
+            Assert.That(Root.Loop.Investigation.Assessment.Outcome, Is.EqualTo(PastFuture.Domain.Investigation.CaseOutcome.Proven));
+            Assert.That(AllUses, Is.Zero, "The chosen ability was never used.");
+            Assert.That(Root.World.Activations.Active.Concat(Root.World.Activations.RecentlyEnded).Where(a => a.Actor == Player), Is.Empty);
+        }
+
+        /// <summary>ADR-625, T_009 reduced: the fan's first gust is real physics in the room; the case is still proven by hand.</summary>
+        [UnityTest]
+        public IEnumerator T_009_Reduced_FanChosen_ItsFirstGustBlows_ThenTheCaseIsProvenWithoutIt()
+        {
+            yield return StartMain();
+            yield return ChooseAndLeaveUnused(AerokinesisAbility.Id, new Vector3(1.3f, 0.05f, 0.65f), new Vector3(1.3f, 0.205f, 1.5f));
+            yield return Wait(() => Root.Loop.Aerokinesis.Latest != null && Root.Loop.Aerokinesis.Pending == null, "first gust reported");
+            yield return ProveWithoutTheAbility();
+        }
+
+        /// <summary>ADR-625, T_009 reduced: the paper's first vision is shown and closed; the case is still proven by hand.</summary>
+        [UnityTest]
+        public IEnumerator T_009_Reduced_PaperChosen_ItsFirstVisionIsClosed_ThenTheCaseIsProvenWithoutIt()
+        {
+            yield return StartMain();
+            yield return ChooseAndLeaveUnused(PrecognitionService.Id, new Vector3(-0.15f, 0.05f, 0.7f), new Vector3(-0.15f, 0.77f, 1.45f));
+            var vision = Rig.GetComponent<PlayerPrecognition>();
+            yield return Wait(() => vision.IsShown && Root.PrecognitionPreview.Version == 1, "first vision");
+            // Esc closes the vision and, as everywhere, also frees the cursor; a click takes it back (FirstPersonRigInputTests).
+            PressAndRelease(_keys.escapeKey);
+            yield return Wait(() => !vision.IsShown && !Rig.IsInputCaptured, "vision closed");
+            PressAndRelease(InputSystem.AddDevice<Mouse>().leftButton);
+            yield return Wait(() => Rig.IsInputCaptured && !vision.IsShown, "cursor captured again");
+            yield return ProveWithoutTheAbility();
+            Assert.That(Root.PrecognitionPreview.IsInitial, Is.True, "Only the first vision was ever calculated.");
+        }
+
         /// <summary>ADR-620: the note is never touched; the memo on the northern bench takes its place.</summary>
         [UnityTest]
         public IEnumerator Substitute_EKey_TheMemoAndTheLog_ProveTheCase_WithoutTheNote()
