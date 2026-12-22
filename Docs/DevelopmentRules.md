@@ -599,6 +599,15 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 07:33·12:00과 전달 거리 5 m는 잠정값이다.
 - 저장은 세계 **v24**·Main **v19**다. 세션 v6·simulation v2·file format v1은 그대로다. 이전 세계 v1~v23과 Main v18 이하는 변환 없이 거부하고 파일은 지우지 않는다(사용자 승인).
 
+## 7.48 9개 능력 공통 계약과 일반 조사 경로 (ADR-625)
+
+- 능력을 더하거나 바꾸면 `AbilityContractTests`의 `Attempt`(그 능력의 명령)와 `UseWhereItWorks`(성공하는 자리·시각)를 함께 고친다. 9×8 교차 거부, 선택 전 거부, 초기 효과 1회, 저장·다음 회차 초기화를 모두 같은 틀로 본다.
+- 어댑터나 HUD가 끝내 주어야 하는 초기 효과(선풍기 첫 바람 보고, 종이 첫 예지 표시)는 테스트에서도 같은 순서로 끝낸다. 끝내지 않은 채 능력이 안 된다고 판단하지 않는다.
+- 저장 검사는 capture한 바이트끼리만 비교하지 않는다. capture 자체가 빠뜨리면 양쪽이 똑같이 틀린다. 불러온 뒤 발동 기록(Id·대상·명령·상태·종료 이유)을 직접 비교한다.
+- 사건이나 입증 규칙을 바꾸면 `GeneralRouteTests`로 9개 선택 × 증언·전해 들은 말·카드 경로를 모두 돌린다. 어떤 능력을 골라도 능력 없이 입증할 길이 남아야 한다(Handover 16-11).
+- cost·cooldown·interrupt는 원문에 공통 정의가 없다. 값을 지어내지 않고 Blocked로 둔다.
+- headless 결함 주입 사본을 `rsync -a`로 되돌리면 원본의 수정 시각도 돌아와 이전 주입으로 만든 DLL이 재사용될 수 있다. 주입마다 깨끗한 사본을 `--no-incremental`로 먼저 빌드하고, 주입 없이 통과하는지 확인한 뒤 주입한다.
+
 ## 8. Windows 빌드 (ADR-571)
 
 - Mac에서는 Windows **Mono** Development Build만 만든다. Windows IL2CPP는 Windows 호스트가 필요하다.
