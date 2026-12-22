@@ -70,3 +70,4 @@
 | [ADR-625](ADR-625.md) | 9개 능력 공통 계약(선택·초기 효과·교차 거부·저장·초기화)과 9개 선택 × 3경로의 능력 미사용 입증. cost·cooldown·interrupt는 Blocked | Validated (17단계 자동 검증. 직접 플레이 NotRun) | 2026-12-22 |
 | [ADR-626](ADR-626.md) | M5 종료 판단: Handover M5 완료 기준의 자동 검증 완료, 직접 플레이 확인표 11개 NotRun·QG_007 보류로 종료 보류. 정식 E/M·cost·cooldown·interrupt는 범위 밖 | Accepted (문서 결정. 테스트 실행 없음) | 2026-12-22 |
 | [ADR-627](ADR-627.md) | M6 1단계: GDD 7.3의 9구역 정의(02 주거지역만 시작 방·골목 Site), 계산으로 얻는 `LocationRef`, 위치 → 구역 조회, 저장 버전 유지 | Validated (1단계 자동 검증) | 2026-12-22 |
+| [ADR-628](ADR-628.md) | M6 2단계: 05 항구 테스트 길·광장, Site 사이 portal과 최단 걷는 경로, 3번째 streaming 지역·문 장벽, 저장 버전 유지 | Validated (2단계 자동 검증. 직접 플레이 NotRun) | 2026-12-22 |

@@ -618,6 +618,15 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 위치 조회(`LocationQueries`)는 플레이어에게 보이는 정보가 아니다. UI에 구역이나 NPC 위치를 보이려면 Knowledge를 거친다(Handover 16-11: 지도에 모든 NPC 위치를 실시간으로 공개하지 않는다).
 - 테스트에서 게임 시간을 진행할 때 `Tick` 한 번은 최대 60초(heartbeat 상한)다. 그 이상은 나눠 부르고 `Simulation.Now`를 확인한다. 능력을 고른 직후 `Tick(0)`을 한 번 더 불러 시계 hold가 풀렸는지도 확인한다.
 
+## 7.50 Site 사이 경로와 streaming 지역 추가 (ADR-628)
+
+- 새 장소를 더할 때는 Site(논리), `SitePortal`(출입 지점), Region(표현), `RegionThreshold`(문 장벽)를 함께 정한다. Region 상자 하나가 여러 Site를 담을 수 있지만 Site 경계와 어긋나면 안 된다. `CityLocationTests`가 Site와 Region 상자를 대조한다.
+- 걷는 시간은 `WalkingRoute.EstimateGameDuration(속도, 배율)`로 계산하고, 속도와 배율은 호출하는 쪽이 넘긴다. Domain에서 `MovementSettings`나 `GameClock.DefaultScale`을 참조하지 않는다.
+- 경로는 Site 안을 직선으로 본다. Site 안에 벽이나 가구가 있으면 경로가 실제보다 짧다. 그런 Site는 나누거나 portal을 더한다.
+- Region을 더하면 기존 streaming 정책 검사의 위치가 새 Region의 preload 거리(8 m) 안에 들어오는지 확인한다. 들어오면 요청 순서가 바뀐다. 검사의 의도를 지키는 위치로 옮기고 ADR에 적는다.
+- 장면은 생성기로만 바꾼다. 골목·항구만 다시 만들 때는 `StartRoomSceneBuilder.BuildStreamingEnvironments`를 쓰고, 장면을 추가하면 `BuildSceneList`와 `DevelopmentContent.StartupFor`도 함께 고친다.
+- PlayMode에서 실제 키로 걷는 검사는 NPC가 서 있는 자리를 피해서 출발한다. NPC collider(반지름 0.35 m)에 부딪히면 CharacterController가 옆으로 미끄러진다. 테스트 주민은 Day 1 07:10 전과 07:31 이후 거의 계속 (0, −33.5)에 서 있다.
+
 ## 8. Windows 빌드 (ADR-571)
 
 - Mac에서는 Windows **Mono** Development Build만 만든다. Windows IL2CPP는 Windows 호스트가 필요하다.
