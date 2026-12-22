@@ -63,7 +63,8 @@ namespace PastFuture.Domain.Loops
             IEnumerable<ItemSpatialDefinition> spatialItems = null,
             PastFuture.Domain.Investigation.InvestigationDefinition investigation = null,
             PastFuture.Domain.Commerce.CommerceDefinition commerce = null,
-            PastFuture.Domain.Devices.DeviceNetworkDefinition devices = null)
+            PastFuture.Domain.Devices.DeviceNetworkDefinition devices = null,
+            PastFuture.Domain.Spatial.CityDefinition city = null)
         {
             if (string.IsNullOrEmpty(id))
             {
@@ -272,6 +273,25 @@ namespace PastFuture.Domain.Loops
                     ||selectionPolicy!=AbilitySelectionPolicy.ChooseOne)throw new ArgumentException("Spatial items must be distinct offered items, documents, products or the record card.",nameof(spatialItems));
             spatial.Sort((a,b)=>a.Item.CompareTo(b.Item));
             SpatialItems=spatial.AsReadOnly();
+            if (city != null)
+            {
+                // ADR-627: every authored start position must lie in an authored site; nothing is placed outside the city.
+                if (playerStart == null || !city.TryLocate(playerStart.Position, out _))
+                    throw new ArgumentException("The player must start inside a site of the city.", nameof(city));
+                foreach (var item in spatial)
+                    if (!city.TryLocate(item.Initial.Position, out _))
+                        throw new ArgumentException("Every spatial item must start inside a site of the city.", nameof(city));
+                foreach (var npc in Npcs)
+                {
+                    if (!city.TryLocate(npc.InitialPosition, out _))
+                        throw new ArgumentException("Every NPC must start inside a site of the city.", nameof(city));
+                    foreach (var step in npc.Steps)
+                        if (!city.TryLocate(step.Destination, out _))
+                            throw new ArgumentException("Every NPC routine destination must lie inside a site of the city.", nameof(city));
+                }
+            }
+
+            City = city;
             Id = id;
             Protagonist = protagonist;
             SelectionPolicy = selectionPolicy;
@@ -316,6 +336,9 @@ namespace PastFuture.Domain.Loops
 
         /// <summary>The loop's devices (ADR-618); null when the loop has none.</summary>
         public PastFuture.Domain.Devices.DeviceNetworkDefinition Devices { get; }
+
+        /// <summary>The city's districts and sites (ADR-627); null when the loop has no city (every fixture but Main).</summary>
+        public PastFuture.Domain.Spatial.CityDefinition City { get; }
 
         public override string ToString() => $"LoopDefinition {Id}";
 

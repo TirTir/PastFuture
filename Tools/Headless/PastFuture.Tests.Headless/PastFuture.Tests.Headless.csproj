@@ -46,6 +46,7 @@
     <Compile Include="../../../Assets/Tests/EditMode/Investigation/GeneralRouteTests.cs" Link="GeneralRouteTests.cs" />
     <Compile Include="../../../Assets/Tests/EditMode/Investigation/InvestigationBoardTests.cs" Link="InvestigationBoardTests.cs" />
     <Compile Include="../../../Assets/Tests/EditMode/Loops/VerticalSliceTests.cs" Link="VerticalSliceTests.cs" />
+    <Compile Include="../../../Assets/Tests/EditMode/World/CityLocationTests.cs" Link="CityLocationTests.cs" />
     <ProjectReference Include="../PastFuture.Domain.Headless/PastFuture.Domain.Headless.csproj" />
     <ProjectReference Include="../PastFuture.Application.Headless/PastFuture.Application.Headless.csproj" />
     <ProjectReference Include="../PastFuture.Infrastructure.Headless/PastFuture.Infrastructure.Headless.csproj" />

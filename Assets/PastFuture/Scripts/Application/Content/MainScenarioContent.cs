@@ -31,6 +31,8 @@ namespace PastFuture.Application.Content
     /// and product 900512, the same approved TestFixture exception.
     /// Version 7 (ADR-607) schedules the test accident at Day 2 19:00 (<see cref="TestAccidentContent"/>, not EVT_010) and
     /// lets the keeper attend on Days 1~7 with one wage per game day.
+    /// The city (<see cref="MainCityContent"/>, ADR-627) is a derived lookup over authored positions; it seeds no world state,
+    /// so it did not change the version.
     /// Version 19 (ADR-624) lets the test resident stop answering at noon, after telling the passerby what it says (TestFixture).
     /// Version 18 (ADR-623) adds the lane recorder and the record card for the camera's recording (TestFixture).
     /// Version 17 (ADR-620) adds the passerby's memo, a third document of the same case (TestFixture).
@@ -61,7 +63,7 @@ namespace PastFuture.Application.Content
                     new[] { TestMysteryContent.Resident, TestShopContent.Keeper, TestShopContent.Passerby, TestMysteryContent.Investigator },
                     new[] { TestMysteryContent.CreateRoutine(), TestShopContent.CreateKeeperRoutine(), TestShopContent.CreatePasserbyRoutine(), TestMysteryContent.CreateInvestigatorRoutine() },
                     playerStart:PlayerPose.At(new WorldPosition(0,0.05f,-0.6f)), spatialItems:CreateSpatialItems(),
-                    investigation:TestMysteryContent.CreateInvestigation(), commerce:TestShopContent.CreateCommerce(), devices:TestDeviceContent.Create()));
+                    investigation:TestMysteryContent.CreateInvestigation(), commerce:TestShopContent.CreateCommerce(), devices:TestDeviceContent.Create(), city:MainCityContent.Create()));
 
         // Greybox initial body centres and sizes, ADR-603. These values seed the world and create the current views.
         public static ItemSpatialDefinition[] CreateSpatialItems()=>new[]
