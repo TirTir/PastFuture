@@ -180,6 +180,9 @@ namespace PastFuture.Domain.Persistence
             // ADR-619: an assessor knows what was actually handed over or told to it.
             if (world.Investigation.TryGetSubmission(c.Id, out var submission) && submission.Recipient == k.Owner)
                 return submission.At == k.AcquiredTime && k.Channel == (submission.IsStatement ? KnowledgeChannel.Communication : KnowledgeChannel.Document);
+            // ADR-624: an NPC knows another's testimony because that one told it.
+            if (world.Investigation.TryGetRelay(k.Owner, out var relay) && world.Investigation.TryGetTestimony(relay.Speaker, out var told) && told.Claim == c.Id)
+                return relay.At == k.AcquiredTime && k.Channel == KnowledgeChannel.Communication;
             if (k.Owner != world.LoopState.Protagonist) return false;
             if (k.Channel == KnowledgeChannel.Communication)
                 return world.Investigation.TryGetTestimony(c.Speaker, out var testimony) && testimony.Claim == c.Id;

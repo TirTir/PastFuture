@@ -192,7 +192,7 @@ namespace PastFuture.Tests.EditMode.Knowledge
             var modules = SaveModules.Split(SessionSnapshots.Capture(restored, _codec));
             Assert.That(modules.Single(m => m.Module == "session").SchemaVersion, Is.EqualTo(6));
             Assert.That(modules.Single(m => m.Module == "simulation").SchemaVersion, Is.EqualTo(2));
-            Assert.That(modules.Single(m => m.Module == "world").SchemaVersion, Is.EqualTo(23));
+            Assert.That(modules.Single(m => m.Module == "world").SchemaVersion, Is.EqualTo(24));
         }
         [Test] public void Journal_EndedASnapshotAndStartedC_KeepTheSameNotesExactlyOnce()
         {

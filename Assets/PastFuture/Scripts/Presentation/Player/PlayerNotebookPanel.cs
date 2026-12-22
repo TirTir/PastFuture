@@ -427,7 +427,7 @@ namespace PastFuture.Presentation.Player
             foreach (var prediction in journal.Predictions) known.AddRange(prediction.Fragments);
             return known;
         }
-        private static VisualElement BoardCardView(int number, BoardCard card, System.Action remove)
+        private VisualElement BoardCardView(int number, BoardCard card, System.Action remove)
         {
             var view = new VisualElement { name = "board-card" };
             view.style.width = Length.Percent(23); view.style.minWidth = 240; view.style.marginRight = 12; view.style.marginBottom = 12;
@@ -435,7 +435,7 @@ namespace PastFuture.Presentation.Player
             view.style.backgroundColor = new UnityEngine.Color(0.15f, 0.17f, 0.20f, 1f);
             view.Add(Text($"{number}. {card.Source.Value ?? "내용 없는 입수 기록"}", "board-card-value"));
             view.Add(Text("출처 · " + (card.IsPrediction ? "나의 예지" : card.Source.Verification == KnowledgeVerification.DeviceRecord ? "CCTV" : card.IsOwn ? "나" : card.SpeakerName ?? "이름을 알 수 없음"), "board-card-speaker"));
-            view.Add(Text("얻은 방법 · " + (card.IsPrediction ? "예측 · 미검증" : VerificationText(card.Source.Verification)), "board-card-verification"));
+            view.Add(Text("얻은 방법 · " + (card.IsPrediction ? "예측 · 미검증" : Acquisition(card.Source)), "board-card-verification"));
             view.Add(Text("내용의 때 · " + BoardTime(card), "board-card-time"));
             view.Add(Text($"알게 된 때 · 회차 {card.Source.Loop.Sequence:000} {Format(card.Source.AcquiredAt)}" + (card.IsPastLoop ? " · 이전 회차 · 현재 회차 확인 아님" : ""), "board-card-acquired"));
             view.Add(Action("내리기", "board-remove", remove));
@@ -464,13 +464,15 @@ namespace PastFuture.Presentation.Player
         private static string JudgementText(HypothesisStatus status) =>
             status == HypothesisStatus.Supported ? "지지" : status == HypothesisStatus.Rejected ? "기각" : "검토 중";
         private static string Format(Domain.Time.GameTime time) => $"Day {time.Day} {time.Hour:00}:{time.Minute:00}";
+        /// <summary>How it was learned; words that reached the player by way of someone else say so (ADR-624).</summary>
+        private string Acquisition(JournalSource source) => _hud.HearsayText(source.Key) ?? VerificationText(source.Verification);
         private static string VerificationText(KnowledgeVerification verification) =>
             verification == KnowledgeVerification.DirectObservation ? "직접 관찰" : verification == KnowledgeVerification.Reported ? "전달받음" : verification == KnowledgeVerification.Recalled ? "타인의 기억 · 불완전할 수 있음" : verification == KnowledgeVerification.Afterimage ? "과거의 잔상 · 현재 목격 아님" : verification == KnowledgeVerification.DeviceRecord ? "CCTV 기록 · 직접 목격 아님" : "미검증";
-        private static string Describe(JournalSource source, bool past)
+        private string Describe(JournalSource source, bool past)
         {
             if (source.PredictionNoteId > 0)
                 return $"{(past ? "이전 회차의 예지 · 현재 회차 확인 아님 · " : "")}예측 · 미검증 · 실제 세계 미확인 · 회차 {source.Loop.Sequence:000} · 기록 {Format(source.AcquiredAt)} · 예측 대상 {new Domain.Time.GameTime(source.OccurrenceTime)}";
-            var verification = VerificationText(source.Verification);
+            var verification = Acquisition(source);
             var scope = !source.Scope.HasValue ? "입수 기록" : source.Scope == KnowledgeTemporalScope.Historical ? "과거에 관한 정보" : source.Scope == KnowledgeTemporalScope.Predictive ? "예측에 관한 주장" : "당시 회차에 관한 정보";
             return $"{(past ? "이전 회차의 기억 · 현재 회차 확인 아님 · " : "")}회차 {source.Loop.Sequence:000} · {Format(source.AcquiredAt)} · {verification} · {scope}";
         }

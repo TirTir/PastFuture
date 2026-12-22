@@ -24,8 +24,9 @@ namespace PastFuture.Application.Knowledge
     /// <summary>One piece of known information laid out for comparison. It never says whether the content is true.</summary>
     public sealed class BoardCard
     {
-        internal BoardCard(JournalSource source, LoopId currentLoop, string speakerName)
+        internal BoardCard(JournalSource source, LoopId currentLoop, string speakerName, KnowledgeKey repeats = default)
         {
+            Repeats = repeats;
             Source = source;
             IsOwn = source.Speaker == source.Owner;
             SpeakerName = IsOwn ? null : speakerName;
@@ -37,6 +38,9 @@ namespace PastFuture.Application.Knowledge
         }
 
         public JournalSource Source { get; }
+
+        /// <summary>The information this one only repeats (ADR-624), or none.</summary>
+        internal KnowledgeKey Repeats { get; }
 
         /// <summary>The owner's own sight, device reading or prediction; no other person stated it.</summary>
         public bool IsOwn { get; }
@@ -70,7 +74,7 @@ namespace PastFuture.Application.Knowledge
     {
         /// <summary>The cards come from one person, so they are not independent of each other.</summary>
         SamePerson = 1,
-        /// <summary>The same information, obtained in more than one loop.</summary>
+        /// <summary>The same information, obtained more than once: again, or by way of someone who repeats it (ADR-624).</summary>
         SameInformation = 2,
     }
 
@@ -117,12 +121,14 @@ namespace PastFuture.Application.Knowledge
             }
         }
 
+        private static KnowledgeKey Origin(BoardCard card) => card.Repeats.IsValid ? card.Repeats : card.Source.Key;
+
         private static bool Shares(BoardCard a, BoardCard b, BoardRelation relation)
         {
             if (a.Source.Value == null || b.Source.Value == null) return false;
             if (relation == BoardRelation.SamePerson) return !a.IsOwn && !b.IsOwn && a.Source.Speaker == b.Source.Speaker;
             // A prediction that looks like something known is not a confirmation of it (ADR-611).
-            return !a.IsPrediction && !b.IsPrediction && a.Source.Key == b.Source.Key && a.Source.Value == b.Source.Value;
+            return !a.IsPrediction && !b.IsPrediction && ((a.Source.Key == b.Source.Key && a.Source.Value == b.Source.Value) || (a.Repeats.IsValid || b.Repeats.IsValid) && Origin(a) == Origin(b));
         }
     }
 }

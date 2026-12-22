@@ -77,7 +77,7 @@ namespace PastFuture.Application.Investigation
             var store = simulation.World.Investigation;
             if (definition == null)
             {
-                if (store.Documents.Count != 0 || store.Testimonies.Count != 0 || store.Sightings.Count != 0 || store.Submissions.Count != 0)
+                if (store.Documents.Count != 0 || store.Testimonies.Count != 0 || store.Sightings.Count != 0 || store.Submissions.Count != 0 || store.Relays.Count != 0)
                     throw new ArgumentException("The saved world has an investigation that its definition does not.");
                 return;
             }
@@ -88,6 +88,8 @@ namespace PastFuture.Application.Investigation
                     throw new ArgumentException("Saved documents differ from the definition.");
             foreach (var testimony in store.Testimonies)
                 if (definition.FindTestimony(testimony.Npc) == null && definition.Case?.Assessor != testimony.Npc) throw new ArgumentException("Saved testimony is not defined.");
+            // ADR-624: stated while available, and hearsay only after the authored speaker told it.
+            if (!InvestigationOperations.TestimoniesFollow(simulation.World, definition)) throw new ArgumentException("Saved testimony or relay could not have been given.");
             foreach (var sighting in store.Sightings)
                 if (Find(sighting) == null) throw new ArgumentException("Saved sighting is not defined.");
 
@@ -104,7 +106,17 @@ namespace PastFuture.Application.Investigation
 
             simulation.RegisterHandler(TalkCommand.TypeName, this);
             simulation.RegisterHandler(ReadDocumentCommand.TypeName, this);
-            if (definition.Sightings.Count > 0) simulation.RegisterStateReactionWork(this);
+            foreach (var testimony in definition.Testimonies) _hasHearsay |= testimony.IsHearsay;
+            if (definition.Sightings.Count > 0 || _hasHearsay) simulation.RegisterStateReactionWork(this);
+        }
+
+        private readonly bool _hasHearsay;
+
+        /// <summary>The name of the person who repeated someone else's words (ADR-624), or null when the information is no hearsay.</summary>
+        public string HearsayName(Domain.Knowledge.KnowledgeKey key)
+        {
+            var testimony = Definition?.FindTestimony(key);
+            return testimony == null || !testimony.IsHearsay ? null : Definition.FindPersonName(testimony.Npc) ?? "다른 사람";
         }
 
         /// <summary>The loop's investigation content, or null. Content, not what the player knows.</summary>
@@ -139,6 +151,10 @@ namespace PastFuture.Application.Investigation
 
         /// <summary>The protagonist heard the testimony in question in this loop and has not passed it on yet.</summary>
         public bool CanReport => Definition?.Case != null && InvestigationOperations.CanReport(_simulation.World, _protagonist, Definition.Case);
+
+        /// <summary>What would be told is only what someone else repeated (ADR-624).</summary>
+        public bool ReportsHearsay => Definition?.Case != null && InvestigationOperations.FindStatement(_simulation.World, _protagonist, Definition.Case, out var statement) == WorldRuleViolation.None
+            && statement.Npc != Definition.Case.Witness;
 
         public CommandSubmission Submit(EntityId item) => _simulation.Submit(CommandSource.Player, _protagonist, new SubmitDocumentCommand(item));
         public CommandSubmission Report() => _simulation.Submit(CommandSource.Player, _protagonist, new ReportTestimonyCommand());
@@ -204,6 +220,15 @@ namespace PastFuture.Application.Investigation
             foreach (var sighting in Definition.Sightings)
                 if (!world.Investigation.TryGetSighting(sighting.Npc, sighting.Step, sighting.IsPrivate, out _) && InvestigationOperations.CanSee(world, _protagonist, sighting, time))
                     return true;
+            return HasRelay(world, time);
+        }
+
+        /// <summary>Someone can tell another NPC its testimony now (ADR-624).</summary>
+        private bool HasRelay(RuntimeWorldState world, GameTime time)
+        {
+            if (!_hasHearsay) return false;
+            foreach (var hearsay in Definition.Testimonies)
+                if (hearsay.IsHearsay && InvestigationOperations.CanRelay(world, Definition.FindTestimony(hearsay.HeardFrom), hearsay, time)) return true;
             return false;
         }
 
@@ -214,9 +239,12 @@ namespace PastFuture.Application.Investigation
                 if (!context.World.Investigation.TryGetSighting(sighting.Npc, sighting.Step, sighting.IsPrivate, out _)
                     && InvestigationOperations.CanSee(context.World, _protagonist, sighting, context.Now))
                     change.Add(InvestigationOperations.RecordSighting(_protagonist, sighting));
+            foreach (var hearsay in Definition.Testimonies)
+                if (hearsay.IsHearsay && InvestigationOperations.CanRelay(context.World, Definition.FindTestimony(hearsay.HeardFrom), hearsay, context.Now))
+                    change.Add(InvestigationOperations.Relay(Definition.FindTestimony(hearsay.HeardFrom), hearsay));
             var result = context.Commit(change.Build());
             if (!result.IsCommitted && result.Status != WorldCommitStatus.NoChange)
-                throw new InvalidOperationException("Sighting reaction failed: " + result);
+                throw new InvalidOperationException("Investigation reaction failed: " + result);
         }
 
         private SightingDefinition Find(SightingRecord record)

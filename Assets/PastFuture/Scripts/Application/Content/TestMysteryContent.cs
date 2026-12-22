@@ -47,6 +47,9 @@ namespace PastFuture.Application.Content
         public static readonly KnowledgeKey SightingKey = new KnowledgeKey("TestMystery.Sighting.Bench");
         public const string NoteText = "07:15, 골목 가운데 벤치에서 기다릴게. — 테스트 주민";
         public const string TestimonyText = "테스트 주민: \"07:10부터 07:30까지 집 밖으로 나가지 않았어요.\"";
+        /// <summary>What the passerby repeats after the resident told it (ADR-624, 2026-12-21 user approval).</summary>
+        public static readonly KnowledgeKey HearsayKey = new KnowledgeKey("TestMystery.Hearsay.Morning");
+        public const string HearsayText = "테스트 행인: \"테스트 주민이 그러는데, 07:10부터 07:30까지 집 밖으로 나가지 않았대요.\"";
         public static readonly KnowledgeKey PasserbyKey = new KnowledgeKey("TestMystery.Sighting.Passerby");
         public const string PasserbyText = "테스트 행인이 시작 방 벽 바로 바깥에 서 있었다.";
 
@@ -97,6 +100,10 @@ namespace PastFuture.Application.Content
         public static readonly GameTime LeavesBench = GameTime.At(1, 7, 30);
         public static readonly GameTime AnswersFrom = GameTime.At(1, 7, 31);
 
+        /// <summary>The resident tells its neighbour, the passerby, the same thing; from noon on it answers nobody (ADR-624).</summary>
+        public static readonly GameTime TellsNeighbour = GameTime.At(1, 7, 33);
+        public static readonly GameTime AnswersUntil = GameTime.At(1, 12, 0);
+
         /// <summary>The lane's north walls beside the door (StartRoomSceneBuilder lane geometry): the room cannot see the lane.</summary>
         public static readonly OccluderBox[] Occluders =
         {
@@ -143,7 +150,11 @@ namespace PastFuture.Application.Content
                 new DocumentDefinition(LogEvidenceId, LogName, Log, LogMass, TestShopContent.Keeper, LogKey, LogText, -13L * 60 * 60 * 1000),
                 new DocumentDefinition(MemoEvidenceId, MemoName, Memo, MemoMass, TestShopContent.Passerby, MemoKey, MemoText, -20L * 60 * 60 * 1000),
             },
-            new[] { new TestimonyDefinition(Resident, TestimonyKey, TestimonyText, KnowledgeTemporalScope.CurrentLoop, LeavesHome.Milliseconds, AnswersFrom) },
+            new[]
+            {
+                new TestimonyDefinition(Resident, TestimonyKey, TestimonyText, KnowledgeTemporalScope.CurrentLoop, LeavesHome.Milliseconds, AnswersFrom, AnswersUntil),
+                new TestimonyDefinition(TestShopContent.Passerby, HearsayKey, HearsayText, KnowledgeTemporalScope.CurrentLoop, LeavesHome.Milliseconds, TellsNeighbour, heardFrom: Resident),
+            },
             new[]
             {
                 new SightingDefinition(Resident, 0, SightingKey, SightingText, SightingProfile),

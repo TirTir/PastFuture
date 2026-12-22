@@ -891,6 +891,60 @@ namespace PastFuture.Tests.PlayMode.Scenes
             yield return CloseNotebook();
         }
 
+        /// <summary>ADR-624: after noon the resident is silent, and its neighbour's words take the place of the testimony.</summary>
+        [UnityTest]
+        public IEnumerator Hearsay_EKey_AfterNoon_TheNeighbourRepeatsTheTestimony_AndTheCaseIsProven()
+        {
+            const string Label = "테스트 행인에게 전해 들음 · 직접 들은 말 아님";
+            yield return StartMain();
+            yield return Choose();
+            yield return WalkOut();
+            yield return Advance(TestMysteryContent.AnswersUntil);
+            var investigation = Rig.GetComponent<PlayerInvestigation>();
+            yield return Aim(0.3f, -31.8f, TestMysteryContent.Resident, 1);
+            PressAndRelease(_keys.eKey);
+            yield return Wait(() => investigation.LastNotice == "대답이 없습니다.", "silent resident");
+            Assert.That(Knows(TestMysteryContent.TestimonyKey), Is.False);
+
+            yield return Aim(1.2f, -28.4f, TestShopContent.Passerby, 1);
+            yield return Wait(() => Panel.HudText.Contains("[E] 말 걸기"), "the neighbour can be asked");
+            PressAndRelease(_keys.eKey);
+            yield return Wait(() => Knows(TestMysteryContent.HearsayKey), "hearsay");
+            yield return Wait(() => investigation.LastNotice == TestMysteryContent.HearsayText + "\n" + Label, "hearsay notice");
+            Assert.That(Knows(TestMysteryContent.TestimonyKey), Is.False);
+
+            yield return Checkpoint();
+            yield return Wait(() => Root.EntityPresentations.TryGetPresentation(TestMysteryContent.Investigator, out _) && IsShown(TestMysteryContent.Log), "lane after loading");
+            yield return Frames(5);
+            yield return AskInvestigator("[E] 전해 들은 말 알리기", "근거 부족");
+            yield return Take(2.5f, -24.6f, TestMysteryContent.Note);
+            yield return AskInvestigator("[E] 자료 제출 · " + TestMysteryContent.NoteName, "근거 부족");
+            yield return Take(-1.1f, -12.35f, TestMysteryContent.Log);
+            yield return AskInvestigator("[E] 자료 제출 · " + TestMysteryContent.LogName, TestMysteryContent.VerdictText);
+            Assert.That(Root.World.Activations.GetUseCount(Player, TelekinesisAbility.Id), Is.Zero);
+
+            yield return OpenNotebook();
+            var sources = Labels("information-source");
+            Assert.That(Labels("information-value").Select((value, i) => (value, source: sources[i])).Single(v => v.value == TestMysteryContent.HearsayText).source, Does.Contain(Label));
+            Click("tab-board");
+            yield return null;
+            yield return AddToBoard(TestMysteryContent.HearsayText);
+            Assert.That(Labels("board-card-speaker").Single(), Does.Contain(TestMysteryContent.PasserbyName));
+            Assert.That(Labels("board-card-verification").Single(), Does.Contain(Label));
+            yield return CloseNotebook();
+
+            var oldRig = Rig;
+            PressAndRelease(_keys.f9Key);
+            yield return Wait(() => Root.Loop.Id.Sequence == 2 && Ready && Rig != oldRig, "next loop", 20);
+            Assert.That(Root.World.Investigation.Relays, Is.Empty);
+            yield return OpenNotebook();
+            Click("tab-past");
+            yield return null;
+            sources = Labels("information-source");
+            Assert.That(Labels("information-value").Select((value, i) => (value, source: sources[i])).Single(v => v.value == TestMysteryContent.HearsayText).source, Does.Contain(Label));
+            yield return CloseNotebook();
+        }
+
         /// <summary>E at the lane recorder with the HUD line it shows first (ADR-623).</summary>
         private IEnumerator UseRecorder(string hint, string answer)
         {

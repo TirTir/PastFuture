@@ -411,13 +411,13 @@ namespace PastFuture.Tests.EditMode.Investigation
             Assert.That(Assessment.Outcome, Is.EqualTo(CaseOutcome.NoStatement));
         }
 
-        /// <summary>Saves made before the record card existed (Main content 17) are refused, not converted (2026-12-21 user choice).</summary>
+        /// <summary>Saves made before the hearsay existed (Main content 18) are refused, not converted (2026-12-21 user choice).</summary>
         [Test] public void Snapshot_OfThePreviousContentVersion_IsRefused()
         {
             var data = Snapshot();
-            Assert.That(data.Content.Version, Is.EqualTo(18));
-            data.Content.Version = 17;
-            data.ActiveLoop.World.Content.Version = 17;
+            Assert.That(data.Content.Version, Is.EqualTo(19));
+            data.Content.Version = 18;
+            data.ActiveLoop.World.Content.Version = 18;
             Assert.That(Failure(() => SessionSnapshots.Restore(data, _session.Definition, _codec)), Is.InstanceOf<SnapshotException>());
         }
 

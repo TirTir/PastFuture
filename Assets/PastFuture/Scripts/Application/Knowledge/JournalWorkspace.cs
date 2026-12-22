@@ -333,7 +333,10 @@ namespace PastFuture.Application.Knowledge
             {
                 if (info == null || !ReferenceEquals(info.Workspace, this) || !Knows(info.Source)) return false;
                 foreach (var card in cards) if (card.Source.Equals(info.Source)) return false;
-                cards.Add(new BoardCard(info.Source, _loop.Id, _loop.Definition.Investigation?.FindPersonName(info.Source.Speaker)));
+                var content = _loop.Definition.Investigation;
+                var testimony = content?.FindTestimony(info.Source.Key);
+                cards.Add(new BoardCard(info.Source, _loop.Id, content?.FindPersonName(info.Source.Speaker),
+                    testimony != null && testimony.IsHearsay ? content.FindTestimony(testimony.HeardFrom).Key : default));
             }
             board = new InvestigationBoard(cards.AsReadOnly());
             return true;

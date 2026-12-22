@@ -1,6 +1,7 @@
 using PastFuture.Application.Commands;
 using PastFuture.Application.Investigation;
 using PastFuture.Application.Items;
+using PastFuture.Application.Knowledge;
 using PastFuture.Domain.Commands;
 using PastFuture.Domain.Entities;
 using PastFuture.Domain.Investigation;
@@ -139,7 +140,8 @@ namespace PastFuture.Presentation.Player
             {
                 string learned = null;
                 foreach (var view in _reader.GetClaims(_pendingKey)) learned = _pendingCard ? RecordText(view) : view.Value;
-                Show(learned == null ? "새로 알게 된 것이 없습니다." : (_pendingTalk ? "" : _pendingName + ": ") + learned);
+                var hearsay = PlayerHudReader.HearsayLabel(_investigation.HearsayName(_pendingKey));
+                Show(learned == null ? "새로 알게 된 것이 없습니다." : (_pendingTalk ? "" : _pendingName + ": ") + learned + (hearsay == null ? "" : "\n" + hearsay));
                 return;
             }
             switch (receipt.Violation)

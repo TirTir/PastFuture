@@ -39,6 +39,14 @@ namespace PastFuture.Domain.Persistence
         public long At { get; set; }
     }
 
+    /// <summary>World schema 24 (ADR-624): the speaker told the listener its testimony.</summary>
+    public sealed class InvestigationRelayData
+    {
+        public long Listener { get; set; }
+        public long Speaker { get; set; }
+        public long At { get; set; }
+    }
+
     /// <summary>World schema 11 (ADR-605). Always present; empty arrays when the loop has no investigation.</summary>
     public sealed class InvestigationData
     {
@@ -46,6 +54,7 @@ namespace PastFuture.Domain.Persistence
         public InvestigationTestimonyData[] Testimonies { get; set; }
         public InvestigationSightingData[] Sightings { get; set; }
         public InvestigationSubmissionData[] Submissions { get; set; }
+        public InvestigationRelayData[] Relays { get; set; }
     }
 
     internal static class InvestigationSnapshots
@@ -62,7 +71,9 @@ namespace PastFuture.Domain.Persistence
             var submissions = new List<InvestigationSubmissionData>();
             foreach (var s in store.Submissions)
                 submissions.Add(new InvestigationSubmissionData { Claim = s.Claim, Recipient = s.Recipient.Value, Item = s.Item.Value, At = s.At.Milliseconds });
-            return new InvestigationData { Documents = documents.ToArray(), Testimonies = testimonies.ToArray(), Sightings = sightings.ToArray(), Submissions = submissions.ToArray() };
+            var relays = new List<InvestigationRelayData>();
+            foreach (var r in store.Relays) relays.Add(new InvestigationRelayData { Listener = r.Listener.Value, Speaker = r.Speaker.Value, At = r.At.Milliseconds });
+            return new InvestigationData { Relays = relays.ToArray(), Documents = documents.ToArray(), Testimonies = testimonies.ToArray(), Sightings = sightings.ToArray(), Submissions = submissions.ToArray() };
         }
 
         internal static void Restore(InvestigationStore store, InvestigationData data)
@@ -81,6 +92,12 @@ namespace PastFuture.Domain.Persistence
                     WorldSnapshot.Require(t, "investigation testimony");
                     if (store.TryGetTestimony(new EntityId(t.Npc), out _)) throw new SnapshotException("A testimony is listed twice.");
                     store.Add(new TestimonyRecord(new EntityId(t.Npc), t.Claim));
+                }
+                foreach (var r in WorldSnapshot.Require(data.Relays, "investigation relays"))
+                {
+                    WorldSnapshot.Require(r, "investigation relay");
+                    if (store.TryGetRelay(new EntityId(r.Listener), out _)) throw new SnapshotException("A relay is listed twice.");
+                    store.Add(new RelayRecord(new EntityId(r.Listener), new EntityId(r.Speaker), new GameTime(r.At)));
                 }
                 foreach (var s in WorldSnapshot.Require(data.Sightings, "investigation sightings"))
                 {
@@ -116,6 +133,16 @@ namespace PastFuture.Domain.Persistence
                     || !world.Knowledge.KnowsClaim(t.Npc, t.Claim))
                     errors.Add($"Testimony of {t.Npc} has no matching claim.");
             }
+            // ADR-624: the speaker had stated it and both lived; the listener learned it at that moment and tells it only afterwards.
+            foreach (var r in store.Relays)
+            {
+                var valid = world.Npcs.TryGet(r.Listener, out _) && world.Npcs.TryGet(r.Speaker, out _) && !store.TryGetRelay(r.Speaker, out _)
+                    && r.At <= world.LastCommitTime && AliveAt(world, r.Listener, r.At) && AliveAt(world, r.Speaker, r.At)
+                    && store.TryGetTestimony(r.Speaker, out var told) && Acquired(world, r.Listener, told.Claim, out var learned) && learned == r.At;
+                if (valid && store.TryGetTestimony(r.Listener, out var repeated))
+                    valid = world.KnowledgeSources.TryGetClaim(repeated.Claim, out var claim) && claim.AssertedAt >= r.At;
+                if (!valid) errors.Add($"Relay to {r.Listener} has no matching testimony or receipt.");
+            }
             var protagonist = world.LoopState.Protagonist;
             foreach (var s in store.Sightings)
             {
@@ -148,6 +175,9 @@ namespace PastFuture.Domain.Persistence
                 if (world.Items.TryGetPlacement(item, out var kept) && kept.Kind == ItemPlacementKind.SubmittedTo && !submitted.Contains(item))
                     errors.Add($"{item} was handed over without a submission.");
         }
+
+        private static bool AliveAt(RuntimeWorldState world, EntityId actor, GameTime time) =>
+            !world.Health.TryGetDeath(actor, out var death) || death.Time >= time;
 
         private static bool Acquired(RuntimeWorldState world, EntityId owner, long claim, out GameTime at)
         {

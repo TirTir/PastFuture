@@ -22,8 +22,14 @@ namespace PastFuture.Domain.Investigation
     /// </summary>
     public static class InvestigationOperations
     {
+        /// <summary>How far apart two NPCs still tell each other something, metres (provisional, ADR-624).</summary>
+        public const float RelayReach = 5f;
+
         public static WorldOperation InitializeDocument(DocumentDefinition document) => new InitializeDocumentOperation(document);
         public static WorldOperation Talk(EntityId protagonist, TestimonyDefinition testimony, float reach) => new TalkOperation(protagonist, testimony, reach);
+
+        /// <summary>The testifying NPC says it to the hearsay's NPC, who then knows it as something it was told (ADR-624).</summary>
+        public static WorldOperation Relay(TestimonyDefinition origin, TestimonyDefinition hearsay) => new RelayOperation(origin, hearsay);
         public static WorldOperation Read(EntityId protagonist, DocumentDefinition document, float reach) =>
             new ReadOperation(protagonist, document?.Item ?? throw new ArgumentNullException(nameof(document)), document.EvidenceId, reach);
 
@@ -95,8 +101,76 @@ namespace PastFuture.Domain.Investigation
 
         /// <summary>The protagonist heard the testimony in question in this loop and has not passed it on (ADR-619).</summary>
         public static bool CanReport(RuntimeWorldState world, EntityId protagonist, CaseDefinition definition) =>
-            world.Investigation.TryGetTestimony(definition.Witness, out var testimony) && world.Knowledge.KnowsClaim(protagonist, testimony.Claim)
-            && !world.Investigation.TryGetSubmission(testimony.Claim, out _);
+            FindStatement(world, protagonist, definition, out _) == WorldRuleViolation.None;
+
+        /// <summary>
+        /// What the protagonist can tell the assessor: the witness's own words when it heard them, else what someone the witness
+        /// told repeated (ADR-624). It is one testimony however it was heard, so it is told once.
+        /// </summary>
+        public static WorldRuleViolation FindStatement(RuntimeWorldState world, EntityId protagonist, CaseDefinition definition, out TestimonyRecord statement)
+        {
+            statement = null;
+            var store = world.Investigation;
+            foreach (var testimony in store.Testimonies)
+            {
+                if (!store.StatesTestimonyOf(testimony.Npc, definition.Witness) || !world.Knowledge.KnowsClaim(protagonist, testimony.Claim)) continue;
+                if (store.TryGetSubmission(testimony.Claim, out _)) return WorldRuleViolation.StatementAlreadyReported;
+                if (statement == null || testimony.Npc == definition.Witness) statement = testimony;
+            }
+
+            return statement == null ? WorldRuleViolation.NoStatementToReport : WorldRuleViolation.None;
+        }
+
+        /// <summary>The two NPCs are alive, able to talk and near each other, and it has not been said yet (ADR-624).</summary>
+        public static bool CanRelay(RuntimeWorldState world, TestimonyDefinition origin, TestimonyDefinition hearsay, GameTime time) =>
+            hearsay.HeardFrom == origin.Npc && !world.Investigation.TryGetRelay(hearsay.Npc, out _)
+            && origin.IsAvailableAt(time) && hearsay.IsAvailableAt(time)
+            && world.Npcs.TryGet(origin.Npc, out var speaker) && world.Npcs.TryGet(hearsay.Npc, out var listener)
+            && IsAbleToTalk(world, speaker) && IsAbleToTalk(world, listener)
+            && Horizontal(speaker.PositionAt(time), listener.PositionAt(time)) <= RelayReach;
+
+        private static bool IsAbleToTalk(RuntimeWorldState world, NpcState npc) =>
+            !world.Health.IsDead(npc.Actor) && !world.Health.IsIncapacitated(npc.Actor)
+            && npc.Status != NpcRoutineStatus.Transporting && npc.Status != NpcRoutineStatus.Treating;
+
+        /// <summary>The claim of the NPC's testimony: the one it already gave in this loop, or a new one it states now.</summary>
+        private static bool TryState(RuntimeWorldState world, WorldOperationContext context, TestimonyDefinition testimony, EntityId to, out ClaimRecord claim)
+        {
+            var store = world.Investigation;
+            if (store.TryGetTestimony(testimony.Npc, out var given)) return world.KnowledgeSources.TryGetClaim(given.Claim, out claim);
+            var id = world.KnowledgeSources.NextClaimId;
+            claim = new ClaimRecord(id, testimony.Key, testimony.Text, testimony.Npc, context.Time, testimony.Scope, testimony.OccurrenceTime, 0, 0, id);
+            ClaimOperations.AddClaim(world, context, claim);
+            ClaimOperations.LearnClaim(world, context, testimony.Npc, claim, KnowledgeChannel.Communication, KnowledgeVerification.Unverified);
+            var record = new TestimonyRecord(testimony.Npc, claim.Id);
+            store.Add(record);
+            context.RecordUndo(() => store.Remove(record));
+            context.Emit(WorldEventType.InvestigationChanged, testimony.Npc, to);
+            return true;
+        }
+
+        /// <summary>Every testimony was stated while available, and hearsay only after its authored speaker told it (ADR-624).</summary>
+        public static bool TestimoniesFollow(RuntimeWorldState world, InvestigationDefinition definition)
+        {
+            var store = world.Investigation;
+            foreach (var relay in store.Relays)
+            {
+                var hearsay = definition.FindTestimony(relay.Listener);
+                if (hearsay == null || hearsay.HeardFrom != relay.Speaker || !hearsay.IsAvailableAt(relay.At) || !definition.FindTestimony(relay.Speaker).IsAvailableAt(relay.At))
+                    return false;
+            }
+
+            foreach (var record in store.Testimonies)
+            {
+                var testimony = definition.FindTestimony(record.Npc);
+                if (testimony == null) continue; // The assessor's verdict.
+                if (!world.KnowledgeSources.TryGetClaim(record.Claim, out var claim) || claim.Key != testimony.Key || !testimony.IsAvailableAt(claim.AssertedAt)
+                    || (testimony.IsHearsay && !store.TryGetRelay(record.Npc, out _)))
+                    return false;
+            }
+
+            return true;
+        }
 
         /// <summary>The assessor stated the authored verdict exactly when the received material proves the case (ADR-619).</summary>
         public static bool VerdictFollows(RuntimeWorldState world, CaseDefinition definition)
@@ -147,8 +221,7 @@ namespace PastFuture.Domain.Investigation
             if (world.Health.IsDead(npc)) return WorldRuleViolation.ActorDead;
             if (!TryGetPlayerPosition(world, protagonist, out var player)) return WorldRuleViolation.InvalidInvestigation;
             if (!(Horizontal(player, state.PositionAt(time)) <= reach)) return WorldRuleViolation.InvestigationOutOfReach;
-            return world.Health.IsIncapacitated(npc) || state.Status == NpcRoutineStatus.Transporting || state.Status == NpcRoutineStatus.Treating
-                ? WorldRuleViolation.TestimonyUnavailable : WorldRuleViolation.None;
+            return IsAbleToTalk(world, state) ? WorldRuleViolation.None : WorldRuleViolation.TestimonyUnavailable;
         }
 
         private sealed class InitializeDocumentOperation : WorldOperation
@@ -187,27 +260,30 @@ namespace PastFuture.Domain.Investigation
                 var npc = _testimony.Npc;
                 violation = CheckListener(world, _protagonist, npc, _reach, context.Time);
                 if (violation != WorldRuleViolation.None) return violation;
-                if (context.Time < _testimony.AvailableFrom) return WorldRuleViolation.TestimonyUnavailable;
-
-                var store = world.Investigation;
-                ClaimRecord claim;
-                if (store.TryGetTestimony(npc, out var given))
-                {
-                    if (!world.KnowledgeSources.TryGetClaim(given.Claim, out claim)) return WorldRuleViolation.InvalidInvestigation;
-                }
-                else
-                {
-                    var id = world.KnowledgeSources.NextClaimId;
-                    claim = new ClaimRecord(id, _testimony.Key, _testimony.Text, npc, context.Time, _testimony.Scope, _testimony.OccurrenceTime, 0, 0, id);
-                    ClaimOperations.AddClaim(world, context, claim);
-                    ClaimOperations.LearnClaim(world, context, npc, claim, KnowledgeChannel.Communication, KnowledgeVerification.Unverified);
-                    var record = new TestimonyRecord(npc, claim.Id);
-                    store.Add(record);
-                    context.RecordUndo(() => store.Remove(record));
-                    context.Emit(WorldEventType.InvestigationChanged, npc, _protagonist);
-                }
-
+                if (!_testimony.IsAvailableAt(context.Time) || (_testimony.IsHearsay && !world.Investigation.TryGetRelay(npc, out _)))
+                    return WorldRuleViolation.TestimonyUnavailable;
+                if (!TryState(world, context, _testimony, _protagonist, out var claim)) return WorldRuleViolation.InvalidInvestigation;
                 ClaimOperations.LearnClaim(world, context, _protagonist, claim, KnowledgeChannel.Communication, KnowledgeVerification.Reported);
+                return WorldRuleViolation.None;
+            }
+        }
+
+        private sealed class RelayOperation : WorldOperation
+        {
+            private readonly TestimonyDefinition _origin;
+            private readonly TestimonyDefinition _hearsay;
+            public RelayOperation(TestimonyDefinition origin, TestimonyDefinition hearsay)
+            { _origin = origin ?? throw new ArgumentNullException(nameof(origin)); _hearsay = hearsay ?? throw new ArgumentNullException(nameof(hearsay)); }
+            internal override WorldRuleViolation Apply(RuntimeWorldState world, WorldOperationContext context)
+            {
+                if (!CanRelay(world, _origin, _hearsay, context.Time)) return WorldRuleViolation.TestimonyUnavailable;
+                if (!TryState(world, context, _origin, _hearsay.Npc, out var claim)) return WorldRuleViolation.InvalidInvestigation;
+                ClaimOperations.LearnClaim(world, context, _hearsay.Npc, claim, KnowledgeChannel.Communication, KnowledgeVerification.Reported);
+                var store = world.Investigation;
+                var record = new RelayRecord(_hearsay.Npc, _origin.Npc, context.Time);
+                store.Add(record);
+                context.RecordUndo(() => store.Remove(record));
+                context.Emit(WorldEventType.InvestigationChanged, _hearsay.Npc, _origin.Npc);
                 return WorldRuleViolation.None;
             }
         }
@@ -280,9 +356,8 @@ namespace PastFuture.Domain.Investigation
                 }
                 else
                 {
-                    if (!store.TryGetTestimony(_case.Witness, out var testimony) || !world.Knowledge.KnowsClaim(_protagonist, testimony.Claim))
-                        return WorldRuleViolation.NoStatementToReport;
-                    if (store.TryGetSubmission(testimony.Claim, out _)) return WorldRuleViolation.StatementAlreadyReported;
+                    violation = FindStatement(world, _protagonist, _case, out var testimony);
+                    if (violation != WorldRuleViolation.None) return violation;
                     if (!world.KnowledgeSources.TryGetClaim(testimony.Claim, out claim)) return WorldRuleViolation.InvalidInvestigation;
                 }
 

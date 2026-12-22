@@ -137,7 +137,7 @@ namespace PastFuture.Tests.EditMode.Investigation
         [Test] public void Content_UsesOnlyTestIds_AndTheInitialWorldHoldsTheNoteButNobodyKnowsAnything()
         {
             _session = Start(choose: false);
-            Assert.That(MainScenarioContent.Version, Is.EqualTo(new ContentVersion("PastFuture.Main", 18)));
+            Assert.That(MainScenarioContent.Version, Is.EqualTo(new ContentVersion("PastFuture.Main", 19)));
             Assert.That(EntityIdRanges.Classify(Resident) == EntityIdRange.TestFixture && EntityIdRanges.Classify(Note) == EntityIdRange.TestFixture, Is.True);
             var definition = Loop.Definition.Investigation;
             Assert.That(definition.Documents.Select(d => d.EvidenceId), Is.EqualTo(new[] { "TEST_EV_001", "TEST_EV_002", "TEST_EV_003" }));
@@ -286,7 +286,7 @@ namespace PastFuture.Tests.EditMode.Investigation
             MoveTo(InLane);
             RunTo(Loop, GameTime.At(1, 7, 10, 30));
             Assert.That(Loop.World.Investigation.Sightings.Count, Is.Zero, "Walking to the bench is not the sighted activity.");
-            RunTo(Loop, GameTime.At(1, 7, 40));
+            RunTo(Loop, GameTime.At(1, 7, 32)); // Before it talks to its neighbour (ADR-624).
             var seen = KnownOne(Loop, TestMysteryContent.SightingKey);
             Assert.That(seen.Verification, Is.EqualTo(KnowledgeVerification.DirectObservation));
             Assert.That(seen.Value, Is.EqualTo(TestMysteryContent.SightingText));
@@ -548,7 +548,7 @@ namespace PastFuture.Tests.EditMode.Investigation
             Assert.That(restored.Journal.Entries[1].Status, Is.EqualTo(HypothesisStatus.Rejected));
             var modules = SaveModules.Split(SessionSnapshots.Capture(restored, _codec));
             Assert.That(modules.Single(m => m.Module == "session").SchemaVersion, Is.EqualTo(6));
-            Assert.That(modules.Single(m => m.Module == "world").SchemaVersion, Is.EqualTo(23));
+            Assert.That(modules.Single(m => m.Module == "world").SchemaVersion, Is.EqualTo(24));
         }
 
         [Test] public void Hypothesis_SnapshotWithAnUnacquiredLinkOrBadStatus_IsRejected()

@@ -30,6 +30,21 @@ namespace PastFuture.Domain.Investigation
         public long Claim { get; }
     }
 
+    /// <summary>One NPC actually told its testimony to another (ADR-624). The listener knows it only from here on.</summary>
+    public sealed class RelayRecord
+    {
+        public RelayRecord(EntityId listener, EntityId speaker, GameTime at)
+        {
+            if (!listener.IsValid || !speaker.IsValid || listener == speaker) throw new ArgumentException("Invalid relay record.");
+            Listener = listener; Speaker = speaker; At = at;
+        }
+        public EntityId Listener { get; }
+
+        /// <summary>Whose testimony it is.</summary>
+        public EntityId Speaker { get; }
+        public GameTime At { get; }
+    }
+
     /// <summary>The protagonist's actual sighting of an NPC's routine activity (one per definition per loop).</summary>
     public sealed class SightingRecord
     {
@@ -74,7 +89,15 @@ namespace PastFuture.Domain.Investigation
         private readonly SortedDictionary<EntityId, TestimonyRecord> _testimonies = new SortedDictionary<EntityId, TestimonyRecord>();
         private readonly SortedDictionary<(long, int, bool), SightingRecord> _sightings = new SortedDictionary<(long, int, bool), SightingRecord>();
         private readonly SortedDictionary<long, SubmissionRecord> _submissions = new SortedDictionary<long, SubmissionRecord>();
+        private readonly SortedDictionary<EntityId, RelayRecord> _relays = new SortedDictionary<EntityId, RelayRecord>();
         internal InvestigationStore() { }
+
+        public IReadOnlyList<RelayRecord> Relays => new List<RelayRecord>(_relays.Values).AsReadOnly();
+        public bool TryGetRelay(EntityId listener, out RelayRecord record) => _relays.TryGetValue(listener, out record);
+
+        /// <summary>The speaker states the witness's testimony: as the witness itself, or as someone the witness told it to (ADR-624).</summary>
+        public bool StatesTestimonyOf(EntityId speaker, EntityId witness) =>
+            speaker == witness || (_relays.TryGetValue(speaker, out var relay) && relay.Speaker == witness);
 
         public IReadOnlyList<DocumentRecord> Documents => new List<DocumentRecord>(_documents.Values).AsReadOnly();
         public IReadOnlyList<TestimonyRecord> Testimonies => new List<TestimonyRecord>(_testimonies.Values).AsReadOnly();
@@ -87,6 +110,8 @@ namespace PastFuture.Domain.Investigation
 
         internal void Add(SubmissionRecord record) => _submissions.Add(record.Claim, record);
         internal void Remove(SubmissionRecord record) => _submissions.Remove(record.Claim);
+        internal void Add(RelayRecord record) => _relays.Add(record.Listener, record);
+        internal void Remove(RelayRecord record) => _relays.Remove(record.Listener);
         internal void Add(DocumentRecord record) => _documents.Add(record.Item, record);
         internal void Remove(DocumentRecord record) => _documents.Remove(record.Item);
         internal void Add(TestimonyRecord record) => _testimonies.Add(record.Npc, record);

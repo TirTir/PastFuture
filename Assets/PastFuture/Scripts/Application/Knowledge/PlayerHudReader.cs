@@ -27,8 +27,12 @@ namespace PastFuture.Application.Knowledge
             if (!IsActive || IsChoosing || !_loop.Investigation.IsAssessor(npc) || distance > _loop.Investigation.Reach) return null;
             foreach (var held in _items.GetHeldItems(_loop.Protagonist))
                 if (_loop.Investigation.CanSubmit(held)) return "[E] 자료 제출 · " + _loop.Investigation.NameOf(held) + " (돌려받을 수 없음)";
-            return _loop.Investigation.CanReport ? "[E] 들은 증언 알리기" : "[E] 판단 묻기";
+            return _loop.Investigation.ReportsHearsay ? "[E] 전해 들은 말 알리기" : _loop.Investigation.CanReport ? "[E] 들은 증언 알리기" : "[E] 판단 묻기";
         }
+
+        /// <summary>How the protagonist came to know someone's words by way of another person (ADR-624), or null when it did not.</summary>
+        public string HearsayText(Domain.Knowledge.KnowledgeKey key) => HearsayLabel(_loop.Investigation.HearsayName(key));
+        public static string HearsayLabel(string name) => name == null ? null : name + "에게 전해 들음 · 직접 들은 말 아님";
 
         /// <summary>"[R] 읽기" for a held document, or for an aimed-at document within reach (ADR-605).</summary>
         public string ReadHint(EntityId item, float distance, bool held)

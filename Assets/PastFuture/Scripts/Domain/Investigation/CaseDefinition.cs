@@ -61,7 +61,7 @@ namespace PastFuture.Domain.Investigation
 
     public enum CaseOutcome
     {
-        /// <summary>The assessor does not know the testimony yet, so nothing is compared.</summary>
+        /// <summary>The assessor does not know the testimony yet, not even by hearsay (ADR-624), so nothing is compared.</summary>
         NoStatement = 1,
 
         /// <summary>Fewer different sources than the assessor asks for.</summary>
@@ -89,7 +89,7 @@ namespace PastFuture.Domain.Investigation
             foreach (var submission in store.Submissions)
             {
                 if (submission.Recipient != definition.Assessor || !claims.TryGetClaim(submission.Claim, out var claim)) continue;
-                if (submission.IsStatement) told |= claim.Speaker == definition.Witness;
+                if (submission.IsStatement) told |= store.StatesTestimonyOf(claim.Speaker, definition.Witness);
                 else if (definition.Contradicts(submission.Item) || definition.ContradictsRecord(claim.Key)) sources.Add(claim.Speaker);
             }
 

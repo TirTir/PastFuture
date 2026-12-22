@@ -31,6 +31,7 @@ namespace PastFuture.Application.Content
     /// and product 900512, the same approved TestFixture exception.
     /// Version 7 (ADR-607) schedules the test accident at Day 2 19:00 (<see cref="TestAccidentContent"/>, not EVT_010) and
     /// lets the keeper attend on Days 1~7 with one wage per game day.
+    /// Version 19 (ADR-624) lets the test resident stop answering at noon, after telling the passerby what it says (TestFixture).
     /// Version 18 (ADR-623) adds the lane recorder and the record card for the camera's recording (TestFixture).
     /// Version 17 (ADR-620) adds the passerby's memo, a third document of the same case (TestFixture).
     /// Version 16 (ADR-619) adds the test investigator, the keeper's log and the case they can prove (TestFixture).
@@ -49,7 +50,7 @@ namespace PastFuture.Application.Content
         public const string ScenarioId = "PastFuture.Main";
         public const string LoopDefinitionId = "Loop.Main";
 
-        public static readonly ContentVersion Version = new ContentVersion(ScenarioId, 18);
+        public static readonly ContentVersion Version = new ContentVersion(ScenarioId, 19);
 
         public static readonly EntityId Protagonist = new EntityId(1);
 

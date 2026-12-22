@@ -38,13 +38,15 @@ namespace PastFuture.Domain.Investigation
     /// <summary>What an NPC says when the protagonist asks (ADR-605). It is a claim, true or not; nothing marks it as a lie.</summary>
     public sealed class TestimonyDefinition
     {
-        public TestimonyDefinition(EntityId npc, KnowledgeKey key, string text, KnowledgeTemporalScope scope, long occurrenceTime, GameTime availableFrom)
+        public TestimonyDefinition(EntityId npc, KnowledgeKey key, string text, KnowledgeTemporalScope scope, long occurrenceTime, GameTime availableFrom,
+            GameTime? availableUntil = null, EntityId heardFrom = default)
         {
             if (!npc.IsValid || !key.IsValid || string.IsNullOrEmpty(text) || !Enum.IsDefined(typeof(KnowledgeTemporalScope), scope)
-                || scope == KnowledgeTemporalScope.Predictive
+                || scope == KnowledgeTemporalScope.Predictive || availableUntil <= availableFrom || heardFrom == npc
                 || (scope == KnowledgeTemporalScope.Historical ? occurrenceTime > 0 : occurrenceTime < 0 || occurrenceTime > availableFrom.Milliseconds))
                 throw new ArgumentException("Invalid testimony definition.");
             Npc = npc; Key = key; Text = text; Scope = scope; OccurrenceTime = occurrenceTime; AvailableFrom = availableFrom;
+            AvailableUntil = availableUntil; HeardFrom = heardFrom;
         }
 
         public EntityId Npc { get; }
@@ -55,6 +57,17 @@ namespace PastFuture.Domain.Investigation
 
         /// <summary>Before this game time the NPC gives no answer (TestimonyUnavailable).</summary>
         public GameTime AvailableFrom { get; }
+
+        /// <summary>From this game time on the NPC gives no answer any more (ADR-624); null when it always does.</summary>
+        public GameTime? AvailableUntil { get; }
+
+        /// <summary>
+        /// The NPC whose testimony this one repeats (ADR-624), or None for the NPC's own. The other actually says it to this NPC
+        /// once, from <see cref="AvailableFrom"/> on while both can talk; until then this NPC has nothing to tell.
+        /// </summary>
+        public EntityId HeardFrom { get; }
+        public bool IsHearsay => HeardFrom.IsValid;
+        public bool IsAvailableAt(GameTime time) => time >= AvailableFrom && !(time >= AvailableUntil);
     }
 
     /// <summary>
@@ -157,6 +170,13 @@ namespace PastFuture.Domain.Investigation
             foreach (var d in docs) if (!items.Add(d.Item) || !keys.Add(d.Key) || !evidence.Add(d.EvidenceId)) throw new ArgumentException("Duplicate document.");
             var npcs = new HashSet<EntityId>();
             foreach (var t in talks) if (!npcs.Add(t.Npc) || !keys.Add(t.Key)) throw new ArgumentException("Duplicate testimony.");
+            foreach (var t in talks)
+            {
+                if (!t.IsHearsay) continue;
+                var origin = talks.Find(o => o.Npc == t.HeardFrom);
+                if (origin == null || origin.IsHearsay || !origin.IsAvailableAt(t.AvailableFrom) || origin.Scope != t.Scope || origin.OccurrenceTime != t.OccurrenceTime)
+                    throw new ArgumentException("Hearsay must repeat another NPC's own testimony while it is available.");
+            }
             var steps = new HashSet<(EntityId, int, bool)>();
             foreach (var s in seen) if (!steps.Add((s.Npc, s.Step, s.IsPrivate)) || !keys.Add(s.Key)) throw new ArgumentException("Duplicate sighting.");
             var recalled = Copy(memories); var remembered = new HashSet<(EntityId, int)>();
@@ -171,7 +191,7 @@ namespace PastFuture.Domain.Investigation
                 foreach (var d in docs) if (@case.Contradicts(d.Item)) authors.Add(d.Author);
                 foreach (var item in @case.Contradicting) if (!items.Contains(item)) throw new ArgumentException("A case names an unknown document.");
                 foreach (var key in @case.ContradictingRecords) if (!keys.Add(key)) throw new ArgumentException("A record needs its own key.");
-                if (!npcs.Contains(@case.Witness) || npcs.Contains(@case.Assessor) || !keys.Add(@case.VerdictKey) || authors.Count < @case.RequiredSources)
+                if (!talks.Exists(t => t.Npc == @case.Witness && !t.IsHearsay) || npcs.Contains(@case.Assessor) || !keys.Add(@case.VerdictKey) || authors.Count < @case.RequiredSources)
                     throw new ArgumentException("Invalid case.");
             }
 
@@ -212,6 +232,8 @@ namespace PastFuture.Domain.Investigation
         public DocumentDefinition FindDocument(EntityId item) { foreach (var d in Documents) if (d.Item == item) return d; return null; }
         public DocumentDefinition FindDocument(KnowledgeKey key) { foreach (var d in Documents) if (d.Key == key) return d; return null; }
         public TestimonyDefinition FindTestimony(EntityId npc) { foreach (var t in Testimonies) if (t.Npc == npc) return t; return null; }
+
+        public TestimonyDefinition FindTestimony(KnowledgeKey key) { foreach (var t in Testimonies) if (t.Key == key) return t; return null; }
 
         public MemoryDefinition FindMemory(EntityId npc, int step) { foreach (var m in Memories) if (m.Npc == npc && m.Step == step) return m; return null; }
 
