@@ -43,6 +43,9 @@ namespace PastFuture.Domain.Persistence
         public InvisibilityStoreData Invisibility { get; set; }
         public DeviceStoreData Devices { get; set; }
 
+        /// <summary>World schema 25 (ADR-629).</summary>
+        public FacilityStoreData Facilities { get; set; }
+
         public LoopStateData LoopState { get; set; }
 
         public DeathData[] Deaths { get; set; }

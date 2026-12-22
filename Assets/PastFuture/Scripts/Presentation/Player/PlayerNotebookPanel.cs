@@ -35,6 +35,8 @@ namespace PastFuture.Presentation.Player
         private int _lastInvisibilityNotice;
         private PlayerDevices _devices;
         private int _lastDeviceNotice;
+        private PlayerFacilities _facilities;
+        private int _lastFacilityNotice;
         private VisualElement _veil;
         private PlayerInvestigation _investigation;
         private int _lastInvestigationNotice;
@@ -72,7 +74,7 @@ namespace PastFuture.Presentation.Player
             Release(); _service = service; _hud = hud; _lastEndingCount = hud.EndingCount;
             _rig = GetComponent<FirstPersonPlayerRig>(); _loops = GetComponent<PlayerLoopControls>();
             _selection = GetComponent<PlayerAbilitySelection>(); _items = GetComponent<PlayerItemInteraction>();
-            _telekinesis = GetComponent<PlayerTelekinesis>(); _wind = GetComponent<PlayerAerokinesis>(); _timeControl = GetComponent<PlayerTimeControl>(); _xray = GetComponent<PlayerXRay>(); _memory = GetComponent<PlayerMemoryReading>(); _past = GetComponent<PlayerRetrocognition>(); _invisibility = GetComponent<PlayerInvisibility>(); _devices = GetComponent<PlayerDevices>(); _investigation = GetComponent<PlayerInvestigation>(); _camera = GetComponentInChildren<UnityEngine.Camera>(true).transform;
+            _telekinesis = GetComponent<PlayerTelekinesis>(); _wind = GetComponent<PlayerAerokinesis>(); _timeControl = GetComponent<PlayerTimeControl>(); _xray = GetComponent<PlayerXRay>(); _memory = GetComponent<PlayerMemoryReading>(); _past = GetComponent<PlayerRetrocognition>(); _invisibility = GetComponent<PlayerInvisibility>(); _devices = GetComponent<PlayerDevices>(); _facilities = GetComponent<PlayerFacilities>(); _investigation = GetComponent<PlayerInvestigation>(); _camera = GetComponentInChildren<UnityEngine.Camera>(true).transform;
             _binding = service.Bind(() => _rig != null && _rig.isActiveAndEnabled && !_rig.IsStreamingInputBlocked
                 && _hud.IsActive && (_loops == null || !_loops.IsAskingToRestart));
             EnsureDocument();
@@ -216,6 +218,7 @@ namespace PastFuture.Presentation.Player
                 if (shop.TryGetProductTarget(out var product, out var productDistance)) hint = _hud.BuyHint(product, productDistance) ?? hint;
             }
             if (_rig.IsInputCaptured && _devices != null && _devices.TryGetTarget(out var device)) hint = _hud.DeviceHint(device) ?? hint;
+            if (_rig.IsInputCaptured && _facilities != null && _facilities.TryGetTarget(out var facility)) hint = _hud.FacilityDoorHint(facility) ?? hint;
             if (_rig.IsInputCaptured && _memory != null && _memory.CanReadTarget)
                 hint = hint == null || hint.StartsWith("[F]", System.StringComparison.Ordinal) ? "[F] 기억 읽기" : hint + "   [F] 기억 읽기";
             _hint.text = selectionShown ? "" : notice ?? hint ?? "";
@@ -239,6 +242,8 @@ namespace PastFuture.Presentation.Player
             { _lastInvisibilityNotice = _invisibility.NoticeSequence; Notice(_invisibility.LastNotice); _noticeUntil += 3; }
             if (_devices != null && _devices.NoticeSequence != _lastDeviceNotice)
             { _lastDeviceNotice = _devices.NoticeSequence; Notice(_devices.LastNotice); _noticeUntil += 3; }
+            if (_facilities != null && _facilities.NoticeSequence != _lastFacilityNotice)
+            { _lastFacilityNotice = _facilities.NoticeSequence; Notice(_facilities.LastNotice); _noticeUntil += 3; }
             if (_telekinesis?.LastReceipt != null && !ReferenceEquals(_lastTelekinesisReceipt, _telekinesis.LastReceipt))
             { _lastTelekinesisReceipt = _telekinesis.LastReceipt; Notice(_telekinesis.LastReceipt.IsCompleted ? "염력 조작 변경 완료" : "현재 염력을 사용할 수 없습니다."); }
             if (_investigation != null && _investigation.NoticeSequence != _lastInvestigationNotice)

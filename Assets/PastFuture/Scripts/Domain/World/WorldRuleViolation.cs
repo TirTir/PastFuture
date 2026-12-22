@@ -224,5 +224,17 @@ namespace PastFuture.Domain.World
 
         /// <summary>The record card is still blank: there is nothing to read or to hand in (ADR-623).</summary>
         RecordCardBlank = 88,
+
+        /// <summary>No such facility, or the change does not fit its definition (ADR-629).</summary>
+        InvalidFacility = 89,
+
+        /// <summary>The protagonist is too far away from the facility's door (ADR-629).</summary>
+        FacilityOutOfReach = 90,
+
+        /// <summary>The door is locked and cannot be opened from outside (ADR-629).</summary>
+        FacilityLocked = 91,
+
+        /// <summary>The facility is already in the requested state (ADR-629).</summary>
+        FacilityUnchanged = 92,
     }
 }

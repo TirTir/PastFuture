@@ -85,7 +85,7 @@ namespace PastFuture.Tests.PlayMode.Scenes
             yield return Wait(()=>Host.Policy.Get(SliceRegions.Room).Status==RegionStatus.Unloaded);
             Assert.That(SceneManager.GetSceneByName("StartRoom").isLoaded,Is.False);
             Assert.That(_root.Session,Is.SameAs(session));Assert.That(_root.Loop,Is.SameAs(loop));Assert.That(Rig,Is.SameAs(rig));
-            Assert.That(_root.EntityPresentations.IsCurrent(old),Is.False);Assert.That(_root.World.Entities.Count,Is.EqualTo(24),"ADR-605/606: plus the test-mystery, test-shop and test-device fixtures.");
+            Assert.That(_root.EntityPresentations.IsCurrent(old),Is.False);Assert.That(_root.World.Entities.Count,Is.EqualTo(26),"ADR-605/606/629: plus the test-mystery, test-shop, test-device and test-shed fixtures.");
             Face(0);Press(_keyboard.wKey);yield return Wait(()=>Rig.transform.position.z> -1.6f,15);Release(_keyboard.wKey);
             Assert.That(Host.Policy.Get(SliceRegions.Room).Status,Is.EqualTo(RegionStatus.Active));Assert.That(View(Book).Entity.Binding,Is.Not.EqualTo(old));
             Assert.That(UnityEngine.Object.FindObjectsByType<FirstPersonPlayerRig>(UnityEngine.FindObjectsSortMode.None).Length,Is.EqualTo(1));
@@ -213,8 +213,10 @@ namespace PastFuture.Tests.PlayMode.Scenes
             for(var i=0;i<3;i++)
             {
                 Place(0,-30);yield return Wait(()=>Host.Policy.Get(SliceRegions.Room).Status==RegionStatus.Unloaded);
-                Assert.That(_root.EntityPresentations.Count,Is.EqualTo(14),"Player and the lane's note, log, memo, record card, resident, investigator, product, keeper, passerby and four devices.");
+                Assert.That(_root.EntityPresentations.Count,Is.EqualTo(16),"Player and the lane's note, log, memo, record card, resident, investigator, product, keeper, passerby and four devices; z -30 also preloads the harbor: the shed keeper and its door (ADR-629).");
                 Place(0,-0.6f);yield return Wait(()=>Host.Policy.Get(SliceRegions.Room).Status==RegionStatus.Active);
+                // The harbor preloaded at z -30 unloads after the room is back (ADR-629 gave it bindings).
+                yield return Wait(()=>Host.Policy.Get(SliceRegions.Harbor).Status==RegionStatus.Unloaded);
                 Assert.That(_root.EntityPresentations.Count,Is.EqualTo(24));
                 Assert.That(UnityEngine.Object.FindObjectsByType<FirstPersonPlayerRig>(UnityEngine.FindObjectsSortMode.None).Length,Is.EqualTo(1));
                 var count=0;for(var n=0;n<SceneManager.sceneCount;n++)if(SceneManager.GetSceneAt(n).name=="StartRoom")count++;

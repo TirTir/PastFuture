@@ -415,9 +415,9 @@ namespace PastFuture.Tests.EditMode.Investigation
         [Test] public void Snapshot_OfThePreviousContentVersion_IsRefused()
         {
             var data = Snapshot();
-            Assert.That(data.Content.Version, Is.EqualTo(19));
-            data.Content.Version = 18;
-            data.ActiveLoop.World.Content.Version = 18;
+            Assert.That(data.Content.Version, Is.EqualTo(20));
+            data.Content.Version = 19;
+            data.ActiveLoop.World.Content.Version = 19;
             Assert.That(Failure(() => SessionSnapshots.Restore(data, _session.Definition, _codec)), Is.InstanceOf<SnapshotException>());
         }
 

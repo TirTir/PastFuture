@@ -54,6 +54,21 @@ namespace PastFuture.Application.Knowledge
             if (!devices.IsPowered(device)) return "전원 없음";
             return devices.Definition.Find(device).Function == Domain.Devices.DeviceFunction.Camera ? "[F] CCTV 기록 읽기" : devices.IsOn(device) ? "[F] 조명 끄기" : "[F] 조명 켜기";
         }
+        /// <summary>
+        /// What E does to the aimed-at facility door within reach (ADR-629), with the facility's business, which is posted
+        /// publicly. From outside it never says whether the door is locked; from inside the lock can be seen and turned.
+        /// </summary>
+        public string FacilityDoorHint(EntityId facility)
+        {
+            var facilities = _loop.Facilities;
+            var definition = facilities.Find(facility);
+            if (!IsActive || IsChoosing || definition == null || !facilities.IsWithinHandReach(facility)) return null;
+            var hours = $"{definition.OpensAtMinute / 60:00}:{definition.OpensAtMinute % 60:00}~{definition.ClosesAtMinute / 60:00}:{definition.ClosesAtMinute % 60:00}";
+            var sign = definition.Name + (facilities.IsOpen(facility) ? " 영업 중" : " 영업 종료") + " (" + hours + ")";
+            var action = facilities.IsDoorOpen(facility) ? "[E] 문 닫기"
+                : facilities.IsLocked(facility) && facilities.IsProtagonistInside(facility) ? "[E] 잠금 풀고 문 열기" : "[E] 문 열기";
+            return action + " · " + sign;
+        }
         /// <summary>The protagonist's money line (ADR-606), or null in a loop without a shop.</summary>
         public string MoneyText => _loop.Commerce.Definition == null ? null
             : "잔액 " + _loop.Commerce.Balance.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + "원"

@@ -137,7 +137,7 @@ namespace PastFuture.Tests.EditMode.Investigation
         [Test] public void Content_UsesOnlyTestIds_AndTheInitialWorldHoldsTheNoteButNobodyKnowsAnything()
         {
             _session = Start(choose: false);
-            Assert.That(MainScenarioContent.Version, Is.EqualTo(new ContentVersion("PastFuture.Main", 19)));
+            Assert.That(MainScenarioContent.Version, Is.EqualTo(new ContentVersion("PastFuture.Main", 20)));
             Assert.That(EntityIdRanges.Classify(Resident) == EntityIdRange.TestFixture && EntityIdRanges.Classify(Note) == EntityIdRange.TestFixture, Is.True);
             var definition = Loop.Definition.Investigation;
             Assert.That(definition.Documents.Select(d => d.EvidenceId), Is.EqualTo(new[] { "TEST_EV_001", "TEST_EV_002", "TEST_EV_003" }));
@@ -548,7 +548,7 @@ namespace PastFuture.Tests.EditMode.Investigation
             Assert.That(restored.Journal.Entries[1].Status, Is.EqualTo(HypothesisStatus.Rejected));
             var modules = SaveModules.Split(SessionSnapshots.Capture(restored, _codec));
             Assert.That(modules.Single(m => m.Module == "session").SchemaVersion, Is.EqualTo(6));
-            Assert.That(modules.Single(m => m.Module == "world").SchemaVersion, Is.EqualTo(24));
+            Assert.That(modules.Single(m => m.Module == "world").SchemaVersion, Is.EqualTo(25));
         }
 
         [Test] public void Hypothesis_SnapshotWithAnUnacquiredLinkOrBadStatus_IsRejected()

@@ -177,6 +177,8 @@ namespace PastFuture.Bootstrap
                     invisibility.Initialize(_root.Loop.Invisibility, _root.Loop.Investigation, _root.GameplayPause);
                     var devices = panel.GetComponent<PlayerDevices>() ?? panel.gameObject.AddComponent<PlayerDevices>();
                     devices.Initialize(_root.Loop.Devices, _root.GameplayPause);
+                    var facilities = panel.GetComponent<PlayerFacilities>() ?? panel.gameObject.AddComponent<PlayerFacilities>();
+                    facilities.Initialize(_root.Loop.Facilities, _root.GameplayPause);
                     panel.Initialize(_root.Notebook, new PastFuture.Application.Knowledge.PlayerHudReader(_root.Loop, _root.Items, _root.Telekinesis));
                 }
 

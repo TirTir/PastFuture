@@ -84,6 +84,15 @@ namespace PastFuture.Domain.World
 
         /// <summary>Subject: the record card; related: the recorder that wrote it (ADR-623).</summary>
         DeviceRecordCopied = 50,
+
+        /// <summary>Subject: the facility; it opened or closed for business by its hours (ADR-629).</summary>
+        FacilityOperatingChanged = 51,
+
+        /// <summary>Subject: the facility; related: who locked or unlocked its door (ADR-629).</summary>
+        FacilityLockChanged = 52,
+
+        /// <summary>Subject: the facility; related: who opened or closed its door (ADR-629).</summary>
+        FacilityDoorChanged = 53,
     }
 
     /// <summary>

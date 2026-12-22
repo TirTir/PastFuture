@@ -117,6 +117,14 @@ namespace PastFuture.Domain.Loops
                 change.Add(ScheduleOperations.Schedule(initial.EventType, initial.OccurrenceIdentity, initial.Time, initial.Priority, initial.Payload));
             }
 
+            // ADR-629: closed, locked and shut at the start; every opening and closing is scheduled at its exact time.
+            foreach (var facility in loopDefinition.Facilities)
+            {
+                change.Add(EntityOperations.Register(facility.Id, EntityKind.Facility)).Add(PastFuture.Domain.Facilities.FacilityOperations.Initialize(facility));
+                foreach (var transition in facility.Transitions)
+                    change.Add(ScheduleOperations.Schedule(transition.EventType, transition.Occurrence, transition.Time));
+            }
+
             var result = world.Commit(change.Build());
             if (!result.IsCommitted)
             {
@@ -210,7 +218,18 @@ namespace PastFuture.Domain.Loops
                 problems.Add("Player initial pose differs from the definition.");
             var documents = loop.Investigation?.Documents ?? (IReadOnlyList<PastFuture.Domain.Investigation.DocumentDefinition>)Array.Empty<PastFuture.Domain.Investigation.DocumentDefinition>();
             var expectedEntities = 1 + loop.InitialActors.Count + (offers ? loop.Abilities.Count : 0) + loop.FallingHazards.Count + documents.Count
-                + (loop.Commerce?.Products.Count ?? 0) + (loop.Devices?.Devices.Count ?? 0) + (loop.Devices?.Card != null ? 1 : 0);
+                + (loop.Commerce?.Products.Count ?? 0) + (loop.Devices?.Devices.Count ?? 0) + (loop.Devices?.Card != null ? 1 : 0)
+                + loop.Facilities.Count;
+            if (world.Facilities.Facilities.Count != loop.Facilities.Count)
+                problems.Add("Invalid initial facility state.");
+            foreach (var facility in loop.Facilities)
+            {
+                var start = LoopDefinition.StartTime;
+                if (!world.Facilities.TryGet(facility.Id, out var state) || !world.Entities.TryGetKind(facility.Id, out var kind) || kind != EntityKind.Facility
+                    || state.Operating != (facility.IsWithinHours(start) ? PastFuture.Domain.Facilities.FacilityOperatingStatus.Open : PastFuture.Domain.Facilities.FacilityOperatingStatus.Closed)
+                    || state.IsLocked != facility.InitiallyLocked || state.IsDoorOpen || state.OperatingChanges != 0 || state.LockChanges != 0 || state.DoorChanges != 0)
+                    problems.Add($"Facility {facility.Id} is not in its defined initial state.");
+            }
             if (world.Devices.Card != (loop.Devices?.Card?.Item ?? EntityId.None) || world.Devices.CardClaim != 0 || world.Devices.Copies.Count != 0)
                 problems.Add("The record card is not blank.");
             if (world.Devices.Devices.Count != (loop.Devices?.Devices.Count ?? 0) || world.Devices.Recordings.Count != 0 || world.Devices.FlickerStartedAt.HasValue)
@@ -306,7 +325,19 @@ namespace PastFuture.Domain.Loops
                 }
             }
 
-            if (world.Schedule.Count != loop.InitialEvents.Count + loop.FallingHazards.Count)
+            var transitions = 0;
+            foreach (var facility in loop.Facilities)
+            {
+                foreach (var transition in facility.Transitions)
+                {
+                    transitions++;
+                    if (!world.Schedule.TryGetByOccurrence(transition.EventType, transition.Occurrence, out var scheduled)
+                        || scheduled.Status != ScheduledEventStatus.Scheduled || scheduled.ScheduledTime != transition.Time)
+                        problems.Add($"facility transition {transition.Occurrence} is not scheduled as defined");
+                }
+            }
+
+            if (world.Schedule.Count != loop.InitialEvents.Count + loop.FallingHazards.Count + transitions)
             {
                 problems.Add($"expected {loop.InitialEvents.Count} scheduled events, found {world.Schedule.Count}");
             }

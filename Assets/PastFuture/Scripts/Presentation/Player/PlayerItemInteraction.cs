@@ -81,6 +81,13 @@ namespace PastFuture.Presentation.Player
                 return;
             }
 
+            // E on a facility door within reach works the door (ADR-629).
+            var facilities = GetComponent<PlayerFacilities>();
+            if (facilities != null && facilities.ClaimsInteract)
+            {
+                return;
+            }
+
             var held = _items.GetHeldItems(actor.EntityId);
             if (held.Count > 0)
             {

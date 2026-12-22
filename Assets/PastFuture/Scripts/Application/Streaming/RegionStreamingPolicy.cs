@@ -143,7 +143,7 @@ namespace PastFuture.Application.Streaming
         {
             new RegionDefinition(Room,"StartRoom",new WorldPosition(-2.7f,-1,-2.2f),new WorldPosition(2.7f,4,2.2f)),
             new RegionDefinition(Lane,"ResidentialLane",new WorldPosition(-3,-1,-36),new WorldPosition(3,4,-2.2f)),
-            new RegionDefinition(Harbor,"HarborTest",new WorldPosition(-10,-1,-116),new WorldPosition(10,4,-36))
+            new RegionDefinition(Harbor,"HarborTest",new WorldPosition(-10,-1,-116),new WorldPosition(16.2f,4,-36))
         };
         /// <summary>The room's south door (ADR-603) and the lane's south door (ADR-628).</summary>
         public static RegionThreshold[] Thresholds()=>new[]

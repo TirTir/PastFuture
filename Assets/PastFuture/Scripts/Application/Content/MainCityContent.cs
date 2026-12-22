@@ -9,7 +9,7 @@ namespace PastFuture.Application.Content
     /// 02 Residential has the start room and the test lane of the vertical slice (step 1). 05 Harbor, directly south of
     /// Residential on the GDD 7.2 map, has a test road and a test square behind a door at the lane's south end (step 2,
     /// 2026-12-22 user approval). All four are greybox test places, not formal facilities; the 60 m road and 20 m square
-    /// are provisional sizes. Site boxes are logical places, independent of Scene and Region. The other seven districts are
+    /// are provisional sizes. Step 3 (ADR-629) adds the test shed east of the square, a facility with one door. Site boxes are logical places, independent of Scene and Region. The other seven districts are
     /// names only (Unauthored).
     /// </para>
     /// </summary>
@@ -17,8 +17,9 @@ namespace PastFuture.Application.Content
     {
         public const string WorldId = "Haerim";
         public const string StartRoomSite = "Site.Test.StartRoom", ResidentialLaneSite = "Site.Test.ResidentialLane";
-        public const string HarborRoadSite = "Site.Test.HarborRoad", HarborSquareSite = "Site.Test.HarborSquare";
-        public const string RoomDoor = "Portal.Test.RoomDoor", LaneSouthDoor = "Portal.Test.LaneSouthDoor", SquareEntrance = "Portal.Test.SquareEntrance";
+        public const string HarborRoadSite = "Site.Test.HarborRoad", HarborSquareSite = "Site.Test.HarborSquare", HarborShedSite = "Site.Test.HarborShed";
+        public const string RoomDoor = "Portal.Test.RoomDoor", LaneSouthDoor = "Portal.Test.LaneSouthDoor", SquareEntrance = "Portal.Test.SquareEntrance",
+            ShedDoor = "Portal.Test.ShedDoor";
 
         public static readonly DistrictId Central = new DistrictId("District.01"), Residential = new DistrictId("District.02"),
             OldTown = new DistrictId("District.03"), Medical = new DistrictId("District.04"), Harbor = new DistrictId("District.05"),
@@ -58,12 +59,15 @@ namespace PastFuture.Application.Content
                 // The road starts where the lane ends (z = -36 belongs to the lane) and opens into the square at z = -96.
                 new SiteDefinition(HarborRoadSite, Harbor, new WorldPosition(-3, -1, -96), new WorldPosition(3, 4, -36)),
                 new SiteDefinition(HarborSquareSite, Harbor, new WorldPosition(-10, -1, -116), new WorldPosition(10, 4, -96)),
+                // ADR-629: the test shed east of the square; x = 10 (the door line) belongs to the shed.
+                new SiteDefinition(HarborShedSite, Harbor, HarborShedContent.SiteMin, HarborShedContent.SiteMax),
             },
             new[]
             {
                 new SitePortal(RoomDoor, StartRoomSite, ResidentialLaneSite, RoomDoorPosition),
                 new SitePortal(LaneSouthDoor, ResidentialLaneSite, HarborRoadSite, LaneSouthDoorPosition),
                 new SitePortal(SquareEntrance, HarborRoadSite, HarborSquareSite, SquareEntrancePosition),
+                new SitePortal(ShedDoor, HarborSquareSite, HarborShedSite, HarborShedContent.PortalPosition),
             });
 
         private static DistrictDefinition District(DistrictId id, int number, string name, string englishName) =>

@@ -9,6 +9,9 @@ namespace PastFuture.Domain.Entities
 
         /// <summary>A fixed electronic device or breaker (ADR-618). It has no item placement.</summary>
         Device = 3,
+
+        /// <summary>A fixed facility with an entrance (ADR-629). It has no item placement.</summary>
+        Facility = 4,
     }
 
     /// <summary>

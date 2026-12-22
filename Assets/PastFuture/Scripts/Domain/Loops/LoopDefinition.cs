@@ -64,7 +64,8 @@ namespace PastFuture.Domain.Loops
             PastFuture.Domain.Investigation.InvestigationDefinition investigation = null,
             PastFuture.Domain.Commerce.CommerceDefinition commerce = null,
             PastFuture.Domain.Devices.DeviceNetworkDefinition devices = null,
-            PastFuture.Domain.Spatial.CityDefinition city = null)
+            PastFuture.Domain.Spatial.CityDefinition city = null,
+            IEnumerable<PastFuture.Domain.Facilities.FacilityDefinition> facilities = null)
         {
             if (string.IsNullOrEmpty(id))
             {
@@ -291,6 +292,28 @@ namespace PastFuture.Domain.Loops
                 }
             }
 
+            // Facilities (ADR-629) are new entities; their keeper is an NPC with the unlock and lock steps. With a city, the
+            // facility is a site of it and its door a portal of that site.
+            var facilityList = new List<PastFuture.Domain.Facilities.FacilityDefinition>(facilities ?? Array.Empty<PastFuture.Domain.Facilities.FacilityDefinition>());
+            foreach (var facility in facilityList)
+            {
+                if (facility == null || !items.Add(facility.Id))
+                    throw new ArgumentException("Facilities must be distinct new entities.", nameof(facilities));
+                var keeper = routines.Find(r => r.Actor == facility.Keeper);
+                if (keeper == null || facility.UnlockSteps[facility.UnlockSteps.Count - 1] >= keeper.Steps.Count
+                    || facility.LockSteps[facility.LockSteps.Count - 1] >= keeper.Steps.Count)
+                    throw new ArgumentException("A facility's keeper must be an NPC with its unlock and lock steps.", nameof(facilities));
+                if (city != null)
+                {
+                    var site = city.FindSite(facility.Site);
+                    var portal = new List<PastFuture.Domain.Spatial.SitePortal>(city.Portals).Find(p => p.Id == facility.Entrance.Portal);
+                    if (site == null || portal == null || !portal.Joins(facility.Site))
+                        throw new ArgumentException("A facility must be a site of the city with its door at a portal of that site.", nameof(facilities));
+                }
+            }
+
+            facilityList.Sort((a, b) => a.Id.CompareTo(b.Id));
+            Facilities = facilityList.AsReadOnly();
             City = city;
             Id = id;
             Protagonist = protagonist;
@@ -339,6 +362,15 @@ namespace PastFuture.Domain.Loops
 
         /// <summary>The city's districts and sites (ADR-627); null when the loop has no city (every fixture but Main).</summary>
         public PastFuture.Domain.Spatial.CityDefinition City { get; }
+
+        /// <summary>The loop's facilities (ADR-629); empty in every loop but Main.</summary>
+        public IReadOnlyList<PastFuture.Domain.Facilities.FacilityDefinition> Facilities { get; }
+
+        public PastFuture.Domain.Facilities.FacilityDefinition FindFacility(EntityId id)
+        {
+            foreach (var facility in Facilities) if (facility.Id == id) return facility;
+            return null;
+        }
 
         public override string ToString() => $"LoopDefinition {Id}";
 

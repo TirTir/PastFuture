@@ -73,6 +73,7 @@ namespace PastFuture.Bootstrap
             private readonly Dictionary<EntityId,ItemView> _views=new Dictionary<EntityId,ItemView>();
             private readonly Dictionary<EntityId,UnityEngine.GameObject> _npcViews=new Dictionary<EntityId,UnityEngine.GameObject>();
             private readonly Dictionary<EntityId,UnityEngine.GameObject> _deviceViews=new Dictionary<EntityId,UnityEngine.GameObject>();
+            private readonly Dictionary<EntityId,UnityEngine.GameObject> _facilityViews=new Dictionary<EntityId,UnityEngine.GameObject>();
             private IRegionSceneOperation _operation;private RegionRequest _request;
             private bool _persistentLoaded,_closing;private GameClock.HoldToken _hold;
             private FirstPersonPlayerRig _rig;private readonly List<(RegionThreshold Threshold,UnityEngine.GameObject Guard)> _barriers=new List<(RegionThreshold,UnityEngine.GameObject)>();
@@ -126,6 +127,7 @@ namespace PastFuture.Bootstrap
                 SyncItems(pose.Position);
                 SyncNpcs();
                 SyncDevices();
+                SyncFacilities();
                 var critical=Policy.Get(SliceRegions.At(pose.Position));
                 var allMovingReady=true;
                 foreach(var region in Policy.Regions)if(pins.Contains(region.Definition.Id)&&region.Status!=RegionStatus.Active)allMovingReady=false;
@@ -155,6 +157,8 @@ namespace PastFuture.Bootstrap
                             if(SliceRegions.At(NpcPosition(npc))==_request.Region.Id)RemoveNpc(npc);
                         foreach(var device in new List<EntityId>(_deviceViews.Keys))
                             if(SliceRegions.At(_loop.Definition.Devices.Find(device).Position)==_request.Region.Id)RemoveDevice(device);
+                        foreach(var facility in new List<EntityId>(_facilityViews.Keys))
+                            if(SliceRegions.At(_loop.Definition.FindFacility(facility).Entrance.Centre)==_request.Region.Id)RemoveFacility(facility);
                     }
                     Policy.Begin(_request);
                     _operation=_request.Load?_backend.Load(_request.Region.Scene):_backend.Unload(_request.Region.Scene);
@@ -237,6 +241,28 @@ namespace PastFuture.Bootstrap
                     _deviceViews.Add(device.Id,body);
                 }
             }
+            /// <summary>Facility doors (ADR-629): fixed bodies created and removed with their region, like the device views.</summary>
+            private void SyncFacilities()
+            {
+                foreach(var facility in _loop.Definition.Facilities)
+                {
+                    if(_facilityViews.TryGetValue(facility.Id,out var existing)&&existing!=null)continue;
+                    _facilityViews.Remove(facility.Id);
+                    if(Policy.Get(SliceRegions.At(facility.Entrance.Centre)).Status!=RegionStatus.Active)continue;
+                    var door=new UnityEngine.GameObject("FacilityDoor_"+facility.Id.Value);door.SetActive(false);SceneManager.MoveGameObjectToScene(door,_persistent);
+                    door.transform.position=PastFuture.UnityAdapters.Facilities.FacilityDoorView.Hinge(facility);
+                    var entity=door.AddComponent<EntityView>();entity.SetUnboundEntityId(facility.Id);
+                    var view=door.AddComponent<PastFuture.UnityAdapters.Facilities.FacilityDoorView>();
+                    door.SetActive(true);entity.BindTo(_root.EntityPresentations);view.Initialize(_loop.Facilities,facility);
+                    _facilityViews.Add(facility.Id,door);
+                }
+            }
+            private void RemoveFacility(EntityId id)
+            {
+                if(!_facilityViews.TryGetValue(id,out var view))return;
+                if(view!=null){var entity=view.GetComponent<EntityView>();if(entity!=null&&entity.IsBound)_root.EntityPresentations.Unbind(entity.Binding);view.SetActive(false);UnityEngine.Object.Destroy(view);}
+                _facilityViews.Remove(id);
+            }
             private void RemoveDevice(EntityId id)
             {
                 if(!_deviceViews.TryGetValue(id,out var view))return;
@@ -297,6 +323,7 @@ namespace PastFuture.Bootstrap
                 foreach(var id in new List<EntityId>(_views.Keys))Remove(id);
                 foreach(var id in new List<EntityId>(_npcViews.Keys))RemoveNpc(id);
                 foreach(var id in new List<EntityId>(_deviceViews.Keys))RemoveDevice(id);
+                foreach(var id in new List<EntityId>(_facilityViews.Keys))RemoveFacility(id);
                 _backend.Close();
             }
             public bool PollClose()=>_backend.PollClose();

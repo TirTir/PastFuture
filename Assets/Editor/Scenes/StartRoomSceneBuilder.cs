@@ -136,8 +136,8 @@ namespace PastFuture.Editor.Scenes
         }
 
         /// <summary>
-        /// Test harbor of 05 (ADR-628): a 6 m wide, 60 m road south of the lane door and a 20 m square at its end. Greybox
-        /// only; no formal facility. Boxes match MainCityContent's HarborRoad/HarborSquare sites and the Harbor region.
+        /// Test harbor of 05 (ADR-628): a 6 m wide, 60 m road south of the lane door and a 20 m square at its end, and east of
+        /// the square the test shed of ADR-629 behind a door. Greybox only; no formal facility. Boxes match MainCityContent's HarborRoad/HarborSquare sites and the Harbor region.
         /// </summary>
         private static void BuildHarbor()
         {
@@ -150,7 +150,17 @@ namespace PastFuture.Editor.Scenes
             M1TestSceneBuilder.Box(root,"Square_NorthWest",new UnityEngine.Vector3(-6.6f,1.4f,-95.9f),new UnityEngine.Vector3(7.2f,2.8f,0.2f));
             M1TestSceneBuilder.Box(root,"Square_NorthEast",new UnityEngine.Vector3(6.6f,1.4f,-95.9f),new UnityEngine.Vector3(7.2f,2.8f,0.2f));
             M1TestSceneBuilder.Box(root,"Square_West",new UnityEngine.Vector3(-10.1f,1.4f,-106),new UnityEngine.Vector3(0.2f,2.8f,20.2f));
-            M1TestSceneBuilder.Box(root,"Square_East",new UnityEngine.Vector3(10.1f,1.4f,-106),new UnityEngine.Vector3(0.2f,2.8f,20.2f));
+            // ADR-629: the east wall has a 1.2 m door (z -108.6..-107.4, 2.1 m high) into the test shed. The door itself is a
+            // runtime view of the facility's state (FacilityDoorView), not part of this scene.
+            M1TestSceneBuilder.Box(root,"Square_EastSouth",new UnityEngine.Vector3(10.1f,1.4f,-112.35f),new UnityEngine.Vector3(0.2f,2.8f,7.5f));
+            M1TestSceneBuilder.Box(root,"Square_EastNorth",new UnityEngine.Vector3(10.1f,1.4f,-101.65f),new UnityEngine.Vector3(0.2f,2.8f,11.5f));
+            M1TestSceneBuilder.Box(root,"Square_EastLintel",new UnityEngine.Vector3(10.1f,2.45f,-108),new UnityEngine.Vector3(0.2f,0.7f,1.2f));
+            // Test shed (HarborShedContent): inside x 10.2..16.2, z -112..-104; open to the sky (greybox).
+            M1TestSceneBuilder.Box(root,"Shed_Floor",new UnityEngine.Vector3(13.2f,-0.1f,-108),new UnityEngine.Vector3(6.4f,0.2f,8.4f));
+            M1TestSceneBuilder.Box(root,"Shed_North",new UnityEngine.Vector3(13.3f,1.4f,-103.9f),new UnityEngine.Vector3(6.2f,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Shed_South",new UnityEngine.Vector3(13.3f,1.4f,-112.1f),new UnityEngine.Vector3(6.2f,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Shed_East",new UnityEngine.Vector3(16.3f,1.4f,-108),new UnityEngine.Vector3(0.2f,2.8f,8.4f));
+            M1TestSceneBuilder.Box(root,"Shed_Crate",new UnityEngine.Vector3(15.2f,0.4f,-110.8f),new UnityEngine.Vector3(1,0.8f,1));
             M1TestSceneBuilder.Box(root,"Square_South",new UnityEngine.Vector3(0,1.4f,-116.1f),new UnityEngine.Vector3(20.4f,2.8f,0.2f));
             M1TestSceneBuilder.Box(root,"Square_Bollard",new UnityEngine.Vector3(6,0.5f,-110),new UnityEngine.Vector3(0.4f,1,0.4f));
             root.gameObject.SetActive(false);

@@ -135,10 +135,10 @@ namespace PastFuture.Tests.EditMode.Commerce
 
         [Test] public void Content_UsesTestIds_AndTheInitialWorldHasTheOpeningMoneyAndOneUnsoldProduct()
         {
-            Assert.That(MainScenarioContent.Version, Is.EqualTo(new ContentVersion("PastFuture.Main", 19)));
+            Assert.That(MainScenarioContent.Version, Is.EqualTo(new ContentVersion("PastFuture.Main", 20)));
             foreach (var id in new[] { Keeper, TestShopContent.Passerby, Product })
                 Assert.That(EntityIdRanges.Classify(id), Is.EqualTo(EntityIdRange.TestFixture));
-            Assert.That(Loop.Definition.Npcs.Count, Is.EqualTo(4));
+            Assert.That(Loop.Definition.Npcs.Count, Is.EqualTo(5), "ADR-629 added the shed keeper.");
             Assert.That((Wallet(), Till()), Is.EqualTo((1_000L, 100_000L)));
             Assert.That(Money.Ledger.Count, Is.Zero);
             Assert.That(Money.IsForSale(Product), Is.True);
