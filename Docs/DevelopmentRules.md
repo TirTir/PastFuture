@@ -627,6 +627,16 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 장면은 생성기로만 바꾼다. 골목·항구만 다시 만들 때는 `StartRoomSceneBuilder.BuildStreamingEnvironments`를 쓰고, 장면을 추가하면 `BuildSceneList`와 `DevelopmentContent.StartupFor`도 함께 고친다.
 - PlayMode에서 실제 키로 걷는 검사는 NPC가 서 있는 자리를 피해서 출발한다. NPC collider(반지름 0.35 m)에 부딪히면 CharacterController가 옆으로 미끄러진다. 테스트 주민은 Day 1 07:10 전과 07:31 이후 거의 계속 (0, −33.5)에 서 있다.
 
+## 7.51 시설: 영업·잠금·출입 허가 분리 (ADR-629)
+
+- 시설의 영업 상태, 문 잠금, 문 열림은 `FacilityStore`에 따로 저장하고, 출입 허가는 저장하지 않고 계산한다(`FacilityOperations.Access`). 한 쪽을 바꾸는 규칙이 다른 쪽을 같이 바꾸지 않게 한다. 영업 시간은 잠금을 움직이지 않고, 문이 열려 있어도 출입 허가가 생기지 않는다.
+- 영업 전환은 payload 없는 예정 사건(`Facility.Open`/`Facility.Close`)으로 정확한 시각에 바꾼다. occurrence는 시설 Id·날짜·열림/닫힘으로 정하므로 codec이 필요 없다. 전환은 초기 세계에서 모두 예약하고, `InitialWorldBuilder` 검증의 예약 개수에 포함한다.
+- 잠금은 관리인이 실제로 그 단계(Acting)에 문 앞에 있을 때만 바뀌고, 방문 한 번에 한 번만 바뀐다(`LockChangedAt < keeper.StartedAt`). 이 조건이 없으면 플레이어가 안에서 푼 문을 관리인이 같은 단계 동안 계속 다시 잠근다. 관리인의 잠금 시각은 NPC 도착이 확정되는 heartbeat이고, 하루 일과가 진행될수록 몇 초씩 늦어진다. 테스트는 정확한 분이 아니라 `keeper.StartedAt`과 비교한다.
+- 시설은 `EntityKind.Facility` entity다. 시설이 있는 정의에는 city가 있어야 하고, 시설의 Site와 출입문 portal이 그 city에 있어야 한다.
+- 저장된 영업 상태는 그 회차에서 실제로 실행된 전환 사건과 맞아야 한다. `FacilityService`가 불러올 때 정의와 대조한다. 잠금과 문은 시작이 항상 잠김·닫힘이므로, 바뀐 횟수의 홀짝으로 세계 스냅샷 검증에서 확인한다.
+- 문 view(`FacilityDoorView`)는 loop 상태만 보여 준다. 잠금은 그리지 않고, 바깥 안내에도 잠김 여부를 쓰지 않는다. 숨은 잠금은 시도해야 드러난다(Handover 16-8 재구성: "Query는 지각한 affordance만 보여 주고 숨은 잠금 … 유출 금지").
+- 안에서는 잠긴 문을 풀 수 있다(갇히지 않게). 이것도 문 Command 하나로 처리하고, 잠금 변경 횟수에 들어간다.
+
 ## 8. Windows 빌드 (ADR-571)
 
 - Mac에서는 Windows **Mono** Development Build만 만든다. Windows IL2CPP는 Windows 호스트가 필요하다.

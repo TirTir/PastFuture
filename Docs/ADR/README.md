@@ -71,3 +71,4 @@
 | [ADR-626](ADR-626.md) | M5 종료 판단: Handover M5 완료 기준의 자동 검증 완료, 직접 플레이 확인표 11개 NotRun·QG_007 보류로 종료 보류. 정식 E/M·cost·cooldown·interrupt는 범위 밖 | Accepted (문서 결정. 테스트 실행 없음) | 2026-12-22 |
 | [ADR-627](ADR-627.md) | M6 1단계: GDD 7.3의 9구역 정의(02 주거지역만 시작 방·골목 Site), 계산으로 얻는 `LocationRef`, 위치 → 구역 조회, 저장 버전 유지 | Validated (1단계 자동 검증) | 2026-12-22 |
 | [ADR-628](ADR-628.md) | M6 2단계: 05 항구 테스트 길·광장, Site 사이 portal과 최단 걷는 경로, 3번째 streaming 지역·문 장벽, 저장 버전 유지 | Validated (2단계 자동 검증. 직접 플레이 NotRun) | 2026-12-22 |
+| [ADR-629](ADR-629.md) | M6 3단계: 시설의 영업·잠금·문 분리와 계산하는 출입 허가, 항구 테스트 창고와 창고지기, 세계 v25·Main v20 | Validated (3단계 자동 검증. 직접 플레이 NotRun) | 2026-12-22 |
