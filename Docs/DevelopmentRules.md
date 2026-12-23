@@ -645,6 +645,15 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - NPC LOD는 계산만 한다(`NpcSimulationLod`). 세계·규칙·저장은 LOD를 읽지 않는다. 몸(view)은 SLOD0인 동안에만 있고, 몸을 만들거나 지워도 NPC 상태는 바뀌지 않는다. 플레이어 위치(그래서 load된 지역)만 다른 두 실행이 같은 NPC·시설 결과를 내는지 `SameDay_…` 검사로 확인한다.
 - 지역의 binding 수를 세는 PlayMode 검사는 NPC의 집이나 일과가 바뀌면 함께 바뀐다. 메시지에 무엇이 세어지는지 적어 둔다.
 
+## 7.53 계좌·원장·급여 (ADR-631)
+
+- 돈은 계좌(`AccountRecord`: Id·소유자·종류·시작 잔액)에만 있고, 거래(`LedgerTransaction`)로만 움직인다. 거래의 posting은 서로 다른 계좌를 한 번씩 이름 짓고 합이 0이어야 한다. 돈이 생기거나 사라지는 일은 외부(`External`) 계좌를 명시해서만 표현하고, 보통 계좌는 0 아래로 내려가지 않는다. 잔액을 직접 바꾸는 operation을 만들지 않는다.
+- 모든 거래에 멱등 키가 있다. 같은 키가 같은 이동으로 다시 오면 아무것도 바꾸지 않고, 다른 이동이면 `LedgerKeyConflict`로 거부한다. 새 거래 종류를 만들 때 키를 무엇으로 할지(Command Id, 날짜, 계약 등) 먼저 정하고 ADR에 적는다. 플레이어 상점: 구매는 `Purchase:Command:{id}`, 급여는 `Wage:TestShop.Job:Day{n}`. NPC 급여: `Payroll:{계약}:Day{n}`.
+- 계좌 Id는 회차 안에서 유일하다. 상점 계좌는 `CommerceDefinition.PlayerAccount`·`TillAccount`, 그 밖의 계좌와 고용 계약은 `EconomyDefinition`에 둔다. 소유자는 처음부터 있는 actor나 facility다.
+- 고용 급여는 실제 근무 기록(`WorkShift`)에서 나온다. 근무 기록이 없는 날은 의무를 만들지 않고, 돈이 모자라면 거래 없이 의무가 미지급으로 남는다. 의무는 오래된 것부터 갚는다. 날짜만 지났다고 돈을 만들지 않는다.
+- 세계 저장 검사는 원장 전체를 처음 잔액부터 다시 계산해 잔액·상품 소유·근무·의무와 대조한다. 정의에 따른 금액·계좌·계약 대조는 서비스 생성자(`CommerceService`·`PayrollService`)가 한다. 원장 형식을 바꾸면 두 곳을 함께 고친다.
+- 같은 원장에 NPC 급여가 섞이므로, 플레이어 거래만 세는 검사는 종류(`LedgerKind`)로 걸러야 한다.
+
 ## 8. Windows 빌드 (ADR-571)
 
 - Mac에서는 Windows **Mono** Development Build만 만든다. Windows IL2CPP는 Windows 호스트가 필요하다.
