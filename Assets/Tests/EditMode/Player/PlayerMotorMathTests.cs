@@ -111,6 +111,30 @@ namespace PastFuture.Tests.EditMode.Player
                 Is.EqualTo(-settings.maxFallSpeed));
         }
 
+        // ADR-635. Request 3 m/s along +z.
+        [TestCase(0f, 3f, 0f, 3f, TestName = "PlayerMotorMath_KeptVelocity_FreeMove_IsKept")]
+        [TestCase(0f, 0f, 0f, 0f, TestName = "PlayerMotorMath_KeptVelocity_StoppedByAWall_IsZero")]
+        [TestCase(1.5f, 1.5f, 1.5f, 1.5f, TestName = "PlayerMotorMath_KeptVelocity_SlidingAlongAWall_IsKept")]
+        [TestCase(0f, -300f, 0f, 0f, TestName = "PlayerMotorMath_KeptVelocity_PushedBack_IsZero")]
+        [TestCase(300f, 0f, 0f, 0f, TestName = "PlayerMotorMath_KeptVelocity_PushedSideways_IsZero")]
+        [TestCase(0f, 300f, 0f, 3f, TestName = "PlayerMotorMath_KeptVelocity_PushedForward_IsTheRequest")]
+        public void PlayerMotorMath_KeptVelocity(float x, float z, float keptX, float keptZ)
+        {
+            var kept = PlayerMotorMath.KeptVelocity(Forward * 3f, new UnityEngine.Vector3(x, -5f, z), UnityEngine.Vector3.zero, 1f / 60f);
+            Assert.That(kept.x, Is.EqualTo(keptX).Within(Tolerance));
+            Assert.That(kept.y, Is.Zero);
+            Assert.That(kept.z, Is.EqualTo(keptZ).Within(Tolerance));
+        }
+
+        // ADR-635. 280 m from the origin neighbouring floats are 0.03 mm apart.
+        [Test]
+        public void PlayerMotorMath_KeptVelocity_MoveRoundedAway_KeepsTheRequest()
+        {
+            var requested = Forward * 0.003f;
+            Assert.That(PlayerMotorMath.KeptVelocity(requested, UnityEngine.Vector3.zero, Forward * -280f, 0.0001f), Is.EqualTo(requested));
+            Assert.That(PlayerMotorMath.KeptVelocity(Forward * 3f, UnityEngine.Vector3.zero, Forward * -280f, 0.0001f), Is.EqualTo(UnityEngine.Vector3.zero));
+        }
+
         // ADR-622.
         [TestCase(20)]
         [TestCase(30)]

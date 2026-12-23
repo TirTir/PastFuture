@@ -135,6 +135,69 @@ namespace PastFuture.Tests.PlayMode.Player
             Assert.That(_motor.transform.position.y, Is.LessThan(0.1f), "The player climbed the 0.5 m block.");
         }
 
+        // ADR-635: a body touching the block is sometimes pushed 3 cm out of it within one frame. That push must not become speed.
+        // It takes uneven sub-millisecond frames, so the frame times come from a fixed random sequence.
+        [UnityTest]
+        public IEnumerator PlayerMotor_RepeatedWalksIntoTallBlock_NeverThrownBack([Values(0.001f, 0.002f)] float longestFrame)
+        {
+            const int walks = 26;
+            var random = new System.Random(1);
+            var thrown = 0;
+            var farthest = 0f;
+            var fastest = 0f;
+            for (var walk = 0; walk < walks; walk++)
+            {
+                UnityEngine.Time.captureDeltaTime = 1f / 60f;
+                _motor.SetMoveIntent(UnityEngine.Vector3.zero, false);
+                yield return Teleport(new UnityEngine.Vector3(1.5f, 0.05f, -0.4f));
+                _motor.SetMoveIntent(new UnityEngine.Vector3(0f, 0f, 1f), false);
+                var reached = float.MinValue;
+                var back = 0f;
+                for (var elapsed = 0f; elapsed < 1.2f; elapsed += UnityEngine.Time.deltaTime)
+                {
+                    UnityEngine.Time.captureDeltaTime = UnityEngine.Mathf.Lerp(longestFrame * 0.1f, longestFrame, (float)random.NextDouble());
+                    yield return null;
+                    var z = _motor.transform.position.z;
+                    reached = UnityEngine.Mathf.Max(reached, z);
+                    back = UnityEngine.Mathf.Max(back, reached - z);
+                    fastest = UnityEngine.Mathf.Max(fastest, _motor.PlanarVelocity.magnitude);
+                }
+
+                Assert.That(reached, Is.EqualTo(0.5f - Radius).Within(0.05f), $"Walk {walk} did not end at the block.");
+                farthest = UnityEngine.Mathf.Max(farthest, back);
+                if (back > 0.1f)
+                {
+                    thrown++;
+                }
+            }
+
+            TestContext.Out.WriteLine($"{walks} walks: thrown {thrown}, farthest back {farthest:F3} m, fastest {fastest:F2} m/s");
+            Assert.That(thrown, Is.Zero, $"Thrown back in {thrown} of {walks} walks, up to {farthest:F2} m at {fastest:F1} m/s.");
+            Assert.That(fastest, Is.LessThan(_motor.Settings.walkSpeed + 0.1f), "Being pushed out of the block became speed.");
+        }
+
+        // ADR-635: at these frame times and 280 m from the origin, one frame of walking is only a few float steps long.
+        [UnityTest]
+        public IEnumerator PlayerMotor_ShortFramesFarFromTheOrigin_WalksAtWalkSpeed([Values(0.0001f, 0.0003f)] float frame)
+        {
+            var floor = UnityEngine.GameObject.CreatePrimitive(UnityEngine.PrimitiveType.Cube);
+            floor.transform.position = new UnityEngine.Vector3(-280f, -0.5f, 0f);
+            floor.transform.localScale = new UnityEngine.Vector3(20f, 1f, 4f);
+            UnityEngine.Time.captureDeltaTime = 1f / 60f;
+            yield return Teleport(new UnityEngine.Vector3(-278f, 0.05f, 0f));
+            var start = _motor.transform.position.x;
+            _motor.SetMoveIntent(new UnityEngine.Vector3(-1f, 0f, 0f), false);
+            UnityEngine.Time.captureDeltaTime = frame;
+            for (var elapsed = 0f; elapsed < 1f; elapsed += frame)
+            {
+                yield return null;
+            }
+
+            var walked = start - _motor.transform.position.x;
+            TestContext.Out.WriteLine($"1 s walk at {frame * 1000f:F1} ms frames, 280 m out: {walked:F3} m, {_motor.PlanarVelocity.magnitude:F2} m/s");
+            Assert.That(walked, Is.EqualTo(2.85f).Within(0.3f));
+        }
+
         [UnityTest]
         public IEnumerator PlayerMotor_ThroughDoorway_EntersCorridor()
         {

@@ -58,6 +58,38 @@ namespace PastFuture.UnityAdapters.Player
             return velocity - away * UnityEngine.Mathf.Min(0f, UnityEngine.Vector3.Dot(velocity, away));
         }
 
+        /// <summary>
+        /// Planar velocity to carry into the next move. A collision only takes away the part of the request that pushes into
+        /// the surface, which leaves |achieved|² ≤ achieved · requested. Anything beyond that came from being pushed out of an
+        /// overlap: in a very short frame a few centimetres would read as hundreds of m/s (ADR-635).
+        /// A difference within the rounding of <paramref name="position"/> is no collision: 280 m from the origin the first
+        /// moves of a walk round to nothing, and the body would never get going.
+        /// </summary>
+        public static UnityEngine.Vector3 KeptVelocity(
+            UnityEngine.Vector3 requested, UnityEngine.Vector3 achieved, UnityEngine.Vector3 position, float deltaTime)
+        {
+            requested.y = 0f;
+            achieved = new UnityEngine.Vector3(
+                WithoutRounding(requested.x, achieved.x, position.x, deltaTime),
+                0f,
+                WithoutRounding(requested.z, achieved.z, position.z, deltaTime));
+            var along = UnityEngine.Vector3.Dot(achieved, requested);
+            var speedSqr = achieved.sqrMagnitude;
+            if (along <= 0f)
+            {
+                return UnityEngine.Vector3.zero;
+            }
+
+            return speedSqr <= along ? achieved : achieved * (along / speedSqr);
+        }
+
+        private static float WithoutRounding(float requested, float achieved, float coordinate, float deltaTime)
+        {
+            const float relativeRounding = 1f / (1 << 22); // Two to four steps between neighbouring floats.
+            var rounding = UnityEngine.Mathf.Max(1f, UnityEngine.Mathf.Abs(coordinate)) * relativeRounding;
+            return UnityEngine.Mathf.Abs(achieved - requested) * deltaTime <= rounding ? requested : achieved;
+        }
+
         /// <summary>Horizontal move that lets a body falling by <paramref name="fall"/> (negative) slide down along an edge.</summary>
         public static UnityEngine.Vector3 SlideOffEdge(UnityEngine.Vector3 edge, float fall)
         {

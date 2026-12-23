@@ -148,12 +148,13 @@ namespace PastFuture.UnityAdapters.Player
             var slide = PlayerMotorMath.SlideOffEdge(_edge, fall);
             _flatContact = false;
             _edge = UnityEngine.Vector3.zero;
+            var requested = _planarVelocity + slide / deltaTime;
             var flags = _controller.Move(_planarVelocity * deltaTime + UnityEngine.Vector3.up * fall + slide);
             UpdateSupport(deltaTime);
 
-            // Keep only the velocity the controller achieved, so pushing into a wall does not build up speed.
-            var achieved = _controller.velocity;
-            _planarVelocity = new UnityEngine.Vector3(achieved.x, 0f, achieved.z);
+            // Keep only the velocity the controller achieved, so pushing into a wall does not build up speed. What it moved
+            // on top of the request pushed the body out of an overlap and is not speed (ADR-635).
+            _planarVelocity = PlayerMotorMath.KeptVelocity(requested, _controller.velocity, transform.position, deltaTime);
             if ((flags & UnityEngine.CollisionFlags.Above) != 0 && _verticalVelocity > 0f)
             {
                 _verticalVelocity = 0f;
