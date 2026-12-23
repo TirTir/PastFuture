@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Load measurements of ADR-636 (M6 step 9). Not a test project: it prints numbers and never fails on a slow one. Build with -c Release. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>PastFuture.Load.Headless</RootNamespace>
+    <!-- Full JIT from the first call: tiered code made short runs look up to five times slower than long ones. -->
+    <TieredCompilation>false</TieredCompilation>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../Assets/Tests/EditMode/City/LoadCity.cs" Link="LoadCity.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../PastFuture.Domain.Headless/PastFuture.Domain.Headless.csproj" />
+    <ProjectReference Include="../PastFuture.Application.Headless/PastFuture.Application.Headless.csproj" />
+    <ProjectReference Include="../PastFuture.Infrastructure.Headless/PastFuture.Infrastructure.Headless.csproj" />
+  </ItemGroup>
+</Project>
