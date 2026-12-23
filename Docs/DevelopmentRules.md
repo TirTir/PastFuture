@@ -666,8 +666,18 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 경찰은 받은 신고가 이름 지은 용의자를 자기 눈으로 본 뒤에만 체포한다. 주장·초능력 정보·실제 범죄 기록만으로 체포하지 않는다. 추격·수배를 만들 때는 새 ADR로 한다.
 - 체포는 한 change다: 벌금 거래(지갑이 모자라면 거래 없이 미납 기록, 잔액을 음수로 만들지 않음), 구금 기록, 플레이어 이동, 사건 상태, 순경의 귀환. 일부만 반영되는 경로를 만들지 않는다.
 - 세계가 플레이어 위치를 바꿀 때는 `PlayerPoseOperations.Relocate`만 쓴다. Presentation은 `Relocations` 변화를 보고 rig를 옮긴다. rig 위치를 MonoBehaviour에서 직접 정해 세계를 앞지르지 않는다.
+- 버스에 탄 사람은 체포하지 않는다(ADR-634).
 - 구금·석방은 회차를 끝내지 않는다. 새 회차는 초기 법적 상태(구금·벌금 없음)로 시작한다.
 - NPC가 사람에게 다가가는 이동은 그 사람 자리에 겹치지 않게 앞에서 멈춘다(몸끼리 밀림 방지).
+
+## 7.56 교통: 버스 (ADR-634)
+
+- 버스의 위치는 시각표와 게임 시각에서 계산한다(`TransitDefinition.BusAt`). 위치를 저장하거나 MonoBehaviour가 정하지 않는다. 지연·도로 통제처럼 시각표와 달라지는 상태가 생기면 새 ADR로 상태와 저장을 정한다.
+- 탑승은 한 change다: 요금 거래(`Fare:Ride{n}`), 탑승 기록(`RideRecord`), 좌석으로 옮기기. 요금이 모자라면 아무것도 바뀌지 않는다.
+- 탑승 중에는 세계가 승객을 옮긴다(`PlayerPoseOperations.Carry`). 몸의 관측은 시선만 바꾼다. 도착은 정확한 도착 시각에 `Relocate`로 정류장에 세운다. rig는 버스 view를 따라가기만 한다.
+- 플레이어를 옮기는 새 규칙을 만들면 이동 횟수(`Relocations`)를 `TransitSnapshots.Validate`의 합(구금 + 승하차)에 더한다.
+- 빠르게 이동하는 경우 도착지 Region은 출발할 때부터 pin한다(`SliceStreamingHost`). 8 m 앞 preload에만 기대지 않는다.
+- 정류장끼리는 걸어서도 이어져야 한다(`LoopDefinition`이 검사). 돈이 없어 갇히는 배치를 만들지 않는다.
 
 ## 8. Windows 빌드 (ADR-571)
 
