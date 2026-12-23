@@ -679,6 +679,12 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 빠르게 이동하는 경우 도착지 Region은 출발할 때부터 pin한다(`SliceStreamingHost`). 8 m 앞 preload에만 기대지 않는다.
 - 정류장끼리는 걸어서도 이어져야 한다(`LoopDefinition`이 검사). 돈이 없어 갇히는 배치를 만들지 않는다.
 
+## 7.57 부하 측정과 통합 검증 (ADR-636)
+
+- 속도 측정은 검사 결과를 실패로 만들지 않는다. 논리는 `Tools/Headless/PastFuture.Load.Headless`(Release), 화면은 `[Explicit]`인 `FrameLoadMeasurements`로 재고 장비·빌드·해상도를 함께 적는다.
+- 화면 측정은 Player 창을 앞에 두고, `unfocusedFrames`가 0인 실행만 쓴다. 다른 무거운 실행과 동시에 재지 않는다.
+- M6 시스템(돈·범죄·교통·NPC·저장)을 바꾸면 `CityIntegrationTests`를 함께 본다. 하루의 사건을 늘리면 이 검사의 하루에도 넣는다.
+
 ## 8. Windows 빌드 (ADR-571)
 
 - Mac에서는 Windows **Mono** Development Build만 만든다. Windows IL2CPP는 Windows 호스트가 필요하다.
