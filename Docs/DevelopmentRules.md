@@ -637,6 +637,14 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 문 view(`FacilityDoorView`)는 loop 상태만 보여 준다. 잠금은 그리지 않고, 바깥 안내에도 잠김 여부를 쓰지 않는다. 숨은 잠금은 시도해야 드러난다(Handover 16-8 재구성: "Query는 지각한 affordance만 보여 주고 숨은 잠금 … 유출 금지").
 - 안에서는 잠긴 문을 풀 수 있다(갇히지 않게). 이것도 문 Command 하나로 처리하고, 잠금 변경 횟수에 들어간다.
 
+## 7.52 NPC 걸음·생활 정의·LOD (ADR-630)
+
+- city가 있는 정의에서 NPC 걸음은 `WalkingRoute`의 portal을 모서리로 지난다. 모서리는 걸음을 시작할 때 서비스가 계산해 `NpcState.Via`에 담고 세계 스냅샷에 저장한다. 위치는 출발·도착 시각과 모서리에서 계산하며 프레임마다 누적하지 않는다. NPC 위치는 항상 `state.PositionAt(time)`으로 읽고, 직선을 따로 계산하지 않는다.
+- 일과 걸음은 모두 경로가 있어야 하고, pace가 있으면 상한보다 빠를 수 없다. 새 NPC를 더하거나 걸음을 바꾸면 `LoopDefinition`이 거부하지 않는지 먼저 본다. 보행 속도와 배율은 콘텐츠 값이며 Domain이 세션 배율이나 플레이어 이동 설정을 읽지 않는다.
+- 반복되는 일과는 단계 목록을 손으로 쓰지 말고 생활 정의(`NpcWorkLife` 등)에서 만든다. 생성 결과는 기존 `NpcRoutineDefinition`이라 저장 구조가 바뀌지 않는다. 생성기는 늦은 날·짧은 날처럼 순서가 뒤집히는 경우를 거부하거나 맞춰야 한다.
+- NPC LOD는 계산만 한다(`NpcSimulationLod`). 세계·규칙·저장은 LOD를 읽지 않는다. 몸(view)은 SLOD0인 동안에만 있고, 몸을 만들거나 지워도 NPC 상태는 바뀌지 않는다. 플레이어 위치(그래서 load된 지역)만 다른 두 실행이 같은 NPC·시설 결과를 내는지 `SameDay_…` 검사로 확인한다.
+- 지역의 binding 수를 세는 PlayMode 검사는 NPC의 집이나 일과가 바뀌면 함께 바뀐다. 메시지에 무엇이 세어지는지 적어 둔다.
+
 ## 8. Windows 빌드 (ADR-571)
 
 - Mac에서는 Windows **Mono** Development Build만 만든다. Windows IL2CPP는 Windows 호스트가 필요하다.
