@@ -27,7 +27,8 @@ namespace PastFuture.Tests.EditMode.Crime
 {
     // ADR-632 (M6 step 6): an actual trespass, the keeper who sees it, the report that reaches the test officer after a
     // delay, the officer's case and its walk to the scene are separate records. Handover ID 없음 (16-13 has no original test
-    // ids). Same source is linked by headless.
+    // ids). Same source is linked by headless. Since ADR-633 the main scenario's officer can also arrest; these tests keep the
+    // step 6 rules with an officer that only looks (no custody), and ArrestAndCustodyTests covers the arrest.
     public sealed class CrimeAndPoliceTests
     {
         private static readonly EntityId Player = MainScenarioContent.Protagonist;
@@ -75,13 +76,22 @@ namespace PastFuture.Tests.EditMode.Crime
             if (Directory.Exists(_folder)) Directory.Delete(_folder, true);
         }
 
-        /// <summary>The shed with its keeper, the officer and <paramref name="crime"/> (the test crime by default), nothing else.</summary>
-        private static SessionDefinition ShedAndOfficer(CrimeDefinition crime = null, NpcRoutineDefinition officer = null) =>
-            new SessionDefinition(new ContentVersion("Test.Crime", 1),
+        /// <summary>The test crime with an officer that only looks (ADR-632, no custody).</summary>
+        private static CrimeDefinition LookOnly() => new CrimeDefinition(HarborPoliceContent.Create().Trespasses, HarborPoliceContent.Create().Police);
+
+        /// <summary>
+        /// The shed with its keeper, the officer and <paramref name="crime"/> (the look-only test crime by default), nothing else.
+        /// A crime with custody also gets the main economy (its fine account).
+        /// </summary>
+        private static SessionDefinition ShedAndOfficer(CrimeDefinition crime = null, NpcRoutineDefinition officer = null)
+        {
+            crime = crime ?? LookOnly();
+            return new SessionDefinition(new ContentVersion("Test.Crime", 1),
                 new LoopDefinition("Test.Crime", Player, AbilitySelectionPolicy.ChooseOne, MainScenarioContent.CreateAbilities(), null,
                     new[] { Keeper, Officer }, new[] { HarborShedContent.CreateKeeperRoutine(), officer ?? HarborPoliceContent.CreateOfficerRoutine() },
                     playerStart: PlayerPose.At(Away), city: MainCityContent.Create(), facilities: new[] { HarborShedContent.Create() },
-                    npcPace: MainCityContent.NpcPace, crime: crime ?? HarborPoliceContent.Create()));
+                    npcPace: MainCityContent.NpcPace, economy: crime.Custody == null ? null : MainScenarioContent.CreateEconomy(), crime: crime));
+        }
 
         private Run Start(SessionDefinition definition = null)
         {
@@ -200,7 +210,7 @@ namespace PastFuture.Tests.EditMode.Crime
         [Test]
         public void Keeper_SeesTheTrespasser_TheOfficerLearnsAfterTenMinutes_WalksToTheScene_AndComesBack()
         {
-            var run = Start();
+            var run = Start(ShedAndOfficer());
             AdvanceTo(run, GameTime.At(1, 7, 0));
             Move(run, Inside);
             AdvanceTo(run, GameTime.At(1, 7, 55));
@@ -332,7 +342,7 @@ namespace PastFuture.Tests.EditMode.Crime
         {
             Run Play(bool save)
             {
-                var run = Start();
+                var run = Start(ShedAndOfficer());
                 AdvanceTo(run, GameTime.At(1, 7, 0));
                 Move(run, Inside);
                 AdvanceTo(run, GameTime.At(1, 7, 56));

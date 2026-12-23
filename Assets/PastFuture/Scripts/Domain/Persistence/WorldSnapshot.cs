@@ -50,7 +50,7 @@ namespace PastFuture.Domain.Persistence
     public static class WorldSnapshot
     {
         /// <summary>Schema of <see cref="WorldSnapshotData"/>. Increase it when a field changes.</summary>
-        public const int SchemaVersion = 28;
+        public const int SchemaVersion = 29;
 
         public static WorldSnapshotData Capture(RuntimeWorldState world, IScheduledEventPayloadCodec payloads)
         {

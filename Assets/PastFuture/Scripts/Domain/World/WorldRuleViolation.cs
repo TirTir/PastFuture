@@ -242,5 +242,8 @@ namespace PastFuture.Domain.World
 
         /// <summary>A crime, report, case or dispatch change does not fit the actual state (ADR-632).</summary>
         InvalidCrime = 94,
+
+        /// <summary>An arrest or release does not fit the actual state (ADR-633).</summary>
+        InvalidCustody = 95,
     }
 }

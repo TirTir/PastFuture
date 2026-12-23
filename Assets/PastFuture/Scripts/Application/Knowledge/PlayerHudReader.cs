@@ -74,6 +74,19 @@ namespace PastFuture.Application.Knowledge
             : "잔액 " + _loop.Commerce.Balance.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + "원"
               + (_loop.Commerce.Work == Domain.Commerce.WorkStatus.Working ? " · 근무 중" : "");
 
+        /// <summary>The protagonist's custody line while held (ADR-633): release time and whether the fine was paid.</summary>
+        public string CustodyText
+        {
+            get
+            {
+                var held = _loop.Crime.Definition == null ? null : _loop.Crime.HeldCustody;
+                if (held == null) return null;
+                var fine = held.Fine.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + "원";
+                return $"체포되어 구금 중 · 석방 Day {held.ReleaseAt.Day} {held.ReleaseAt.Hour:00}:{held.ReleaseAt.Minute:00} · 벌금 {fine} "
+                    + (held.FinePaid ? "냄" : "미납");
+            }
+        }
+
         /// <summary>"[E] 일 시작" for the keeper within reach while the job is open. Attendance is judged by the loop.</summary>
         public string WorkHint(EntityId npc, float distance) =>
             IsActive && !IsChoosing && _loop.Commerce.IsKeeper(npc) && _loop.Commerce.CanStartWork

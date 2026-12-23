@@ -74,6 +74,7 @@ namespace PastFuture.Bootstrap
             private readonly Dictionary<EntityId,UnityEngine.GameObject> _npcViews=new Dictionary<EntityId,UnityEngine.GameObject>();
             private readonly Dictionary<EntityId,UnityEngine.GameObject> _deviceViews=new Dictionary<EntityId,UnityEngine.GameObject>();
             private readonly Dictionary<EntityId,UnityEngine.GameObject> _facilityViews=new Dictionary<EntityId,UnityEngine.GameObject>();
+            private UnityEngine.GameObject _cellDoor;
             private IRegionSceneOperation _operation;private RegionRequest _request;
             private bool _persistentLoaded,_closing;private GameClock.HoldToken _hold;
             private FirstPersonPlayerRig _rig;private readonly List<(RegionThreshold Threshold,UnityEngine.GameObject Guard)> _barriers=new List<(RegionThreshold,UnityEngine.GameObject)>();
@@ -128,6 +129,7 @@ namespace PastFuture.Bootstrap
                 SyncNpcs();
                 SyncDevices();
                 SyncFacilities();
+                SyncCellDoor();
                 var critical=Policy.Get(SliceRegions.At(pose.Position));
                 var allMovingReady=true;
                 foreach(var region in Policy.Regions)if(pins.Contains(region.Definition.Id)&&region.Status!=RegionStatus.Active)allMovingReady=false;
@@ -159,6 +161,8 @@ namespace PastFuture.Bootstrap
                             if(SliceRegions.At(_loop.Definition.Devices.Find(device).Position)==_request.Region.Id)RemoveDevice(device);
                         foreach(var facility in new List<EntityId>(_facilityViews.Keys))
                             if(SliceRegions.At(_loop.Definition.FindFacility(facility).Entrance.Centre)==_request.Region.Id)RemoveFacility(facility);
+                        var cell=_loop.Definition.Crime?.Custody;
+                        if(cell!=null&&SliceRegions.At(cell.DoorCentre)==_request.Region.Id)RemoveCellDoor();
                     }
                     Policy.Begin(_request);
                     _operation=_request.Load?_backend.Load(_request.Region.Scene):_backend.Unload(_request.Region.Scene);
@@ -262,6 +266,22 @@ namespace PastFuture.Bootstrap
                     _facilityViews.Add(facility.Id,door);
                 }
             }
+            /// <summary>The holding cell's door (ADR-633): a fixed body with its region, like the facility doors, but no entity.</summary>
+            private void SyncCellDoor()
+            {
+                var cell=_loop.Definition.Crime?.Custody;
+                if(cell==null||_cellDoor!=null||Policy.Get(SliceRegions.At(cell.DoorCentre)).Status!=RegionStatus.Active)return;
+                var door=new UnityEngine.GameObject("CellDoor");door.SetActive(false);SceneManager.MoveGameObjectToScene(door,_persistent);
+                door.transform.position=PastFuture.UnityAdapters.Facilities.CellDoorView.Hinge(cell);
+                var view=door.AddComponent<PastFuture.UnityAdapters.Facilities.CellDoorView>();
+                door.SetActive(true);view.Initialize(_loop.Crime);
+                _cellDoor=door;
+            }
+            private void RemoveCellDoor()
+            {
+                if(_cellDoor==null)return;
+                _cellDoor.SetActive(false);UnityEngine.Object.Destroy(_cellDoor);_cellDoor=null;
+            }
             private void RemoveFacility(EntityId id)
             {
                 if(!_facilityViews.TryGetValue(id,out var view))return;
@@ -329,6 +349,7 @@ namespace PastFuture.Bootstrap
                 foreach(var id in new List<EntityId>(_npcViews.Keys))RemoveNpc(id);
                 foreach(var id in new List<EntityId>(_deviceViews.Keys))RemoveDevice(id);
                 foreach(var id in new List<EntityId>(_facilityViews.Keys))RemoveFacility(id);
+                RemoveCellDoor();
                 _backend.Close();
             }
             public bool PollClose()=>_backend.PollClose();

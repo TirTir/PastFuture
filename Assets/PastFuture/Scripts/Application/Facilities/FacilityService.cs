@@ -127,6 +127,12 @@ namespace PastFuture.Application.Facilities
                 return CommandHandlerResult.Rejected(CommandRejection.InvalidPayload);
             }
 
+            // ADR-633: a held person works no door.
+            if (_loop.Crime != null && _loop.World.Crime.HeldCustody(context.Command.Actor) != null)
+            {
+                return CommandHandlerResult.Rejected(CommandRejection.InCustody);
+            }
+
             var change = context.BeginChange().Add(FacilityOperations.WorkDoor(context.Command.Actor, facility, Site(facility))).Build();
             return CommandHandlerResult.FromCommit(context.Commit(change));
         }

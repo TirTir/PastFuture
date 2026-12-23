@@ -65,6 +65,9 @@ namespace PastFuture.Application.Commands
 
         /// <summary>A fixture injury disables this NPC's actions until a later recovery rule exists.</summary>
         ActorIncapacitated = 14,
+
+        /// <summary>The actor is held in custody and cannot work doors (ADR-633).</summary>
+        InCustody = 15,
     }
 
     /// <summary>What a handler reports back to the coordinator.</summary>

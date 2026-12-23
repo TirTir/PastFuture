@@ -20,6 +20,9 @@ namespace PastFuture.Domain.Persistence
         public PlayerPoseValuesData Pose { get; set; }
         public long Sequence { get; set; }
         public long ObservedAt { get; set; }
+        /// <summary>World schema 29 (ADR-633).</summary>
+        public long Relocations { get; set; }
+        public long RelocatedAt { get; set; }
     }
     internal static class PlayerPoseSnapshots
     {
@@ -34,15 +37,20 @@ namespace PastFuture.Domain.Persistence
         internal static PlayerPoseData Capture(PlayerPoseStore store)
         {
             var s=store.Current;if(s==null)return null;
-            return new PlayerPoseData{Actor=s.Actor.Value,Initial=Pose(s.InitialPose),Pose=Pose(s.Pose),Sequence=s.Sequence,ObservedAt=s.ObservedAt.Milliseconds};
+            return new PlayerPoseData{Actor=s.Actor.Value,Initial=Pose(s.InitialPose),Pose=Pose(s.Pose),Sequence=s.Sequence,ObservedAt=s.ObservedAt.Milliseconds,
+                Relocations=s.Relocations,RelocatedAt=s.RelocatedAt.Milliseconds};
         }
         internal static void Restore(PlayerPoseStore store,PlayerPoseData d)
-        {if(d!=null)store.Set(new PlayerPoseState(new EntityId(d.Actor),Pose(d.Initial),Pose(d.Pose),d.Sequence,new GameTime(d.ObservedAt)));}
+        {
+            if(d==null)return;
+            try{store.Set(new PlayerPoseState(new EntityId(d.Actor),Pose(d.Initial),Pose(d.Pose),d.Sequence,new GameTime(d.ObservedAt),d.Relocations,new GameTime(d.RelocatedAt)));}
+            catch(System.ArgumentException e){throw new SnapshotException("Invalid player pose snapshot.",e);}
+        }
         internal static void Validate(RuntimeWorldState w,List<string> errors)
         {
             var s=w.PlayerPose.Current;if(s==null)return;
             if(s.Actor!=w.LoopState.Protagonist||!w.Entities.TryGetKind(s.Actor,out var kind)||kind!=EntityKind.Actor||s.Sequence<0||s.Sequence==long.MaxValue||s.ObservedAt>w.LastCommitTime
-                ||(s.Sequence==0&&(s.ObservedAt!=GameTime.Start||!s.Pose.Equals(s.InitialPose)))||(w.Health.TryGetDeath(s.Actor,out var death)&&s.ObservedAt>death.Time))
+                ||(s.Sequence==0&&s.Relocations==0&&(s.ObservedAt!=GameTime.Start||!s.Pose.Equals(s.InitialPose)))||(w.Health.TryGetDeath(s.Actor,out var death)&&s.ObservedAt>death.Time))
                 errors.Add("Invalid player pose owner/sequence/time.");
         }
     }

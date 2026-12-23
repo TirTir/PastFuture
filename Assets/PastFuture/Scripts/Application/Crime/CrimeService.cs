@@ -19,7 +19,11 @@ namespace PastFuture.Application.Crime
     /// report it by a delayed call, lets the officer read a delivered report and open a case, and sends the officer from its
     /// post during duty. The officer's trip legs end in phase 1 like other NPC actions. Created by every
     /// <see cref="LoopRuntime"/>, so a prediction sandbox runs the same rules. A loop without crimes registers nothing.
-    /// No arrest, custody, fine or wanted level exists here (M6 step 7).
+    /// <para>
+    /// M6 step 7 (ADR-633): when the officer, looking around, sees the suspect the report named, it walks to where it saw it;
+    /// if the suspect is still within the arrest distance on arrival it is arrested, fined and put in the cell, and released
+    /// at its planned time. Otherwise the officer walks back. No chase, wanted level, trial or prison exists here.
+    /// </para>
     /// </summary>
     public sealed class CrimeService : IStateReactionWork, INpcSimulationWork
     {
@@ -44,6 +48,20 @@ namespace PastFuture.Application.Crime
 
         public IReadOnlyList<CrimeRecord> Crimes => World.Crime.Crimes;
         public IReadOnlyList<PoliceCase> Cases => World.Crime.Cases;
+        public IReadOnlyList<CustodyRecord> Custodies => World.Crime.Custodies;
+
+        /// <summary>The protagonist's custody going on now, or null (ADR-633).</summary>
+        public CustodyRecord HeldCustody => World.Crime.HeldCustody(_loop.Protagonist);
+
+        /// <summary>The cell door is shut while anyone is held (ADR-633).</summary>
+        public bool IsCellDoorOpen
+        {
+            get
+            {
+                foreach (var custody in World.Crime.Custodies) if (custody.IsHeld) return false;
+                return true;
+            }
+        }
 
         /// <summary>The trespass going on now, or null.</summary>
         public CrimeRecord OngoingCrime
@@ -102,6 +120,9 @@ namespace PastFuture.Application.Crime
                 }
             }
 
+            var held = World.Crime.HeldCustody(protagonist);
+            if (held != null && now >= held.ReleaseAt) Add(CrimeOperations.Release(held.Id));
+
             var delivered = CrimeOperations.DeliveredReport(World, Officer);
             if (delivered != 0 && Able(Officer)) Add(CrimeOperations.OpenCase(Officer, delivered));
 
@@ -112,7 +133,14 @@ namespace PastFuture.Application.Crime
                 if (!World.Npcs.TryGet(Officer, out var officer) || officer.Status != NpcRoutineStatus.Responding) Add(CrimeOperations.Abort(dispatch.Case));
                 else if (dispatch.Phase == DispatchPhase.Inspecting && !record.Spotted.IsValid && hasPosition && Able(Officer)
                     && Horizontal(officer.PositionAt(now), player) <= Definition.Police.SpotDistance && SameSite(officer.PositionAt(now), player))
+                {
                     Add(CrimeOperations.Spot(dispatch.Case, protagonist, player));
+                    // ADR-633: only the person the report named is followed; a sighting alone makes nobody a suspect.
+                    var stop = CrimeOperations.StopShort(dispatch.Scene, player);
+                    if (Definition.Custody != null && record.Suspect == protagonist && World.Crime.HeldCustody(protagonist) == null
+                        && TryRoute(dispatch.Scene, stop, out var via, out var travel))
+                        Add(CrimeOperations.Approach(dispatch.Case, stop, via, travel));
+                }
             }
             else if (TryGetAbleNpc(Officer, out var officer) && officer.Status == NpcRoutineStatus.Acting && officer.EndsAt > now
                 && Definition.Police.DutyDayOfStep(officer.StepIndex) > 0)
@@ -132,9 +160,13 @@ namespace PastFuture.Application.Crime
 
         public GameTime? NextBoundaryAfter(GameTime time)
         {
+            GameTime? next = null;
+            var held = World.Crime.HeldCustody(_loop.Protagonist);
+            if (held != null && held.ReleaseAt > time) next = held.ReleaseAt;
             var dispatch = World.Crime.ActiveDispatch(Officer);
-            if (dispatch == null || !World.Npcs.TryGet(Officer, out var officer) || officer.Status != NpcRoutineStatus.Responding) return null;
-            return officer.EndsAt > time ? officer.EndsAt : (GameTime?)null;
+            if (dispatch == null || !World.Npcs.TryGet(Officer, out var officer) || officer.Status != NpcRoutineStatus.Responding) return next;
+            if (officer.EndsAt > time && (next == null || officer.EndsAt < next.Value)) next = officer.EndsAt;
+            return next;
         }
 
         public bool HasActionCompletions(GameTime time)
@@ -150,14 +182,36 @@ namespace PastFuture.Application.Crime
             var via = (IReadOnlyList<WorldPosition>)Array.Empty<WorldPosition>();
             var next = GameDuration.Zero;
             if (dispatch.Phase == DispatchPhase.ToScene) next = Definition.Police.InspectTime;
-            else if (dispatch.Phase == DispatchPhase.Inspecting) Route(dispatch.Scene, dispatch.Post, out via, out next);
-            var result = context.Commit(context.BeginChange().Add(CrimeOperations.Advance(dispatch.Case, via, next)).Build());
+            else if (dispatch.Phase == DispatchPhase.Inspecting || dispatch.Phase == DispatchPhase.Approaching) Route(dispatch.ReturnFrom, dispatch.Post, out via, out next);
+            var operation = dispatch.Phase == DispatchPhase.Approaching && CanArrest(dispatch)
+                ? CrimeOperations.Arrest(dispatch.Case, Definition.Custody, via, next)
+                : CrimeOperations.Advance(dispatch.Case, via, next);
+            var result = context.Commit(context.BeginChange().Add(operation).Build());
             if (!result.IsCommitted) throw new InvalidOperationException($"Dispatch leg failed: {result}.");
         }
 
         public bool HasDecisions(GameTime time) => false;
 
         public void Decide(GameTime time) { }
+
+        /// <summary>The named suspect it walked to is the living protagonist, not held, standing within the arrest distance (ADR-633).</summary>
+        private bool CanArrest(DispatchRecord dispatch)
+        {
+            var record = World.Crime.FindCase(dispatch.Case);
+            var protagonist = _loop.Protagonist;
+            return Definition.Custody != null && record.Suspect == protagonist && record.Spotted == protagonist && !World.Health.IsDead(protagonist)
+                && World.Crime.HeldCustody(protagonist) == null && InvestigationOperations.TryGetPlayerPosition(World, protagonist, out var player)
+                && Horizontal(player, dispatch.Target) <= Definition.Custody.ArrestDistance;
+        }
+
+        private bool TryRoute(WorldPosition from, WorldPosition to, out IReadOnlyList<WorldPosition> via, out GameDuration travel)
+        {
+            via = Array.Empty<WorldPosition>(); travel = GameDuration.Zero;
+            if (!City.TryFindWalkingRoute(from, to, out var route)) return false;
+            via = route.Waypoints;
+            travel = _loop.Definition.NpcPace.WholeMinutes(route);
+            return true;
+        }
 
         private void Route(WorldPosition from, WorldPosition to, out IReadOnlyList<WorldPosition> via, out GameDuration travel)
         {
@@ -177,12 +231,7 @@ namespace PastFuture.Application.Crime
             return Able(actor) && World.Npcs.TryGet(actor, out state);
         }
 
-        private static double Horizontal(WorldPosition a, WorldPosition b)
-        {
-            var dx = (double)a.X - b.X;
-            var dz = (double)a.Z - b.Z;
-            return Math.Sqrt((dx * dx) + (dz * dz));
-        }
+        private static double Horizontal(WorldPosition a, WorldPosition b) => CrimeOperations.Horizontal(a, b);
 
         /// <summary>
         /// A loaded world holds only crimes this loop defines: trespasses by the protagonist, witnessed by the keeper and
@@ -194,7 +243,7 @@ namespace PastFuture.Application.Crime
             var store = World.Crime;
             if (Definition == null)
             {
-                if (store.Crimes.Count + store.Witnesses.Count + store.Cases.Count + store.Dispatches.Count != 0)
+                if (store.Crimes.Count + store.Witnesses.Count + store.Cases.Count + store.Dispatches.Count + store.Custodies.Count != 0)
                     throw new ArgumentException("Saved crimes exist in a loop without crimes.");
                 return;
             }
@@ -232,10 +281,24 @@ namespace PastFuture.Application.Crime
                 GameDuration expected;
                 if (dispatch.Phase == DispatchPhase.Inspecting) { via = Array.Empty<WorldPosition>(); expected = Definition.Police.InspectTime; }
                 else if (dispatch.Phase == DispatchPhase.ToScene) Route(dispatch.Post, dispatch.Scene, out via, out expected);
-                else Route(dispatch.Scene, dispatch.Post, out via, out expected);
+                else if (dispatch.Phase == DispatchPhase.Approaching) Route(dispatch.Scene, dispatch.Target, out via, out expected);
+                else Route(dispatch.ReturnFrom, dispatch.Post, out via, out expected);
                 if (leg != expected || !SameCorners(officer.Via, via))
                     throw new ArgumentException($"Dispatch for case {dispatch.Case} walks another way.");
             }
+
+            CheckCustodies();
+        }
+
+        private void CheckCustodies()
+        {
+            var custody = Definition.Custody;
+            foreach (var record in World.Crime.Custodies)
+                if (custody == null || record.Actor != _loop.Protagonist || record.Officer != Officer || record.ReleaseAt - record.Start != custody.Duration
+                    || record.Fine != custody.Fine
+                    || (record.FinePaid && (!World.Commerce.TryGetTransaction(CrimeOperations.FineKey(record.Case), out var fine)
+                        || fine.AmountOn(custody.FineAccount) != custody.Fine)))
+                    throw new ArgumentException($"Custody {record.Id} is not the defined arrest.");
         }
 
         private static bool SameCorners(IReadOnlyList<WorldPosition> a, IReadOnlyList<WorldPosition> b)

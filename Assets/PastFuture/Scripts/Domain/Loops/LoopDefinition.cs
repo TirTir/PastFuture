@@ -371,6 +371,20 @@ namespace PastFuture.Domain.Loops
                 if (life.Actor == protagonist || officerRoutine == null || officerRoutine.Id != life.Id
                     || officerRoutine.Steps.Count != (life.LastDay - life.FirstDay + 1) * NpcWorkLife.StepsPerDay || city == null || npcPace == null)
                     throw new ArgumentException("The officer needs an NPC living its work life in the city.", nameof(crime));
+
+                // ADR-633: the cell is a site of the city behind its portal, and fines go into an account the officer's police
+                // owns. Without a wallet (no shop) every fine is recorded unpaid.
+                var custody = crime.Custody;
+                if (custody != null)
+                {
+                    PastFuture.Domain.Spatial.SitePortal portal = null;
+                    foreach (var candidate in city.Portals) if (candidate.Id == custody.Portal) portal = candidate;
+                    var fineAccount = economy?.FindAccount(custody.FineAccount);
+                    if (city.FindSite(custody.Site) == null || portal == null || (portal.SiteA != custody.Site && portal.SiteB != custody.Site)
+                        || !city.FindSite(custody.Site).Contains(custody.Cell.Position) || fineAccount == null
+                        || fineAccount.Owner != crime.Police.Officer)
+                        throw new ArgumentException("Custody needs a cell site with its portal and a fine account of the officer.", nameof(crime));
+                }
             }
 
             Crime = crime;

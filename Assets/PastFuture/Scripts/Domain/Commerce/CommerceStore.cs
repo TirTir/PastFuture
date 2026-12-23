@@ -13,6 +13,9 @@ namespace PastFuture.Domain.Commerce
 
         /// <summary>An employer pays an employee's payroll obligation (ADR-631).</summary>
         Payroll = 3,
+
+        /// <summary>A fine charged at an arrest (ADR-633). Its key names the police case.</summary>
+        Fine = 4,
     }
 
     public enum WorkStatus

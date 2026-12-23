@@ -25,13 +25,20 @@ namespace PastFuture.Domain.Player
     }
     public sealed class PlayerPoseState
     {
-        internal PlayerPoseState(EntityId actor,PlayerPose initialPose,PlayerPose pose,long sequence,GameTime observedAt)
-        {Actor=actor;InitialPose=initialPose??throw new ArgumentNullException(nameof(initialPose));Pose=pose??throw new ArgumentNullException(nameof(pose));Sequence=sequence;ObservedAt=observedAt;}
+        internal PlayerPoseState(EntityId actor,PlayerPose initialPose,PlayerPose pose,long sequence,GameTime observedAt,long relocations=0,GameTime relocatedAt=default)
+        {
+            if(relocations<0||(relocations==0&&relocatedAt!=default(GameTime))||relocatedAt>observedAt)throw new ArgumentException("Invalid player relocation.");
+            Actor=actor;InitialPose=initialPose??throw new ArgumentNullException(nameof(initialPose));Pose=pose??throw new ArgumentNullException(nameof(pose));Sequence=sequence;ObservedAt=observedAt;
+            Relocations=relocations;RelocatedAt=relocatedAt;
+        }
         public EntityId Actor { get; }
         public PlayerPose InitialPose { get; }
         public PlayerPose Pose { get; }
         public long Sequence { get; }
         public GameTime ObservedAt { get; }
+        /// <summary>How often the world put the player somewhere (ADR-633: an arrest), and when it last did. The rig follows a change.</summary>
+        public long Relocations { get; }
+        public GameTime RelocatedAt { get; }
     }
     public sealed class PlayerPoseStore
     {

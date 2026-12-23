@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using PastFuture.Domain.Entities;
 using PastFuture.Domain.Npcs;
+using PastFuture.Domain.Player;
 using PastFuture.Domain.Spatial;
 using PastFuture.Domain.Time;
 
@@ -54,10 +55,44 @@ namespace PastFuture.Domain.Crime
         }
     }
 
+    /// <summary>
+    /// Arrest, custody and fine of the test police (ADR-633). The officer arrests the suspect a report named when it saw that
+    /// suspect itself and reaches it within <see cref="ArrestDistance"/>. The arrested person is put at <see cref="Cell"/> (a
+    /// greybox holding cell in <see cref="Site"/> behind <see cref="Portal"/>, whose door is shut while anyone is held), fined
+    /// <see cref="Fine"/> into <see cref="FineAccount"/> in the same change when the wallet can pay (otherwise the fine is
+    /// recorded unpaid), and released after <see cref="Duration"/>. Every value is content.
+    /// </summary>
+    public sealed class CustodyDefinition
+    {
+        public CustodyDefinition(string site, string portal, WorldPosition doorCentre, WorldPosition doorSize, PlayerPose cell, float arrestDistance,
+            GameDuration duration, long fine, string fineAccount)
+        {
+            if (string.IsNullOrEmpty(site) || string.IsNullOrEmpty(portal) || cell == null || !(arrestDistance > 0) || duration == GameDuration.Zero
+                || doorSize.X <= 0 || doorSize.Y <= 0 || doorSize.Z <= 0 || fine <= 0 || string.IsNullOrEmpty(fineAccount))
+                throw new ArgumentException("Custody needs a cell site, its door, a cell pose, an arrest distance, a duration and a fine account.");
+            Site = site; Portal = portal; DoorCentre = doorCentre; DoorSize = doorSize; Cell = cell; ArrestDistance = arrestDistance; Duration = duration;
+            Fine = fine; FineAccount = fineAccount;
+        }
+
+        public string Site { get; }
+        public string Portal { get; }
+
+        /// <summary>Centre and size of the cell door's closed body.</summary>
+        public WorldPosition DoorCentre { get; }
+        public WorldPosition DoorSize { get; }
+
+        /// <summary>Where and facing where the arrested person is put.</summary>
+        public PlayerPose Cell { get; }
+        public float ArrestDistance { get; }
+        public GameDuration Duration { get; }
+        public long Fine { get; }
+        public string FineAccount { get; }
+    }
+
     /// <summary>The loop's crimes and police (ADR-632). Witnesses are the facilities' keepers.</summary>
     public sealed class CrimeDefinition
     {
-        public CrimeDefinition(IEnumerable<TrespassDefinition> trespasses, PoliceDefinition police)
+        public CrimeDefinition(IEnumerable<TrespassDefinition> trespasses, PoliceDefinition police, CustodyDefinition custody = null)
         {
             var list = new List<TrespassDefinition>(trespasses ?? Array.Empty<TrespassDefinition>());
             var facilities = new HashSet<EntityId>();
@@ -66,10 +101,14 @@ namespace PastFuture.Domain.Crime
             list.Sort((a, b) => a.Facility.CompareTo(b.Facility));
             Trespasses = list.AsReadOnly();
             Police = police ?? throw new ArgumentNullException(nameof(police));
+            Custody = custody;
         }
 
         public IReadOnlyList<TrespassDefinition> Trespasses { get; }
         public PoliceDefinition Police { get; }
+
+        /// <summary>Arrest, custody and fine (ADR-633), or null: then the officer only looks.</summary>
+        public CustodyDefinition Custody { get; }
 
         public TrespassDefinition FindTrespass(EntityId facility)
         {

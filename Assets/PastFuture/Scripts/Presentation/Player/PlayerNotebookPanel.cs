@@ -191,6 +191,7 @@ namespace PastFuture.Presentation.Player
         {
             var time = _hud.Time; _clock.text = $"Day {time.Day} {time.Hour:00}:{time.Minute:00} · 회차 {_hud.LoopSequence:000}";
             if (_hud.MoneyText != null) _clock.text += " · " + _hud.MoneyText;
+            if (_hud.CustodyText != null) _clock.text += " · " + _hud.CustodyText;
             _ability.text = _hud.IsChoosing ? "능력 선택 전" : $"능력: {_hud.AbilityName ?? "없음"}{(_hud.IsControlling ? " · 조작 중" : "")}";
             if (_hud.AbilityHint != null) _ability.text += " · " + _hud.AbilityHint;
             var selectionShown = _selection != null && !string.IsNullOrEmpty(_selection.Headline);

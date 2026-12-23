@@ -99,6 +99,9 @@ namespace PastFuture.Domain.World
 
         /// <summary>Subject: the officer; related: the case's suspect or None (ADR-632).</summary>
         PoliceCaseChanged = 55,
+
+        /// <summary>Subject: the held person; related: the officer (ADR-633).</summary>
+        CustodyChanged = 56,
     }
 
     /// <summary>

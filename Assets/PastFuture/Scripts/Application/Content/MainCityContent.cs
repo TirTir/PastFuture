@@ -18,9 +18,10 @@ namespace PastFuture.Application.Content
     {
         public const string WorldId = "Haerim";
         public const string StartRoomSite = "Site.Test.StartRoom", ResidentialLaneSite = "Site.Test.ResidentialLane";
-        public const string HarborRoadSite = "Site.Test.HarborRoad", HarborSquareSite = "Site.Test.HarborSquare", HarborShedSite = "Site.Test.HarborShed";
+        public const string HarborRoadSite = "Site.Test.HarborRoad", HarborSquareSite = "Site.Test.HarborSquare", HarborShedSite = "Site.Test.HarborShed",
+            HarborCellSite = "Site.Test.HarborCell";
         public const string RoomDoor = "Portal.Test.RoomDoor", LaneSouthDoor = "Portal.Test.LaneSouthDoor", SquareEntrance = "Portal.Test.SquareEntrance",
-            ShedDoor = "Portal.Test.ShedDoor";
+            ShedDoor = "Portal.Test.ShedDoor", CellDoor = "Portal.Test.CellDoor";
 
         public static readonly DistrictId Central = new DistrictId("District.01"), Residential = new DistrictId("District.02"),
             OldTown = new DistrictId("District.03"), Medical = new DistrictId("District.04"), Harbor = new DistrictId("District.05"),
@@ -69,6 +70,8 @@ namespace PastFuture.Application.Content
                 new SiteDefinition(HarborSquareSite, Harbor, new WorldPosition(-10, -1, -116), new WorldPosition(10, 4, -96)),
                 // ADR-629: the test shed east of the square; x = 10 (the door line) belongs to the shed.
                 new SiteDefinition(HarborShedSite, Harbor, HarborShedContent.SiteMin, HarborShedContent.SiteMax),
+                // ADR-633: the test cell west of the square; x = -10 (the door line) belongs to the square.
+                new SiteDefinition(HarborCellSite, Harbor, HarborPoliceContent.CellMin, HarborPoliceContent.CellMax),
             },
             new[]
             {
@@ -76,6 +79,7 @@ namespace PastFuture.Application.Content
                 new SitePortal(LaneSouthDoor, ResidentialLaneSite, HarborRoadSite, LaneSouthDoorPosition),
                 new SitePortal(SquareEntrance, HarborRoadSite, HarborSquareSite, SquareEntrancePosition),
                 new SitePortal(ShedDoor, HarborSquareSite, HarborShedSite, HarborShedContent.PortalPosition),
+                new SitePortal(CellDoor, HarborSquareSite, HarborCellSite, HarborPoliceContent.CellPortalPosition),
             });
 
         private static DistrictDefinition District(DistrictId id, int number, string name, string englishName) =>

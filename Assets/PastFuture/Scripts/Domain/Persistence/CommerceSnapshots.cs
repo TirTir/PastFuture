@@ -219,6 +219,12 @@ namespace PastFuture.Domain.Persistence
                             errors.Add($"Transaction {t.Id} is not a purchase.");
                         else bought[t.Item] = protagonist;
                         break;
+                    case LedgerKind.Fine:
+                        // ADR-633: the custody that charged it is checked with the crimes.
+                        if (t.Postings.Count != 2 || debit != protagonist || t.Item.IsValid || !t.Key.StartsWith("Fine:Case", System.StringComparison.Ordinal)
+                            || t.AmountOn(CommerceDefinition.PlayerAccount) >= 0)
+                            errors.Add($"Transaction {t.Id} is not a fine.");
+                        break;
                     default:
                         var obligation = FindByKey(store, t.Key);
                         if (t.Postings.Count != 2 || t.Item.IsValid || obligation == null || obligation.Settlement != t.Id || obligation.Contract != t.Reference

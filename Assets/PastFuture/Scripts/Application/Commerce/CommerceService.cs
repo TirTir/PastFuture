@@ -71,7 +71,7 @@ namespace PastFuture.Application.Commerce
             // ADR-631: the shop's transactions move exactly the defined amounts between the wallet and the till.
             foreach (var entry in store.Transactions)
             {
-                if (entry.Kind == LedgerKind.Payroll) continue;
+                if (entry.Kind == LedgerKind.Payroll || entry.Kind == LedgerKind.Fine) continue;
                 var wage = entry.Kind == LedgerKind.Wage;
                 var amount = wage ? definition.Wage : definition.FindProduct(entry.Item)?.Price;
                 if (entry.Amount != amount || entry.AmountOn(CommerceDefinition.PlayerAccount) != (wage ? amount : -amount)

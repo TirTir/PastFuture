@@ -137,7 +137,7 @@ namespace PastFuture.Editor.Scenes
 
         /// <summary>
         /// Test harbor of 05 (ADR-628): a 6 m wide, 60 m road south of the lane door and a 20 m square at its end, and east of
-        /// the square the test shed of ADR-629 behind a door. Greybox only; no formal facility. Boxes match MainCityContent's HarborRoad/HarborSquare sites and the Harbor region.
+        /// the square the test shed of ADR-629 behind a door, west of it the test holding cell of ADR-633. Greybox only; no formal facility. Boxes match MainCityContent's HarborRoad/HarborSquare sites and the Harbor region.
         /// </summary>
         private static void BuildHarbor()
         {
@@ -149,7 +149,16 @@ namespace PastFuture.Editor.Scenes
             M1TestSceneBuilder.Box(root,"Square_Floor",new UnityEngine.Vector3(0,-0.1f,-106),new UnityEngine.Vector3(20,0.2f,20));
             M1TestSceneBuilder.Box(root,"Square_NorthWest",new UnityEngine.Vector3(-6.6f,1.4f,-95.9f),new UnityEngine.Vector3(7.2f,2.8f,0.2f));
             M1TestSceneBuilder.Box(root,"Square_NorthEast",new UnityEngine.Vector3(6.6f,1.4f,-95.9f),new UnityEngine.Vector3(7.2f,2.8f,0.2f));
-            M1TestSceneBuilder.Box(root,"Square_West",new UnityEngine.Vector3(-10.1f,1.4f,-106),new UnityEngine.Vector3(0.2f,2.8f,20.2f));
+            // ADR-633: the west wall has a 1.2 m door (z -102.6..-101.4, 2.1 m high) into the test holding cell. The door itself is
+            // a runtime view of the custody (CellDoorView), not part of this scene.
+            M1TestSceneBuilder.Box(root,"Square_WestSouth",new UnityEngine.Vector3(-10.1f,1.4f,-109.35f),new UnityEngine.Vector3(0.2f,2.8f,13.5f));
+            M1TestSceneBuilder.Box(root,"Square_WestNorth",new UnityEngine.Vector3(-10.1f,1.4f,-98.65f),new UnityEngine.Vector3(0.2f,2.8f,5.5f));
+            M1TestSceneBuilder.Box(root,"Square_WestLintel",new UnityEngine.Vector3(-10.1f,2.45f,-102),new UnityEngine.Vector3(0.2f,0.7f,1.2f));
+            // Test holding cell (HarborPoliceContent): inside x -14.2..-10.2, z -104..-100; open to the sky (greybox).
+            M1TestSceneBuilder.Box(root,"Cell_Floor",new UnityEngine.Vector3(-12.2f,-0.1f,-102),new UnityEngine.Vector3(4.4f,0.2f,4.4f));
+            M1TestSceneBuilder.Box(root,"Cell_North",new UnityEngine.Vector3(-12.3f,1.4f,-99.9f),new UnityEngine.Vector3(4.2f,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Cell_South",new UnityEngine.Vector3(-12.3f,1.4f,-104.1f),new UnityEngine.Vector3(4.2f,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Cell_West",new UnityEngine.Vector3(-14.3f,1.4f,-102),new UnityEngine.Vector3(0.2f,2.8f,4.4f));
             // ADR-629: the east wall has a 1.2 m door (z -108.6..-107.4, 2.1 m high) into the test shed. The door itself is a
             // runtime view of the facility's state (FacilityDoorView), not part of this scene.
             M1TestSceneBuilder.Box(root,"Square_EastSouth",new UnityEngine.Vector3(10.1f,1.4f,-112.35f),new UnityEngine.Vector3(0.2f,2.8f,7.5f));

@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using PastFuture.Domain.Commerce;
 using PastFuture.Domain.Communication;
 using PastFuture.Domain.Entities;
 using PastFuture.Domain.Knowledge;
 using PastFuture.Domain.Npcs;
+using PastFuture.Domain.Player;
 using PastFuture.Domain.Spatial;
 using PastFuture.Domain.Time;
 using PastFuture.Domain.World;
@@ -14,7 +16,9 @@ namespace PastFuture.Domain.Crime
     /// <summary>
     /// The actual crime, its witness, the report, the police case and the officer's dispatch (ADR-632, Handover 16-13 복원
     /// 요약). Each is its own record: the actual crime never changes because of what anyone saw, and the case holds only what
-    /// the officer learned from the report and its own eyes. Arrest, custody, fines and trials are not here (M6 step 7).
+    /// the officer learned from the report and its own eyes. Since ADR-633 the officer also walks to the suspect a report named
+    /// when it sees that suspect itself, and arrests it there: custody, the fine (in the same change, through the ledger) and
+    /// moving the person into the cell. Trials, sentences and prison are not here.
     /// </summary>
     public static class CrimeOperations
     {
@@ -45,8 +49,50 @@ namespace PastFuture.Domain.Crime
         /// <summary>While looking around, the officer sees <paramref name="actor"/> at <paramref name="at"/>.</summary>
         public static WorldOperation Spot(long @case, EntityId actor, WorldPosition at) => new SpotOperation(@case, actor, at);
 
-        /// <summary>The officer stopped responding (died or hurt): the trip ends and the case is open again.</summary>
+        /// <summary>The officer stopped responding (died or hurt): the trip ends and the case is open again (unless it arrested).</summary>
         public static WorldOperation Abort(long @case) => new AbortOperation(@case);
+
+        /// <summary>
+        /// While looking around, the officer saw the suspect the report named and walks along <paramref name="via"/> towards where it
+        /// saw it, stopping at <paramref name="target"/> (<see cref="StopShort"/>), for <paramref name="travel"/> (ADR-633).
+        /// </summary>
+        public static WorldOperation Approach(long @case, WorldPosition target, IReadOnlyList<WorldPosition> via, GameDuration travel) =>
+            new ApproachOperation(@case, target, via, travel);
+
+        /// <summary>
+        /// Having reached <see cref="DispatchRecord.Target"/>, the officer arrests the suspect standing within the arrest distance
+        /// (ADR-633): custody until <see cref="CustodyDefinition.Duration"/> later, the fine paid from the wallet if it can
+        /// (recorded unpaid otherwise), the person put in the cell, and the officer walks back along <paramref name="via"/>.
+        /// </summary>
+        public static WorldOperation Arrest(long @case, CustodyDefinition custody, IReadOnlyList<WorldPosition> via, GameDuration travel) =>
+            new ArrestOperation(@case, custody, via, travel);
+
+        /// <summary>The held person's planned release time has come: custody ends and the cell door opens (ADR-633).</summary>
+        public static WorldOperation Release(long custody) => new ReleaseOperation(custody);
+
+        /// <summary>The ledger key of the fine charged for a case (ADR-633).</summary>
+        public static string FineKey(long @case) => "Fine:Case" + @case.ToString(CultureInfo.InvariantCulture);
+        public static string FineCause(long @case) => "Crime.Arrest:Case" + @case.ToString(CultureInfo.InvariantCulture);
+
+        /// <summary>How far short of the seen suspect the officer stops, so it does not walk into the person (ADR-633).</summary>
+        public const float ApproachStandOff = 1f;
+
+        /// <summary>Where an officer walking from <paramref name="from"/> towards <paramref name="seen"/> stops: <see cref="ApproachStandOff"/> short of it.</summary>
+        public static WorldPosition StopShort(WorldPosition from, WorldPosition seen)
+        {
+            var d = Horizontal(from, seen);
+            if (d <= ApproachStandOff) return from;
+            var t = (float)((d - ApproachStandOff) / d);
+            return new WorldPosition(from.X + (seen.X - from.X) * t, from.Y + (seen.Y - from.Y) * t, from.Z + (seen.Z - from.Z) * t);
+        }
+
+        /// <summary>Horizontal distance in metres.</summary>
+        public static double Horizontal(WorldPosition a, WorldPosition b)
+        {
+            var dx = (double)a.X - b.X;
+            var dz = (double)a.Z - b.Z;
+            return Math.Sqrt((dx * dx) + (dz * dz));
+        }
 
         public static KnowledgeKey ReportKey(EntityId facility, long crime) =>
             new KnowledgeKey("Crime.Trespass." + Id(facility) + "." + crime.ToString(CultureInfo.InvariantCulture));
@@ -286,17 +332,19 @@ namespace PastFuture.Domain.Crime
                             dispatch.Scene, dispatch.Scene, context.Time, context.Time + _next);
                         break;
                     case DispatchPhase.Inspecting:
+                    case DispatchPhase.Approaching:
+                        // Looked around, or reached where the suspect was and it is not there (ADR-633): walk back.
                         if (_next == GameDuration.Zero) return WorldRuleViolation.InvalidCrime;
                         phase = DispatchPhase.Returning;
                         next = new NpcState(officer.Actor, officer.Routine, officer.StepCount, officer.StepIndex, NpcRoutineStatus.Responding,
-                            dispatch.Scene, dispatch.Post, context.Time, context.Time + _next, _via);
+                            dispatch.ReturnFrom, dispatch.Post, context.Time, context.Time + _next, _via);
                         break;
                     default:
                         // Back at the post: the duty step it left goes on as it was planned, and ends now if its time has passed.
                         phase = DispatchPhase.Done;
                         next = new NpcState(officer.Actor, officer.Routine, officer.StepCount, dispatch.ResumeStep, NpcRoutineStatus.Acting,
                             dispatch.Post, dispatch.Post, dispatch.ResumeStartedAt, dispatch.ResumeEndsAt);
-                        SetCase(world, context, record, record.With(CaseStatus.Inspected));
+                        if (record.Status != CaseStatus.Arrested) SetCase(world, context, record, record.With(CaseStatus.Inspected));
                         break;
                 }
 
@@ -334,7 +382,93 @@ namespace PastFuture.Domain.Crime
                 if (dispatch == null || !dispatch.IsActive || (world.Npcs.TryGet(dispatch.Officer, out var officer) && officer.Status == NpcRoutineStatus.Responding))
                     return WorldRuleViolation.InvalidCrime;
                 SetDispatch(world, context, dispatch, dispatch.With(DispatchPhase.Aborted));
-                SetCase(world, context, record, record.With(CaseStatus.Open));
+                if (record.Status != CaseStatus.Arrested) SetCase(world, context, record, record.With(CaseStatus.Open));
+                return WorldRuleViolation.None;
+            }
+        }
+
+        private sealed class ApproachOperation : WorldOperation
+        {
+            private readonly long _case;
+            private readonly WorldPosition _target;
+            private readonly IReadOnlyList<WorldPosition> _via;
+            private readonly GameDuration _travel;
+            public ApproachOperation(long @case, WorldPosition target, IReadOnlyList<WorldPosition> via, GameDuration travel)
+            { _case = @case; _target = target; _via = via ?? Array.Empty<WorldPosition>(); _travel = travel; }
+
+            internal override WorldRuleViolation Apply(RuntimeWorldState world, WorldOperationContext context)
+            {
+                if (!Active(world, _case, out var record, out var dispatch, out var officer) || dispatch.Phase != DispatchPhase.Inspecting
+                    || officer.Status != NpcRoutineStatus.Responding || !record.Suspect.IsValid || record.Spotted != record.Suspect
+                    || record.SpottedAt != context.Time || !StopShort(dispatch.Scene, record.LastKnown).Equals(_target) || _travel == GameDuration.Zero
+                    || !Able(world, officer.Actor))
+                    return WorldRuleViolation.InvalidCustody;
+                SetDispatch(world, context, dispatch, dispatch.Approach(_target));
+                SetNpc(world, context, officer, new NpcState(officer.Actor, officer.Routine, officer.StepCount, officer.StepIndex, NpcRoutineStatus.Responding,
+                    dispatch.Scene, _target, context.Time, context.Time + _travel, _via), WorldEventType.NpcTravelStarted);
+                return WorldRuleViolation.None;
+            }
+        }
+
+        private sealed class ArrestOperation : WorldOperation
+        {
+            private readonly long _case;
+            private readonly CustodyDefinition _custody;
+            private readonly IReadOnlyList<WorldPosition> _via;
+            private readonly GameDuration _travel;
+            public ArrestOperation(long @case, CustodyDefinition custody, IReadOnlyList<WorldPosition> via, GameDuration travel)
+            { _case = @case; _custody = custody; _via = via ?? Array.Empty<WorldPosition>(); _travel = travel; }
+
+            internal override WorldRuleViolation Apply(RuntimeWorldState world, WorldOperationContext context)
+            {
+                if (_custody == null || _travel == GameDuration.Zero || !Active(world, _case, out var record, out var dispatch, out var officer)
+                    || dispatch.Phase != DispatchPhase.Approaching || officer.Status != NpcRoutineStatus.Responding || context.Time < officer.EndsAt
+                    || !Able(world, officer.Actor)) return WorldRuleViolation.InvalidCustody;
+                var suspect = record.Suspect;
+                var pose = world.PlayerPose.Current;
+                // Only the protagonist has a body the officer can reach; it must be the person the report named and it saw.
+                if (!suspect.IsValid || suspect != world.LoopState.Protagonist || record.Spotted != suspect || world.Health.IsDead(suspect)
+                    || world.Crime.HeldCustody(suspect) != null || pose == null || pose.Actor != suspect
+                    || Horizontal(pose.Pose.Position, dispatch.Target) > _custody.ArrestDistance) return WorldRuleViolation.InvalidCustody;
+
+                var paid = world.Commerce.TryGetAccount(CommerceDefinition.PlayerAccount, out var wallet) && wallet.Owner == suspect
+                    && wallet.Balance >= _custody.Fine;
+                if (paid)
+                {
+                    var violation = CommerceOperations.Transfer(FineKey(_case), FineCause(_case), LedgerKind.Fine, CommerceDefinition.PlayerAccount,
+                        _custody.FineAccount, _custody.Fine, default, "Case" + _case.ToString(CultureInfo.InvariantCulture)).Apply(world, context);
+                    if (violation != WorldRuleViolation.None) return violation;
+                }
+
+                var custody = new CustodyRecord(world.Crime.Custodies.Count + 1, suspect, officer.Actor, _case, context.Time, context.Time + _custody.Duration,
+                    CustodyStatus.Held, default, _custody.Fine, paid);
+                world.Crime.Append(custody);
+                context.RecordUndo(() => world.Crime.RemoveLastCustody());
+                context.Emit(WorldEventType.CustodyChanged, suspect, officer.Actor);
+                var moved = PlayerPoseOperations.Relocate(suspect, _custody.Cell).Apply(world, context);
+                if (moved != WorldRuleViolation.None) return moved;
+
+                SetCase(world, context, record, record.With(CaseStatus.Arrested));
+                SetDispatch(world, context, dispatch, dispatch.With(DispatchPhase.Returning));
+                SetNpc(world, context, officer, new NpcState(officer.Actor, officer.Routine, officer.StepCount, officer.StepIndex, NpcRoutineStatus.Responding,
+                    dispatch.Target, dispatch.Post, context.Time, context.Time + _travel, _via), WorldEventType.NpcTravelStarted);
+                return WorldRuleViolation.None;
+            }
+        }
+
+        private sealed class ReleaseOperation : WorldOperation
+        {
+            private readonly long _custody;
+            public ReleaseOperation(long custody) => _custody = custody;
+
+            internal override WorldRuleViolation Apply(RuntimeWorldState world, WorldOperationContext context)
+            {
+                if (_custody <= 0 || _custody > world.Crime.Custodies.Count) return WorldRuleViolation.InvalidCustody;
+                var before = world.Crime.Custodies[(int)_custody - 1];
+                if (!before.IsHeld || context.Time < before.ReleaseAt) return WorldRuleViolation.InvalidCustody;
+                world.Crime.ReplaceCustody(before.Released(context.Time));
+                context.RecordUndo(() => world.Crime.ReplaceCustody(before));
+                context.Emit(WorldEventType.CustodyChanged, before.Actor, before.Officer);
                 return WorldRuleViolation.None;
             }
         }

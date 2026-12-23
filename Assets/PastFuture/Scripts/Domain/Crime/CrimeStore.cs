@@ -16,6 +16,9 @@ namespace PastFuture.Domain.Crime
 
         /// <summary>The officer has looked at the scene and is back at its post.</summary>
         Inspected = 3,
+
+        /// <summary>The officer arrested the suspect (ADR-633). Final.</summary>
+        Arrested = 4,
     }
 
     public enum DispatchPhase
@@ -27,6 +30,45 @@ namespace PastFuture.Domain.Crime
 
         /// <summary>The officer died or was incapacitated on the way; the case stays open.</summary>
         Aborted = 5,
+
+        /// <summary>The officer walks to where it saw the named suspect (ADR-633).</summary>
+        Approaching = 6,
+    }
+
+    public enum CustodyStatus
+    {
+        Held = 1,
+        Released = 2,
+    }
+
+    /// <summary>
+    /// A person held after an arrest (Handover 16-13 CustodyRecord candidate, ADR-633): who, by which officer for which case,
+    /// from when until the planned release, and the fine charged at the arrest (paid from the wallet, or recorded unpaid).
+    /// </summary>
+    public sealed class CustodyRecord
+    {
+        public CustodyRecord(long id, EntityId actor, EntityId officer, long @case, GameTime start, GameTime releaseAt, CustodyStatus status,
+            GameTime releasedAt, long fine, bool finePaid)
+        {
+            if (id <= 0 || !actor.IsValid || !officer.IsValid || @case <= 0 || releaseAt <= start || !Enum.IsDefined(typeof(CustodyStatus), status)
+                || (status == CustodyStatus.Held ? releasedAt != default(GameTime) : releasedAt < releaseAt) || fine <= 0)
+                throw new ArgumentException("Invalid custody.");
+            Id = id; Actor = actor; Officer = officer; Case = @case; Start = start; ReleaseAt = releaseAt; Status = status; ReleasedAt = releasedAt;
+            Fine = fine; FinePaid = finePaid;
+        }
+
+        public long Id { get; }
+        public EntityId Actor { get; }
+        public EntityId Officer { get; }
+        public long Case { get; }
+        public GameTime Start { get; }
+        public GameTime ReleaseAt { get; }
+        public CustodyStatus Status { get; }
+        public GameTime ReleasedAt { get; }
+        public long Fine { get; }
+        public bool FinePaid { get; }
+        public bool IsHeld => Status == CustodyStatus.Held;
+        public CustodyRecord Released(GameTime time) => new CustodyRecord(Id, Actor, Officer, Case, Start, ReleaseAt, CustodyStatus.Released, time, Fine, FinePaid);
     }
 
     /// <summary>
@@ -119,12 +161,13 @@ namespace PastFuture.Domain.Crime
     public sealed class DispatchRecord
     {
         public DispatchRecord(long @case, EntityId officer, DispatchPhase phase, int resumeStep, GameTime resumeStartedAt, GameTime resumeEndsAt,
-            WorldPosition post, WorldPosition scene, GameTime startedAt)
+            WorldPosition post, WorldPosition scene, GameTime startedAt, bool approached = false, WorldPosition target = default)
         {
             if (@case <= 0 || !officer.IsValid || !Enum.IsDefined(typeof(DispatchPhase), phase) || resumeStep < 0 || resumeEndsAt <= resumeStartedAt)
                 throw new ArgumentException("Invalid dispatch.");
             Case = @case; Officer = officer; Phase = phase; ResumeStep = resumeStep; ResumeStartedAt = resumeStartedAt; ResumeEndsAt = resumeEndsAt;
-            Post = post; Scene = scene; StartedAt = startedAt;
+            if (phase == DispatchPhase.Approaching && !approached) throw new ArgumentException("An approach needs a target.");
+            Post = post; Scene = scene; StartedAt = startedAt; Approached = approached; Target = approached ? target : default;
         }
 
         public long Case { get; }
@@ -136,23 +179,53 @@ namespace PastFuture.Domain.Crime
         public WorldPosition Post { get; }
         public WorldPosition Scene { get; }
         public GameTime StartedAt { get; }
-        public bool IsActive => Phase == DispatchPhase.ToScene || Phase == DispatchPhase.Inspecting || Phase == DispatchPhase.Returning;
-        public DispatchRecord With(DispatchPhase phase) => new DispatchRecord(Case, Officer, phase, ResumeStep, ResumeStartedAt, ResumeEndsAt, Post, Scene, StartedAt);
+
+        /// <summary>The officer went from the scene towards the suspect it saw (ADR-633); <see cref="Target"/> is where it went.</summary>
+        public bool Approached { get; }
+        public WorldPosition Target { get; }
+
+        /// <summary>Where the walk back to the post starts.</summary>
+        public WorldPosition ReturnFrom => Approached ? Target : Scene;
+
+        public bool IsActive => Phase == DispatchPhase.ToScene || Phase == DispatchPhase.Inspecting || Phase == DispatchPhase.Approaching
+            || Phase == DispatchPhase.Returning;
+        public DispatchRecord With(DispatchPhase phase) =>
+            new DispatchRecord(Case, Officer, phase, ResumeStep, ResumeStartedAt, ResumeEndsAt, Post, Scene, StartedAt, Approached, Target);
+        public DispatchRecord Approach(WorldPosition target) =>
+            new DispatchRecord(Case, Officer, DispatchPhase.Approaching, ResumeStep, ResumeStartedAt, ResumeEndsAt, Post, Scene, StartedAt, true, target);
     }
 
-    /// <summary>Loop-scoped actual crimes, witnesses, police cases and dispatches (ADR-632). Changes only through <see cref="CrimeOperations"/>.</summary>
+    /// <summary>
+    /// Loop-scoped actual crimes, witnesses, police cases, dispatches (ADR-632) and custodies (ADR-633). Changes only through
+    /// <see cref="CrimeOperations"/>.
+    /// </summary>
     public sealed class CrimeStore
     {
         private readonly List<CrimeRecord> _crimes = new List<CrimeRecord>();
         private readonly List<CrimeWitnessRecord> _witnesses = new List<CrimeWitnessRecord>();
         private readonly List<PoliceCase> _cases = new List<PoliceCase>();
         private readonly List<DispatchRecord> _dispatches = new List<DispatchRecord>();
+        private readonly List<CustodyRecord> _custodies = new List<CustodyRecord>();
         internal CrimeStore() { }
 
         public IReadOnlyList<CrimeRecord> Crimes => _crimes.AsReadOnly();
         public IReadOnlyList<CrimeWitnessRecord> Witnesses => _witnesses.AsReadOnly();
         public IReadOnlyList<PoliceCase> Cases => _cases.AsReadOnly();
         public IReadOnlyList<DispatchRecord> Dispatches => _dispatches.AsReadOnly();
+        public IReadOnlyList<CustodyRecord> Custodies => _custodies.AsReadOnly();
+
+        /// <summary><paramref name="actor"/>'s custody going on now, or null.</summary>
+        public CustodyRecord HeldCustody(EntityId actor)
+        {
+            foreach (var record in _custodies) if (record.Actor == actor && record.IsHeld) return record;
+            return null;
+        }
+
+        public CustodyRecord CustodyOfCase(long @case)
+        {
+            foreach (var record in _custodies) if (record.Case == @case) return record;
+            return null;
+        }
 
         public CrimeRecord OpenCrime(EntityId actor, EntityId facility)
         {
@@ -201,5 +274,8 @@ namespace PastFuture.Domain.Crime
         internal void RemoveLastDispatch() => _dispatches.RemoveAt(_dispatches.Count - 1);
         internal int IndexOf(DispatchRecord dispatch) => _dispatches.IndexOf(dispatch);
         internal void ReplaceDispatch(int index, DispatchRecord dispatch) => _dispatches[index] = dispatch;
+        internal void Append(CustodyRecord custody) => _custodies.Add(custody);
+        internal void RemoveLastCustody() => _custodies.RemoveAt(_custodies.Count - 1);
+        internal void ReplaceCustody(CustodyRecord custody) => _custodies[(int)custody.Id - 1] = custody;
     }
 }
