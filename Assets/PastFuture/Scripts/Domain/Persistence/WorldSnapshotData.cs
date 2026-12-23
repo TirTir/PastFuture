@@ -46,6 +46,9 @@ namespace PastFuture.Domain.Persistence
         /// <summary>World schema 25 (ADR-629).</summary>
         public FacilityStoreData Facilities { get; set; }
 
+        /// <summary>World schema 28 (ADR-632).</summary>
+        public CrimeStoreData Crime { get; set; }
+
         public LoopStateData LoopState { get; set; }
 
         public DeathData[] Deaths { get; set; }

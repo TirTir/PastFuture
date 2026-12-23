@@ -276,6 +276,8 @@ namespace PastFuture.Domain.Loops
                         || opened.Opening != account.Opening || opened.Balance != account.Opening)
                         problems.Add($"Account {account.Id} is not opened as defined.");
             if (world.Endings.Records.Count != 0) problems.Add("A new loop has no ending records yet.");
+            if (world.Crime.Crimes.Count != 0 || world.Crime.Witnesses.Count != 0 || world.Crime.Cases.Count != 0 || world.Crime.Dispatches.Count != 0)
+                problems.Add("A new loop has no crimes, reports or cases yet.");
             if (shop != null)
             {
                 if (!commerce.TryGetAccount(PastFuture.Domain.Commerce.CommerceDefinition.PlayerAccount, out var wallet) || wallet.Owner != loop.Protagonist

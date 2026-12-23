@@ -69,7 +69,7 @@ namespace PastFuture.Application.Facilities
             return definition != null && FacilityOperations.IsInside(_loop.World, _loop.Protagonist, Site(definition));
         }
 
-        /// <summary>The facility the protagonist is inside without being allowed to be, or None. Nothing is done about it yet (step 6).</summary>
+        /// <summary>The facility the protagonist is inside without being allowed to be, or None. The crime it makes is recorded by the crime service (ADR-632).</summary>
         public EntityId UnauthorizedPresence
         {
             get

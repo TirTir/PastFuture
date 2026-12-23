@@ -33,6 +33,7 @@ namespace PastFuture.Application.Content
     /// lets the keeper attend on Days 1~7 with one wage per game day.
     /// The city (<see cref="MainCityContent"/>, ADR-627) is a derived lookup over authored positions; it seeds no world state,
     /// so it did not change the version.
+    /// Version 23 (ADR-632) adds trespass in the shed, its keeper's report and a test officer 900602 who goes to look (TestFixture).
     /// Version 22 (ADR-631) opens the shed's business account and the keeper's wallet and pays the keeper a daily wage (TestFixture).
     /// Version 21 (ADR-630) moves the shed keeper's home to the lane: NPC walks follow the city's routes at a checked pace.
     /// Version 20 (ADR-629) adds the test shed of the harbor, a facility with hours, a lock and a door, and its keeper (TestFixture).
@@ -55,7 +56,7 @@ namespace PastFuture.Application.Content
         public const string ScenarioId = "PastFuture.Main";
         public const string LoopDefinitionId = "Loop.Main";
 
-        public static readonly ContentVersion Version = new ContentVersion(ScenarioId, 22);
+        public static readonly ContentVersion Version = new ContentVersion(ScenarioId, 23);
 
         public static readonly EntityId Protagonist = new EntityId(1);
 
@@ -63,11 +64,11 @@ namespace PastFuture.Application.Content
             new SessionDefinition(
                 Version,
                 new LoopDefinition(LoopDefinitionId, Protagonist, AbilitySelectionPolicy.ChooseOne, CreateAbilities(), new[] { TestAccidentContent.Create(Protagonist) },
-                    new[] { TestMysteryContent.Resident, TestShopContent.Keeper, TestShopContent.Passerby, TestMysteryContent.Investigator, HarborShedContent.Keeper },
-                    new[] { TestMysteryContent.CreateRoutine(), TestShopContent.CreateKeeperRoutine(), TestShopContent.CreatePasserbyRoutine(), TestMysteryContent.CreateInvestigatorRoutine(), HarborShedContent.CreateKeeperRoutine() },
+                    new[] { TestMysteryContent.Resident, TestShopContent.Keeper, TestShopContent.Passerby, TestMysteryContent.Investigator, HarborShedContent.Keeper, HarborPoliceContent.Officer },
+                    new[] { TestMysteryContent.CreateRoutine(), TestShopContent.CreateKeeperRoutine(), TestShopContent.CreatePasserbyRoutine(), TestMysteryContent.CreateInvestigatorRoutine(), HarborShedContent.CreateKeeperRoutine(), HarborPoliceContent.CreateOfficerRoutine() },
                     playerStart:PlayerPose.At(new WorldPosition(0,0.05f,-0.6f)), spatialItems:CreateSpatialItems(),
                     investigation:TestMysteryContent.CreateInvestigation(), commerce:TestShopContent.CreateCommerce(), devices:TestDeviceContent.Create(), city:MainCityContent.Create(),
-                    facilities:new[] { HarborShedContent.Create() }, npcPace:MainCityContent.NpcPace, economy:HarborShedContent.CreateEconomy()));
+                    facilities:new[] { HarborShedContent.Create() }, npcPace:MainCityContent.NpcPace, economy:HarborShedContent.CreateEconomy(), crime:HarborPoliceContent.Create()));
 
         // Greybox initial body centres and sizes, ADR-603. These values seed the world and create the current views.
         public static ItemSpatialDefinition[] CreateSpatialItems()=>new[]

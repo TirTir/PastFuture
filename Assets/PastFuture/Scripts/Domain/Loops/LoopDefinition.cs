@@ -67,7 +67,8 @@ namespace PastFuture.Domain.Loops
             PastFuture.Domain.Spatial.CityDefinition city = null,
             IEnumerable<PastFuture.Domain.Facilities.FacilityDefinition> facilities = null,
             NpcWalkingPace npcPace = null,
-            PastFuture.Domain.Commerce.EconomyDefinition economy = null)
+            PastFuture.Domain.Commerce.EconomyDefinition economy = null,
+            PastFuture.Domain.Crime.CrimeDefinition crime = null)
         {
             if (string.IsNullOrEmpty(id))
             {
@@ -353,6 +354,26 @@ namespace PastFuture.Domain.Loops
             }
 
             Economy = economy;
+
+            // ADR-632: a trespass is in a facility of this loop; the officer is an NPC (not the protagonist) whose routine
+            // is its work life, and is not a witness of its own reports.
+            if (crime != null)
+            {
+                foreach (var trespass in crime.Trespasses)
+                {
+                    var facility = facilityList.Find(f => f.Id == trespass.Facility);
+                    if (facility == null || facility.Keeper == crime.Police.Officer)
+                        throw new ArgumentException($"Trespass at {trespass.Facility} needs a facility of the loop kept by someone else than the officer.", nameof(crime));
+                }
+
+                var life = crime.Police.Life;
+                var officerRoutine = routines.Find(r => r.Actor == life.Actor);
+                if (life.Actor == protagonist || officerRoutine == null || officerRoutine.Id != life.Id
+                    || officerRoutine.Steps.Count != (life.LastDay - life.FirstDay + 1) * NpcWorkLife.StepsPerDay || city == null || npcPace == null)
+                    throw new ArgumentException("The officer needs an NPC living its work life in the city.", nameof(crime));
+            }
+
+            Crime = crime;
             Id = id;
             Protagonist = protagonist;
             SelectionPolicy = selectionPolicy;
@@ -386,6 +407,9 @@ namespace PastFuture.Domain.Loops
 
         /// <summary>The loop's accounts besides the test shop's and its employment contracts (ADR-631), or null.</summary>
         public PastFuture.Domain.Commerce.EconomyDefinition Economy { get; }
+
+        /// <summary>The loop's crimes and police (ADR-632), or null.</summary>
+        public PastFuture.Domain.Crime.CrimeDefinition Crime { get; }
         public IReadOnlyList<FallingHazardDefinition> FallingHazards { get; }
         public IReadOnlyList<CareProfile> CareProfiles { get; }
         public IReadOnlyList<AppointmentDefinition> Appointments { get; }

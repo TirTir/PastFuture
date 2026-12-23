@@ -93,6 +93,12 @@ namespace PastFuture.Domain.World
 
         /// <summary>Subject: the facility; related: who opened or closed its door (ADR-629).</summary>
         FacilityDoorChanged = 53,
+
+        /// <summary>Subject: the actor of an actual crime; related: the facility (ADR-632).</summary>
+        CrimeChanged = 54,
+
+        /// <summary>Subject: the officer; related: the case's suspect or None (ADR-632).</summary>
+        PoliceCaseChanged = 55,
     }
 
     /// <summary>

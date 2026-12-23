@@ -6,7 +6,7 @@ using PastFuture.Domain.Time;
 
 namespace PastFuture.Domain.Npcs
 {
-    public enum NpcRoutineStatus { Waiting = 1, Moving = 2, Acting = 3, Completed = 4, Interrupted = 5, Transporting = 6, Treating = 7 }
+    public enum NpcRoutineStatus { Waiting = 1, Moving = 2, Acting = 3, Completed = 4, Interrupted = 5, Transporting = 6, Treating = 7, Responding = 8 }
 
     /// <summary>
     /// Immutable action state. Moving position is derived from its endpoints, the corners between them (<see cref="Via"/>,
@@ -20,13 +20,15 @@ namespace PastFuture.Domain.Npcs
             if (!actor.IsValid || string.IsNullOrEmpty(routine) || stepCount <= 0 || stepIndex < 0 || stepIndex > stepCount
                 || !Enum.IsDefined(typeof(NpcRoutineStatus), status)) throw new ArgumentException("Invalid NPC state.");
             var medical = status == NpcRoutineStatus.Transporting || status == NpcRoutineStatus.Treating;
-            var active = status == NpcRoutineStatus.Moving || status == NpcRoutineStatus.Acting || medical;
+            var responding = status == NpcRoutineStatus.Responding;
+            var active = status == NpcRoutineStatus.Moving || status == NpcRoutineStatus.Acting || medical || responding;
             if ((status == NpcRoutineStatus.Completed && stepIndex != stepCount)
                 || (stepIndex == stepCount && status != NpcRoutineStatus.Completed && status != NpcRoutineStatus.Interrupted && !medical)
                 || (active ? endsAt <= startedAt : endsAt != startedAt)
-                || (status != NpcRoutineStatus.Moving && status != NpcRoutineStatus.Transporting && !origin.Equals(destination))) throw new ArgumentException("Inconsistent NPC action state.");
+                || (responding && stepIndex == stepCount)
+                || (status != NpcRoutineStatus.Moving && status != NpcRoutineStatus.Transporting && !responding && !origin.Equals(destination))) throw new ArgumentException("Inconsistent NPC action state.");
             var corners = via == null ? Array.Empty<WorldPosition>() : new List<WorldPosition>(via).ToArray();
-            if (corners.Length > 0 && status != NpcRoutineStatus.Moving) throw new ArgumentException("Only a routine walk has corners.");
+            if (corners.Length > 0 && status != NpcRoutineStatus.Moving && !responding) throw new ArgumentException("Only a walk has corners.");
             Actor = actor;
             Routine = routine;
             StepCount = stepCount;
@@ -52,11 +54,15 @@ namespace PastFuture.Domain.Npcs
         /// <summary>The corners walked between <see cref="Origin"/> and <see cref="Destination"/> (the portals of the route); empty for a straight walk.</summary>
         public IReadOnlyList<WorldPosition> Via { get; }
         public bool HasRoutineAction => Status == NpcRoutineStatus.Moving || Status == NpcRoutineStatus.Acting;
-        public bool HasActiveAction => HasRoutineAction || Status == NpcRoutineStatus.Transporting || Status == NpcRoutineStatus.Treating;
+        public bool HasActiveAction => HasRoutineAction || Status == NpcRoutineStatus.Transporting || Status == NpcRoutineStatus.Treating
+            || Status == NpcRoutineStatus.Responding;
+
+        /// <summary>An officer's dispatch leg (ADR-632): a walk to or from a scene, or looking around it (origin = destination).</summary>
+        public bool IsResponding => Status == NpcRoutineStatus.Responding;
 
         public WorldPosition PositionAt(GameTime time)
         {
-            if ((Status != NpcRoutineStatus.Moving && Status != NpcRoutineStatus.Transporting) || time <= StartedAt) return Origin;
+            if ((Status != NpcRoutineStatus.Moving && Status != NpcRoutineStatus.Transporting && Status != NpcRoutineStatus.Responding) || time <= StartedAt) return Origin;
             if (time >= EndsAt) return Destination;
             var t = (double)(time.Milliseconds - StartedAt.Milliseconds) / (EndsAt.Milliseconds - StartedAt.Milliseconds);
             if (Via.Count > 0) return AlongCorners(t);

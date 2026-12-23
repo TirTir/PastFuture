@@ -239,5 +239,8 @@ namespace PastFuture.Domain.World
 
         /// <summary>A transaction key is already recorded for another movement (ADR-631).</summary>
         LedgerKeyConflict = 93,
+
+        /// <summary>A crime, report, case or dispatch change does not fit the actual state (ADR-632).</summary>
+        InvalidCrime = 94,
     }
 }

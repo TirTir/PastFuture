@@ -51,7 +51,8 @@ namespace PastFuture.Application.Npcs
             {
                 if (!_simulation.World.Npcs.TryGet(definition.Actor, out var state) || state.Routine != definition.Id || state.StepCount != definition.Steps.Count)
                     throw new ArgumentException($"NPC {definition.Actor} has another routine.");
-                if (state.Status == NpcRoutineStatus.Interrupted || state.Status == NpcRoutineStatus.Transporting || state.Status == NpcRoutineStatus.Treating) continue;
+                if (state.Status == NpcRoutineStatus.Interrupted || state.Status == NpcRoutineStatus.Transporting || state.Status == NpcRoutineStatus.Treating
+                    || state.Status == NpcRoutineStatus.Responding) continue; // ADR-632: a dispatch is checked by the crime service
                 var expectedOrigin = state.StepIndex == 0 ? definition.InitialPosition : definition.Steps[state.StepIndex - 1].Destination;
                 if(_simulation.World.Care.TryGetOverride(state.Actor,out var schedule)&&schedule.Step==state.StepIndex)expectedOrigin=schedule.Origin;
                 if (state.HasRoutineAction)
@@ -102,7 +103,8 @@ namespace PastFuture.Application.Npcs
             GameTime? next = null;
             foreach (var state in _simulation.World.Npcs.GetAll())
             {
-                if (_simulation.World.Health.IsDead(state.Actor) || state.Status == NpcRoutineStatus.Interrupted || state.Status == NpcRoutineStatus.Transporting || state.Status == NpcRoutineStatus.Treating) continue;
+                if (_simulation.World.Health.IsDead(state.Actor) || state.Status == NpcRoutineStatus.Interrupted || state.Status == NpcRoutineStatus.Transporting || state.Status == NpcRoutineStatus.Treating
+                    || state.Status == NpcRoutineStatus.Responding) continue;
                 if(state.Status!=NpcRoutineStatus.Completed)
                 {
                     var due=state.HasActiveAction?state.EndsAt:_definitions[state.Actor].Steps[state.StepIndex].NotBefore;

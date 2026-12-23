@@ -50,7 +50,7 @@ namespace PastFuture.Domain.Persistence
     public static class WorldSnapshot
     {
         /// <summary>Schema of <see cref="WorldSnapshotData"/>. Increase it when a field changes.</summary>
-        public const int SchemaVersion = 27;
+        public const int SchemaVersion = 28;
 
         public static WorldSnapshotData Capture(RuntimeWorldState world, IScheduledEventPayloadCodec payloads)
         {
@@ -117,6 +117,7 @@ namespace PastFuture.Domain.Persistence
                 Invisibility = InvisibilitySnapshots.Capture(world.Invisibility),
                 Devices = DeviceSnapshots.Capture(world.Devices),
                 Facilities = FacilitySnapshots.Capture(world.Facilities),
+                Crime = CrimeSnapshots.Capture(world.Crime),
                 LoopState = new LoopStateData
                 {
                     Protagonist = world.LoopState.Protagonist.Value,
@@ -248,6 +249,7 @@ namespace PastFuture.Domain.Persistence
             InvisibilitySnapshots.Validate(world, errors);
             DeviceSnapshots.Validate(world, errors);
             FacilitySnapshots.Validate(world, errors);
+            CrimeSnapshots.Validate(world, errors);
 
             foreach (var request in world.PhysicalEffects.GetAll())
             {
@@ -521,6 +523,7 @@ namespace PastFuture.Domain.Persistence
             InvisibilitySnapshots.Restore(world.Invisibility, data.Invisibility);
             DeviceSnapshots.Restore(world, data.Devices);
             FacilitySnapshots.Restore(world.Facilities, data.Facilities);
+            CrimeSnapshots.Restore(world.Crime, data.Crime);
 
             foreach (var npc in Require(data.Npcs, "NPCs"))
             {
