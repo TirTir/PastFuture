@@ -196,11 +196,11 @@ namespace PastFuture.Tests.EditMode.World
         }
 
         [Test]
-        public void MainContent_EveryAuthoredStartPositionIsInsideASite_InContentVersion21()
+        public void MainContent_EveryAuthoredStartPositionIsInsideASite_InContentVersion22()
         {
             var loop = MainScenarioContent.CreateSessionDefinition().Loop;
             Assert.That(loop.City, Is.Not.Null);
-            Assert.That(MainScenarioContent.Version.Version, Is.EqualTo(21));
+            Assert.That(MainScenarioContent.Version.Version, Is.EqualTo(22));
             Assert.That(Locate(loop.PlayerStart.Position).Site, Is.EqualTo(MainCityContent.StartRoomSite));
             foreach (var item in loop.SpatialItems)
             {

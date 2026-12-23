@@ -190,7 +190,7 @@ namespace PastFuture.Tests.EditMode.Loops
             Assert.That(Loop.World.PlayerPose.Current.Pose, Is.EqualTo(Loop.Definition.PlayerStart));
             Assert.That(Loop.Simulation.Clock.IsHeld, Is.True);
             Assert.That(Loop.Commerce.Balance, Is.EqualTo(1000));
-            Assert.That(Loop.World.Commerce.Ledger, Is.Empty);
+            Assert.That(Loop.World.Commerce.Transactions, Is.Empty);
             Assert.That(Loop.Commerce.IsForSale(Product), Is.True);
             Assert.That(Loop.World.Items.GetHeldItems(Player), Is.Empty);
             Assert.That(Loop.World.Investigation.Testimonies, Is.Empty);
@@ -221,7 +221,7 @@ namespace PastFuture.Tests.EditMode.Loops
             Assert.That(Loop.World.Items.GetHeldItems(Player).Single(), Is.EqualTo(Product));
             Assert.That(Loop.Commerce.Balance, Is.EqualTo(6000));
             Assert.That(Loop.Commerce.IsForSale(Product), Is.False);
-            Assert.That(Loop.World.Commerce.Ledger.Select(e => e.Kind), Is.EqualTo(new[] { LedgerKind.Wage, LedgerKind.Purchase }));
+            Assert.That(Loop.World.Commerce.Transactions.Select(e => e.Kind), Is.EqualTo(new[] { LedgerKind.Wage, LedgerKind.Purchase }));
             Assert.That(_session.AllEndings, Is.Empty);
             CheckHypothesis(sources);
 
@@ -262,7 +262,7 @@ namespace PastFuture.Tests.EditMode.Loops
             Assert.That(Loop.Id.Sequence, Is.EqualTo(2));
             Assert.That(Loop.Simulation.Now, Is.EqualTo(GameTime.At(3, 7, 17)));
             Assert.That(Loop.Commerce.Balance, Is.EqualTo(11000));
-            Assert.That(Loop.World.Commerce.Ledger.Single().Time.Day, Is.EqualTo(3));
+            Assert.That(Loop.World.Commerce.Transactions.Single(e => e.Kind != LedgerKind.Payroll).Time.Day, Is.EqualTo(3), "the shed keeper's payroll is in the same ledger (ADR-631)");
             Assert.That(Loop.Commerce.CanStartWork, Is.False);
             Assert.That(_session.ExperiencedEndings.Single().Id, Is.EqualTo(TestEndings.AccidentDeath));
             Assert.That(Loop.World.Endings.Records.Single().Id, Is.EqualTo(TestEndings.SurvivedAccident));
@@ -341,7 +341,7 @@ namespace PastFuture.Tests.EditMode.Loops
             Work(3);
             Assert.That(Loop.Id, Is.EqualTo(LoopId.First));
             Assert.That(_session.Archive, Is.Empty);
-            Assert.That(Loop.World.Commerce.Ledger.Select(e => e.Time.Day), Is.EqualTo(new[] { 1, 3 }));
+            Assert.That(Loop.World.Commerce.Transactions.Where(e => e.Kind != LedgerKind.Payroll).Select(e => e.Time.Day), Is.EqualTo(new[] { 1, 3 }));
             Assert.That(Loop.Commerce.Balance, Is.EqualTo(21000));
             Assert.That(_session.AllEndings.Count, Is.EqualTo(1));
         }

@@ -125,6 +125,15 @@ namespace PastFuture.Domain.Loops
                     change.Add(ScheduleOperations.Schedule(transition.EventType, transition.Occurrence, transition.Time));
             }
 
+            // ADR-631: the loop's other accounts open at their balances (after the facilities that own them) and every
+            // contract day's settlement is scheduled.
+            if (loopDefinition.Economy != null)
+            {
+                change.Add(PastFuture.Domain.Commerce.CommerceOperations.InitializeEconomy(loopDefinition.Economy));
+                foreach (var settlement in loopDefinition.Economy.Settlements)
+                    change.Add(ScheduleOperations.Schedule(settlement.EventType, settlement.Occurrence, settlement.Time));
+            }
+
             var result = world.Commit(change.Build());
             if (!result.IsCommitted)
             {
@@ -256,14 +265,23 @@ namespace PastFuture.Domain.Loops
             }
             var commerce = world.Commerce;
             var shop = loop.Commerce;
-            if (commerce.Ledger.Count != 0 || commerce.Work.Status != PastFuture.Domain.Commerce.WorkStatus.Idle
-                || commerce.Accounts.Count != (shop == null ? 0 : 2) || commerce.Products.Count != (shop?.Products.Count ?? 0))
+            var economy = loop.Economy;
+            if (commerce.Transactions.Count != 0 || commerce.Shifts.Count != 0 || commerce.Obligations.Count != 0
+                || commerce.Work.Status != PastFuture.Domain.Commerce.WorkStatus.Idle
+                || commerce.Accounts.Count != (shop == null ? 0 : 2) + (economy?.Accounts.Count ?? 0) || commerce.Products.Count != (shop?.Products.Count ?? 0))
                 problems.Add("Invalid initial commerce state.");
+            if (economy != null)
+                foreach (var account in economy.Accounts)
+                    if (!commerce.TryGetAccount(account.Id, out var opened) || opened.Owner != account.Owner || opened.Kind != account.Kind
+                        || opened.Opening != account.Opening || opened.Balance != account.Opening)
+                        problems.Add($"Account {account.Id} is not opened as defined.");
             if (world.Endings.Records.Count != 0) problems.Add("A new loop has no ending records yet.");
             if (shop != null)
             {
-                if (!commerce.TryGetAccount(loop.Protagonist, out var wallet) || wallet.Balance != shop.OpeningPlayerBalance
-                    || !commerce.TryGetAccount(shop.Keeper, out var till) || till.Balance != shop.OpeningShopBalance)
+                if (!commerce.TryGetAccount(PastFuture.Domain.Commerce.CommerceDefinition.PlayerAccount, out var wallet) || wallet.Owner != loop.Protagonist
+                    || wallet.Balance != shop.OpeningPlayerBalance
+                    || !commerce.TryGetAccount(PastFuture.Domain.Commerce.CommerceDefinition.TillAccount, out var till) || till.Owner != shop.Keeper
+                    || till.Balance != shop.OpeningShopBalance)
                     problems.Add("Initial balances differ from the definition.");
                 foreach (var product in shop.Products)
                     if (!commerce.IsForSale(product.Item) || !world.Items.TryGetMass(product.Item, out var mass) || mass != product.Mass)
@@ -337,7 +355,17 @@ namespace PastFuture.Domain.Loops
                 }
             }
 
-            if (world.Schedule.Count != loop.InitialEvents.Count + loop.FallingHazards.Count + transitions)
+            var settlements = 0;
+            if (loop.Economy != null)
+                foreach (var settlement in loop.Economy.Settlements)
+                {
+                    settlements++;
+                    if (!world.Schedule.TryGetByOccurrence(settlement.EventType, settlement.Occurrence, out var scheduled)
+                        || scheduled.Status != ScheduledEventStatus.Scheduled || scheduled.ScheduledTime != settlement.Time)
+                        problems.Add($"payroll settlement {settlement.Occurrence} is not scheduled as defined");
+                }
+
+            if (world.Schedule.Count != loop.InitialEvents.Count + loop.FallingHazards.Count + transitions + settlements)
             {
                 problems.Add($"expected {loop.InitialEvents.Count} scheduled events, found {world.Schedule.Count}");
             }

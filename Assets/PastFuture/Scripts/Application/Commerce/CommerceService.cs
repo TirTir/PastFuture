@@ -51,21 +51,33 @@ namespace PastFuture.Application.Commerce
             var store = simulation.World.Commerce;
             if (definition == null)
             {
-                if (store.Accounts.Count != 0 || store.Products.Count != 0)
+                if (store.TryGetAccount(CommerceDefinition.PlayerAccount, out _) || store.TryGetAccount(CommerceDefinition.TillAccount, out _)
+                    || store.Products.Count != 0 || store.Work.Status != WorkStatus.Idle)
                     throw new ArgumentException("The saved world has a shop that its definition does not.");
+                foreach (var transaction in store.Transactions)
+                    if (transaction.Kind != LedgerKind.Payroll) throw new ArgumentException("The saved world has shop transactions without a shop.");
                 return;
             }
 
-            if (store.Accounts.Count != 2 || store.Products.Count != definition.Products.Count
-                || !store.TryGetAccount(protagonist, out var wallet) || wallet.Opening != definition.OpeningPlayerBalance
-                || !store.TryGetAccount(definition.Keeper, out var till) || till.Opening != definition.OpeningShopBalance)
+            if (store.Products.Count != definition.Products.Count
+                || !store.TryGetAccount(CommerceDefinition.PlayerAccount, out var wallet) || wallet.Owner != protagonist
+                || wallet.Kind != AccountKind.Ordinary || wallet.Opening != definition.OpeningPlayerBalance
+                || !store.TryGetAccount(CommerceDefinition.TillAccount, out var till) || till.Owner != definition.Keeper
+                || till.Kind != AccountKind.Ordinary || till.Opening != definition.OpeningShopBalance)
                 throw new ArgumentException("The saved shop differs from the definition.");
             foreach (var product in definition.Products)
                 if (!store.TryGetProduct(product.Item, out var record) || record.Seller != definition.Keeper)
                     throw new ArgumentException("The saved products differ from the definition.");
-            foreach (var entry in store.Ledger)
-                if (entry.Amount != (entry.Kind == LedgerKind.Wage ? definition.Wage : definition.FindProduct(entry.Item)?.Price))
+            // ADR-631: the shop's transactions move exactly the defined amounts between the wallet and the till.
+            foreach (var entry in store.Transactions)
+            {
+                if (entry.Kind == LedgerKind.Payroll) continue;
+                var wage = entry.Kind == LedgerKind.Wage;
+                var amount = wage ? definition.Wage : definition.FindProduct(entry.Item)?.Price;
+                if (entry.Amount != amount || entry.AmountOn(CommerceDefinition.PlayerAccount) != (wage ? amount : -amount)
+                    || entry.AmountOn(CommerceDefinition.TillAccount) != (wage ? -amount : amount))
                     throw new ArgumentException("A saved ledger amount differs from the definition.");
+            }
 
             simulation.RegisterHandler(StartWorkCommand.TypeName, this);
             simulation.RegisterHandler(BuyProductCommand.TypeName, this);
@@ -77,7 +89,7 @@ namespace PastFuture.Application.Commerce
         public bool IsKeeper(EntityId actor) => Definition != null && Definition.Keeper == actor;
         public bool IsForSale(EntityId item) => _simulation.World.Commerce.IsForSale(item);
         /// <summary>The protagonist's own money; 0 without a shop. Other accounts are not exposed to views.</summary>
-        public long Balance => _simulation.World.Commerce.TryGetAccount(_protagonist, out var wallet) ? wallet.Balance : 0;
+        public long Balance => _simulation.World.Commerce.BalanceOf(CommerceDefinition.PlayerAccount);
         public WorkStatus Work => _simulation.World.Commerce.Work.Status;
 
         /// <summary>The job is not under way and not yet paid today (ADR-607). Attendance and distance are checked when it runs.</summary>
@@ -99,7 +111,9 @@ namespace PastFuture.Application.Commerce
                     operation = CommerceOperations.StartWork(_protagonist, Definition);
                     break;
                 case BuyProductCommand buy when Definition.FindProduct(buy.Item) != null:
-                    operation = CommerceOperations.Buy(_protagonist, Definition, Definition.FindProduct(buy.Item));
+                    // ADR-631: the purchase's idempotency key and cause are its Command.
+                    var command = "Command:" + context.Command.Id.Value;
+                    operation = CommerceOperations.Buy(_protagonist, Definition, Definition.FindProduct(buy.Item), "Purchase:" + command, command);
                     break;
                 default:
                     return CommandHandlerResult.Rejected(CommandRejection.InvalidPayload);

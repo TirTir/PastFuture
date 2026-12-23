@@ -19,7 +19,7 @@ namespace PastFuture.Domain.Npcs
     public sealed class NpcWorkLife
     {
         public const int StepsPerDay = 4;
-        public const int OpenStep = 0, CloseStep = 2;
+        public const int OpenStep = 0, WorkStep = 1, CloseStep = 2;
         private static readonly GameDuration Minute = new GameDuration(GameTime.MillisecondsPerMinute);
 
         public NpcWorkLife(string id, EntityId actor, string activityPrefix, WorldPosition home, WorldPosition door, WorldPosition post,
@@ -58,6 +58,9 @@ namespace PastFuture.Domain.Npcs
 
         /// <summary>Step index of the opening walk on <paramref name="day"/>.</summary>
         public int OpenStepOn(int day) => ((day - FirstDay) * StepsPerDay) + OpenStep;
+
+        /// <summary>Step index of the work at the post on <paramref name="day"/> (ADR-631 pays for it).</summary>
+        public int WorkStepOn(int day) => ((day - FirstDay) * StepsPerDay) + WorkStep;
 
         /// <summary>Step index of the closing walk on <paramref name="day"/>.</summary>
         public int CloseStepOn(int day) => ((day - FirstDay) * StepsPerDay) + CloseStep;

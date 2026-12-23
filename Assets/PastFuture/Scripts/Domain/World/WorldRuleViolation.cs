@@ -236,5 +236,8 @@ namespace PastFuture.Domain.World
 
         /// <summary>The facility is already in the requested state (ADR-629).</summary>
         FacilityUnchanged = 92,
+
+        /// <summary>A transaction key is already recorded for another movement (ADR-631).</summary>
+        LedgerKeyConflict = 93,
     }
 }

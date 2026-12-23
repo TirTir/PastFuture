@@ -29,6 +29,15 @@ namespace PastFuture.Domain.Commerce
     /// </summary>
     public sealed class CommerceDefinition
     {
+        /// <summary>The protagonist's money (ADR-631 account id).</summary>
+        public const string PlayerAccount = "Protagonist.Wallet";
+
+        /// <summary>The shop's till, owned by its keeper (ADR-631 account id).</summary>
+        public const string TillAccount = "TestShop.Till";
+
+        /// <summary>The idempotency key of the protagonist's wage for a game day (ADR-631).</summary>
+        public static string WageKeyFor(int day) => $"Wage:TestShop.Job:Day{day}";
+
         private readonly HashSet<int> _postSteps;
 
         public CommerceDefinition(EntityId keeper, IEnumerable<int> postSteps, WorldPosition workplace, float workRadius, float reach,

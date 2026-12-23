@@ -113,8 +113,8 @@ namespace PastFuture.Tests.EditMode.Commerce
 
         private static Exception Failure(Action action) { try { action(); return null; } catch (Exception e) { return e; } }
         private byte[] WorldBytes(LoopRuntime loop = null) => SaveJson.ToBytes(WorldSnapshot.Capture((loop ?? Loop).World, _codec));
-        private long Wallet(LoopRuntime loop = null) { (loop ?? Loop).World.Commerce.TryGetAccount(Player, out var a); return a.Balance; }
-        private long Till() { Money.TryGetAccount(Keeper, out var a); return a.Balance; }
+        private long Wallet(LoopRuntime loop = null) => (loop ?? Loop).World.Commerce.BalanceOf(CommerceDefinition.PlayerAccount);
+        private long Till() => Money.BalanceOf(CommerceDefinition.TillAccount);
 
         private void OpenShop()
         {
@@ -135,12 +135,12 @@ namespace PastFuture.Tests.EditMode.Commerce
 
         [Test] public void Content_UsesTestIds_AndTheInitialWorldHasTheOpeningMoneyAndOneUnsoldProduct()
         {
-            Assert.That(MainScenarioContent.Version, Is.EqualTo(new ContentVersion("PastFuture.Main", 21)));
+            Assert.That(MainScenarioContent.Version, Is.EqualTo(new ContentVersion("PastFuture.Main", 22)));
             foreach (var id in new[] { Keeper, TestShopContent.Passerby, Product })
                 Assert.That(EntityIdRanges.Classify(id), Is.EqualTo(EntityIdRange.TestFixture));
             Assert.That(Loop.Definition.Npcs.Count, Is.EqualTo(5), "ADR-629 added the shed keeper.");
             Assert.That((Wallet(), Till()), Is.EqualTo((1_000L, 100_000L)));
-            Assert.That(Money.Ledger.Count, Is.Zero);
+            Assert.That(Money.Transactions.Count, Is.Zero);
             Assert.That(Money.IsForSale(Product), Is.True);
             Assert.That(Money.Work.Status, Is.EqualTo(WorkStatus.Idle));
             Assert.That(WorldSnapshot.Validate(Loop.World), Is.Empty);
@@ -177,15 +177,16 @@ namespace PastFuture.Tests.EditMode.Commerce
             var early = Loop.World.BeginChange(Loop.Simulation.Now)
                 .Add(CommerceOperations.ProgressWork(Player, Loop.Definition.Commerce)).Build();
             Assert.That(Loop.Simulation.Commit(early).Status, Is.EqualTo(WorldCommitStatus.NoChange));
-            Assert.That(Money.Ledger.Count, Is.Zero);
+            Assert.That(Money.Transactions.Count, Is.Zero);
             RunTo(Loop, started + new GameDuration(10 * 60_000 - 1000));
             Assert.That((Money.Work.Status, Wallet()), Is.EqualTo((WorkStatus.Working, 1_000L)), "not before the duration");
             RunTo(Loop, started + new GameDuration(10 * 60_000 + 1000));
             Assert.That((Money.Work.Status, Wallet(), Till()), Is.EqualTo((WorkStatus.Paid, 11_000L, 90_000L)));
-            var entry = Money.Ledger.Single();
-            Assert.That((entry.Kind, entry.From, entry.To, entry.Amount), Is.EqualTo((LedgerKind.Wage, Keeper, Player, 10_000L)));
+            var entry = Money.Transactions.Single();
+            Assert.That((entry.Kind, entry.AmountOn(CommerceDefinition.TillAccount), entry.AmountOn(CommerceDefinition.PlayerAccount), entry.Key),
+                Is.EqualTo((LedgerKind.Wage, -10_000L, 10_000L, CommerceDefinition.WageKeyFor(1))), "a wage moves from the till to the wallet under its day's key (ADR-631)");
             RunTo(Loop, started + new GameDuration(30 * 60_000));
-            Assert.That(Money.Ledger.Count, Is.EqualTo(1));
+            Assert.That(Money.Transactions.Count, Is.EqualTo(1));
             Assert.That(Execute(Loop, Loop.Commerce.StartWork(), false).Violation, Is.EqualTo(WorldRuleViolation.WorkUnavailable), "once per game day");
         }
 
@@ -200,13 +201,15 @@ namespace PastFuture.Tests.EditMode.Commerce
             Execute(Loop, Loop.Commerce.StartWork());
             FinishJob();
             Assert.That((Money.Work.Status, Wallet(), Till()), Is.EqualTo((WorkStatus.Paid, 21_000L, 80_000L)));
-            Assert.That(Money.Ledger.Select(e => (e.Kind, e.Time.Day)), Is.EqualTo(new[] { (LedgerKind.Wage, 1), (LedgerKind.Wage, 2) }));
+            Assert.That(Money.Transactions.Where(e => e.Kind != LedgerKind.Payroll).Select(e => (e.Kind, e.Time.Day)),
+                Is.EqualTo(new[] { (LedgerKind.Wage, 1), (LedgerKind.Wage, 2) }), "the shed keeper's payroll is in the same ledger (ADR-631)");
             Assert.That(Execute(Loop, Loop.Commerce.StartWork(), false).Violation, Is.EqualTo(WorldRuleViolation.WorkUnavailable));
             Assert.That(WorldSnapshot.Validate(Loop.World), Is.Empty);
             var data = SaveJson.FromBytes<WorldSnapshotData>(WorldBytes());
-            data.Commerce.Ledger[1].Time = data.Commerce.Ledger[0].Time + 1;
-            data.Commerce.WorkStartedAt = data.Commerce.Ledger[0].Time; // keep the paid job consistent: only the day rule is broken
-            Assert.That(Failure(() => WorldSnapshot.Restore(data, _codec)), Is.InstanceOf<SnapshotException>(), "two wages on one day");
+            // ADR-631: a day's wage has one idempotency key, so a second wage of Day 1 cannot be recorded or restored.
+            var wages = data.Commerce.Transactions.Where(t => t.Kind == (int)LedgerKind.Wage).ToArray();
+            wages[1].Key = wages[0].Key;
+            Assert.That(Failure(() => WorldSnapshot.Restore(data, _codec)), Is.InstanceOf<SnapshotException>(), "two wages under one day's key");
         }
 
         [Test] public void Keeper_AttendsOnDays1To7_ThenStaysHome()
@@ -232,7 +235,7 @@ namespace PastFuture.Tests.EditMode.Commerce
             RunTo(Loop, GameTime.At(1, 7, 10));
             MoveTo(Away);
             RunTo(Loop, GameTime.At(1, 7, 11));
-            Assert.That((Money.Work.Status, Money.Ledger.Count), Is.EqualTo((WorkStatus.Idle, 0)));
+            Assert.That((Money.Work.Status, Money.Transactions.Count), Is.EqualTo((WorkStatus.Idle, 0)));
             MoveTo(AtShop);
             Execute(Loop, Loop.Commerce.StartWork());
             RunTo(Loop, GameTime.At(1, 7, 17));
@@ -274,7 +277,7 @@ namespace PastFuture.Tests.EditMode.Commerce
             var revision = Loop.World.Revision;
             Assert.That(Execute(Loop, Loop.Commerce.Buy(Product), false).Violation, Is.EqualTo(WorldRuleViolation.InsufficientFunds));
             Assert.That(Loop.World.Revision, Is.EqualTo(revision));
-            Assert.That((Wallet(), Money.Ledger.Count, Money.IsForSale(Product)), Is.EqualTo((1_000L, 0, true)));
+            Assert.That((Wallet(), Money.Transactions.Count, Money.IsForSale(Product)), Is.EqualTo((1_000L, 0, true)));
             Assert.That(Execute(Loop, Loop.Commerce.Buy(Book), false).IsCompleted, Is.False, "not a product");
         }
 
@@ -288,8 +291,8 @@ namespace PastFuture.Tests.EditMode.Commerce
             Assert.That(receipt.Violation, Is.EqualTo(WorldRuleViolation.AlreadySold));
             Assert.That((Wallet(), Till()), Is.EqualTo((6_000L, 95_000L)));
             Assert.That(Money.TryGetProduct(Product, out var record) && record.Owner == Player, Is.True);
-            Assert.That(Money.Ledger.Count, Is.EqualTo(2));
-            Assert.That((Money.Ledger[1].Kind, Money.Ledger[1].Item, Money.Ledger[1].Amount), Is.EqualTo((LedgerKind.Purchase, Product, 5_000L)));
+            Assert.That(Money.Transactions.Count, Is.EqualTo(2));
+            Assert.That((Money.Transactions[1].Kind, Money.Transactions[1].Item, Money.Transactions[1].Amount), Is.EqualTo((LedgerKind.Purchase, Product, 5_000L)));
             Assert.That(WorldSnapshot.Validate(Loop.World), Is.Empty);
         }
 
@@ -340,7 +343,7 @@ namespace PastFuture.Tests.EditMode.Commerce
             Execute(Loop, Loop.Termination.Restart(Player));
             Assert.That(_session.AdvanceToNextLoop().Succeeded, Is.True);
             Attach(_session);
-            Assert.That((Wallet(), Till(), Money.Ledger.Count), Is.EqualTo((1_000L, 100_000L, 0)));
+            Assert.That((Wallet(), Till(), Money.Transactions.Count), Is.EqualTo((1_000L, 100_000L, 0)));
             Assert.That(Money.IsForSale(Product), Is.True);
             Assert.That(Money.Work.Status, Is.EqualTo(WorkStatus.Idle));
         }
@@ -361,7 +364,7 @@ namespace PastFuture.Tests.EditMode.Commerce
             Attach(load.Session);
             // The restored loop keeps the saved player position, so the job goes on and is paid once.
             RunTo(loop, GameTime.At(1, 7, 30));
-            Assert.That((Wallet(loop), loop.World.Commerce.Ledger.Count), Is.EqualTo((11_000L, 1)));
+            Assert.That((Wallet(loop), loop.World.Commerce.Transactions.Count), Is.EqualTo((11_000L, 1)));
             MoveTo(AtShop, load.Session);
             Execute(loop, loop.Commerce.Buy(Product));
             Settle(load.Session);
@@ -384,10 +387,10 @@ namespace PastFuture.Tests.EditMode.Commerce
                 Assert.That(Failure(() => WorldSnapshot.Restore(data, _codec)), Is.InstanceOf<SnapshotException>(), what);
             }
             Rejected(d => d.Commerce.Accounts[0].Balance += 1, "balance");
-            Rejected(d => d.Commerce.Ledger = new[] { d.Commerce.Ledger[0] }, "missing purchase");
+            Rejected(d => d.Commerce.Transactions = new[] { d.Commerce.Transactions[0] }, "missing purchase");
             Rejected(d => d.Commerce.Products[0].Owner = d.Commerce.Products[0].Seller, "owner");
-            Rejected(d => d.Commerce.WorkStartedAt = d.Commerce.Ledger[0].Time + 1, "a paid job that started after its wage");
-            Rejected(d => d.Commerce.Ledger[1].Id = 1, "ledger id");
+            Rejected(d => d.Commerce.WorkStartedAt = d.Commerce.Transactions[0].Time + 1, "a paid job that started after its wage");
+            Rejected(d => d.Commerce.Transactions[1].Id = 1, "ledger id");
             Rejected(d => d.Commerce = null, "missing section");
         }
 

@@ -66,7 +66,8 @@ namespace PastFuture.Domain.Loops
             PastFuture.Domain.Devices.DeviceNetworkDefinition devices = null,
             PastFuture.Domain.Spatial.CityDefinition city = null,
             IEnumerable<PastFuture.Domain.Facilities.FacilityDefinition> facilities = null,
-            NpcWalkingPace npcPace = null)
+            NpcWalkingPace npcPace = null,
+            PastFuture.Domain.Commerce.EconomyDefinition economy = null)
         {
             if (string.IsNullOrEmpty(id))
             {
@@ -328,6 +329,30 @@ namespace PastFuture.Domain.Loops
             City = city;
             if (npcPace != null && city == null) throw new ArgumentException("An NPC pace needs a city.", nameof(npcPace));
             NpcPace = npcPace;
+
+            // ADR-631: accounts belong to initial actors or facilities and do not reuse the shop's ids; an employee is an
+            // NPC whose routine is its contract's work life.
+            if (economy != null)
+            {
+                foreach (var account in economy.Accounts)
+                {
+                    if ((commerce != null && (account.Id == PastFuture.Domain.Commerce.CommerceDefinition.PlayerAccount
+                            || account.Id == PastFuture.Domain.Commerce.CommerceDefinition.TillAccount))
+                        || (Array.IndexOf(_initialActors, account.Owner) < 0 && facilityList.Find(f => f.Id == account.Owner) == null))
+                        throw new ArgumentException($"Account {account.Id} must be new and owned by an initial actor or a facility.", nameof(economy));
+                }
+
+                foreach (var contract in economy.Contracts)
+                {
+                    var routine = routines.Find(r => r.Actor == contract.Employee);
+                    var days = contract.LastDay - contract.FirstDay + 1;
+                    if (contract.Employee == protagonist || routine == null || routine.Id != contract.Life.Id
+                        || routine.Steps.Count != days * NpcWorkLife.StepsPerDay)
+                        throw new ArgumentException($"Contract {contract.Id} needs an NPC living its work life.", nameof(economy));
+                }
+            }
+
+            Economy = economy;
             Id = id;
             Protagonist = protagonist;
             SelectionPolicy = selectionPolicy;
@@ -358,6 +383,9 @@ namespace PastFuture.Domain.Loops
 
         /// <summary>The walking pace every NPC walk of the city is checked against (ADR-630); null without a city.</summary>
         public NpcWalkingPace NpcPace { get; }
+
+        /// <summary>The loop's accounts besides the test shop's and its employment contracts (ADR-631), or null.</summary>
+        public PastFuture.Domain.Commerce.EconomyDefinition Economy { get; }
         public IReadOnlyList<FallingHazardDefinition> FallingHazards { get; }
         public IReadOnlyList<CareProfile> CareProfiles { get; }
         public IReadOnlyList<AppointmentDefinition> Appointments { get; }

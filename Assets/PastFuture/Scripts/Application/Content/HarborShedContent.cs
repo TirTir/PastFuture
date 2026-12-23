@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using PastFuture.Domain.Commerce;
 using PastFuture.Domain.Entities;
 using PastFuture.Domain.Facilities;
 using PastFuture.Domain.Npcs;
@@ -77,6 +78,26 @@ namespace PastFuture.Application.Content
                 new FacilityEntranceDefinition(MainCityContent.ShedDoor, DoorCentre, DoorSize), FirstDay, LastDay, OpensAtMinute, ClosesAtMinute,
                 keeper, unlock, @lock);
         }
+
+        /// <summary>The shed's business account, owned by the facility (ADR-631).</summary>
+        public const string BusinessAccount = "HarborShed.Business";
+
+        /// <summary>The keeper's own money (ADR-631).</summary>
+        public const string KeeperAccount = "HarborShed.Keeper.Wallet";
+
+        public const string Employment = "HarborShed.Keeper.Employment";
+
+        /// <summary>Provisional (ADR-631): enough for three days' wages, so Day 4's wage stays owed.</summary>
+        public const long OpeningBusinessBalance = 30_000, DailyWage = 8_000;
+        public const int SettleMinute = 20 * 60;
+
+        /// <summary>
+        /// The keeper's employment (ADR-631, TestFixture): paid 8,000 won at 20:00 of each working day it actually worked,
+        /// from the business account while it can pay.
+        /// </summary>
+        public static EconomyDefinition CreateEconomy() => new EconomyDefinition(
+            new[] { new AccountDefinition(BusinessAccount, Facility, OpeningBusinessBalance), new AccountDefinition(KeeperAccount, Keeper, 0) },
+            new[] { new EmploymentDefinition(Employment, Life, BusinessAccount, KeeperAccount, DailyWage, SettleMinute) });
 
         /// <summary>The keeper's days, made from <see cref="Life"/>. <paramref name="lateBy"/> delays the Day 1 departure (tests only).</summary>
         public static NpcRoutineDefinition CreateKeeperRoutine(GameDuration lateBy = default) =>
