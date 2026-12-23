@@ -654,6 +654,13 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 세계 저장 검사는 원장 전체를 처음 잔액부터 다시 계산해 잔액·상품 소유·근무·의무와 대조한다. 정의에 따른 금액·계좌·계약 대조는 서비스 생성자(`CommerceService`·`PayrollService`)가 한다. 원장 형식을 바꾸면 두 곳을 함께 고친다.
 - 같은 원장에 NPC 급여가 섞이므로, 플레이어 거래만 세는 검사는 종류(`LedgerKind`)로 걸러야 한다.
 
+## 7.54 범죄·신고·경찰 (ADR-632)
+
+- 실제 범죄(`CrimeRecord`), 목격(`CrimeWitnessRecord`), 신고(지연 메시지), 경찰 사건(`PoliceCase`), 출동(`DispatchRecord`)은 따로 기록한다. 경찰의 판단이나 행동으로 실제 범죄의 행위자·시각을 바꾸지 않는다. 경찰은 받은 신고와 자기 눈으로 본 것만 안다. 전역 수배·선악 점수를 만들지 않는다.
+- 목격·신고는 실제 위치와 상태(살아 있음·의식)에서 나온다. 아무도 보지 않은 범죄는 신고되지 않는다. 신고는 기존 `Communication` 메시지로 보내고 읽는다. 새 전달 경로를 만들지 않는다.
+- 출동하는 NPC는 `NpcRoutineStatus.Responding`이고 `NpcRoutineService`가 아니라 `CrimeService`가 움직인다. 돌아오면 떠났던 근무 단계를 원래 시각 그대로 잇는다(일과 검사가 그대로 통한다). NPC 상태를 새로 늘리면 일과 검사·저장 검사에서 함께 다룬다.
+- 체포·구금·벌금·재판은 아직 없다(M6 7단계 제안 대상). 벌금·압수를 넣을 때는 7.53의 원장 거래와 같은 change에 넣는다.
+
 ## 8. Windows 빌드 (ADR-571)
 
 - Mac에서는 Windows **Mono** Development Build만 만든다. Windows IL2CPP는 Windows 호스트가 필요하다.
