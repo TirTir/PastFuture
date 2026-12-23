@@ -33,6 +33,7 @@ namespace PastFuture.Application.Content
     /// lets the keeper attend on Days 1~7 with one wage per game day.
     /// The city (<see cref="MainCityContent"/>, ADR-627) is a derived lookup over authored positions; it seeds no world state,
     /// so it did not change the version.
+    /// Version 21 (ADR-630) moves the shed keeper's home to the lane: NPC walks follow the city's routes at a checked pace.
     /// Version 20 (ADR-629) adds the test shed of the harbor, a facility with hours, a lock and a door, and its keeper (TestFixture).
     /// Version 19 (ADR-624) lets the test resident stop answering at noon, after telling the passerby what it says (TestFixture).
     /// Version 18 (ADR-623) adds the lane recorder and the record card for the camera's recording (TestFixture).
@@ -53,7 +54,7 @@ namespace PastFuture.Application.Content
         public const string ScenarioId = "PastFuture.Main";
         public const string LoopDefinitionId = "Loop.Main";
 
-        public static readonly ContentVersion Version = new ContentVersion(ScenarioId, 20);
+        public static readonly ContentVersion Version = new ContentVersion(ScenarioId, 21);
 
         public static readonly EntityId Protagonist = new EntityId(1);
 
@@ -65,7 +66,7 @@ namespace PastFuture.Application.Content
                     new[] { TestMysteryContent.CreateRoutine(), TestShopContent.CreateKeeperRoutine(), TestShopContent.CreatePasserbyRoutine(), TestMysteryContent.CreateInvestigatorRoutine(), HarborShedContent.CreateKeeperRoutine() },
                     playerStart:PlayerPose.At(new WorldPosition(0,0.05f,-0.6f)), spatialItems:CreateSpatialItems(),
                     investigation:TestMysteryContent.CreateInvestigation(), commerce:TestShopContent.CreateCommerce(), devices:TestDeviceContent.Create(), city:MainCityContent.Create(),
-                    facilities:new[] { HarborShedContent.Create() }));
+                    facilities:new[] { HarborShedContent.Create() }, npcPace:MainCityContent.NpcPace));
 
         // Greybox initial body centres and sizes, ADR-603. These values seed the world and create the current views.
         public static ItemSpatialDefinition[] CreateSpatialItems()=>new[]

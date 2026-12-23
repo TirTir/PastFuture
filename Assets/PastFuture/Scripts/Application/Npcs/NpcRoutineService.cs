@@ -28,11 +28,15 @@ namespace PastFuture.Application.Npcs
         private readonly SortedDictionary<EntityId, NpcRoutineDefinition> _definitions = new SortedDictionary<EntityId, NpcRoutineDefinition>();
         private readonly Dictionary<EntityId, CommandId> _pending = new Dictionary<EntityId, CommandId>();
         private readonly NpcSocialDecisionService _social;
+        private readonly PastFuture.Domain.Spatial.CityDefinition _city;
 
-        public NpcRoutineService(SimulationCoordinator simulation, IReadOnlyList<NpcRoutineDefinition> definitions, NpcSocialDecisionService social = null)
+        /// <param name="city">When given, routine walks follow its routes through the portals (ADR-630); otherwise they are straight.</param>
+        public NpcRoutineService(SimulationCoordinator simulation, IReadOnlyList<NpcRoutineDefinition> definitions, NpcSocialDecisionService social = null,
+            PastFuture.Domain.Spatial.CityDefinition city = null)
         {
             _simulation = simulation ?? throw new ArgumentNullException(nameof(simulation));
             _social = social;
+            _city = city;
             foreach (var definition in definitions ?? throw new ArgumentNullException(nameof(definitions))) _definitions.Add(definition.Actor, definition);
             ValidateState();
             if (_definitions.Count == 0) return;
@@ -57,9 +61,26 @@ namespace PastFuture.Application.Npcs
                         || state.EndsAt - state.StartedAt != (state.Status == NpcRoutineStatus.Moving ? step.TravelTime : step.ActivityTime))
                         throw new ArgumentException($"NPC {definition.Actor} has an inconsistent action.");
                     if (state.Status == NpcRoutineStatus.Acting) expectedOrigin = step.Destination;
+                    if (state.Status == NpcRoutineStatus.Moving && !SameCorners(state.Via, Corners(state.Origin, state.Destination)))
+                        throw new ArgumentException($"NPC {definition.Actor} walks another way than the city's route.");
                 }
                 if (!state.Origin.Equals(expectedOrigin)) throw new ArgumentException($"NPC {definition.Actor} is on another route.");
             }
+        }
+
+        /// <summary>
+        /// The corners of the walk from <paramref name="from"/> to <paramref name="to"/>: the portals of the city's shortest
+        /// route (ADR-630). None without a city, inside one site, or when an end lies outside every site (a walk resumed from
+        /// a place the routine never names, such as after care): that walk stays straight.
+        /// </summary>
+        public IReadOnlyList<PastFuture.Domain.Spatial.WorldPosition> Corners(PastFuture.Domain.Spatial.WorldPosition from, PastFuture.Domain.Spatial.WorldPosition to) =>
+            _city != null && _city.TryFindWalkingRoute(from, to, out var route) ? route.Waypoints : Array.Empty<PastFuture.Domain.Spatial.WorldPosition>();
+
+        private static bool SameCorners(IReadOnlyList<PastFuture.Domain.Spatial.WorldPosition> a, IReadOnlyList<PastFuture.Domain.Spatial.WorldPosition> b)
+        {
+            if (a.Count != b.Count) return false;
+            for (var i = 0; i < a.Count; i++) if (!a[i].Equals(b[i])) return false;
+            return true;
         }
 
         private NpcRoutineStep EffectiveStep(EntityId actor,int index)
@@ -137,7 +158,9 @@ namespace PastFuture.Application.Npcs
             if (context.Command.Source != CommandSource.Npc) return CommandHandlerResult.Rejected(CommandRejection.SourceNotAllowed);
             if (!_definitions.TryGetValue(context.Command.Actor, out var definition) || command.StepIndex < 0 || command.StepIndex >= definition.Steps.Count)
                 return CommandHandlerResult.Rejected(CommandRejection.InvalidPayload);
-            var change=context.BeginChange().Add(NpcOperations.BeginStep(context.Command.Actor,command.StepIndex,EffectiveStep(context.Command.Actor,command.StepIndex)));
+            var effective=EffectiveStep(context.Command.Actor,command.StepIndex);
+            var via=_simulation.World.Npcs.TryGet(context.Command.Actor,out var walker)?Corners(walker.Origin,effective.Destination):null;
+            var change=context.BeginChange().Add(NpcOperations.BeginStep(context.Command.Actor,command.StepIndex,effective,via));
             if(definition.Social!=null)change.Add(NpcSocialOperations.RecordRoutine(context.Command.Actor,definition.Social));
             return CommandHandlerResult.FromCommit(context.Commit(change.Build()));
         }

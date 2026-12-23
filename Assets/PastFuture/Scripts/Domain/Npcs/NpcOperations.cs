@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using PastFuture.Domain.Entities;
 using PastFuture.Domain.Knowledge;
 using PastFuture.Domain.Time;
@@ -9,7 +10,8 @@ namespace PastFuture.Domain.Npcs
     public static class NpcOperations
     {
         public static WorldOperation Initialize(NpcRoutineDefinition definition) => new InitializeOperation(definition);
-        public static WorldOperation BeginStep(EntityId actor, int step, NpcRoutineStep definition) => new BeginOperation(actor, step, definition);
+        /// <summary>Starts the walk of <paramref name="step"/>; <paramref name="via"/> are the corners of its route (ADR-630), none for a straight walk.</summary>
+        public static WorldOperation BeginStep(EntityId actor, int step, NpcRoutineStep definition, IReadOnlyList<PastFuture.Domain.Spatial.WorldPosition> via = null) => new BeginOperation(actor, step, definition, via);
         public static WorldOperation CompleteAction(EntityId actor, int step, NpcRoutineStatus status, GameDuration activityTime) => new CompleteOperation(actor, step, status, activityTime);
 
         private static void Replace(RuntimeWorldState world, WorldOperationContext context, NpcState before, NpcState after, WorldEventType type)
@@ -58,8 +60,9 @@ namespace PastFuture.Domain.Npcs
             private readonly EntityId _actor;
             private readonly int _step;
             private readonly NpcRoutineStep _definition;
-            public BeginOperation(EntityId actor, int step, NpcRoutineStep definition)
-            { _actor = actor; _step = step; _definition = definition ?? throw new ArgumentNullException(nameof(definition)); }
+            private readonly IReadOnlyList<PastFuture.Domain.Spatial.WorldPosition> _via;
+            public BeginOperation(EntityId actor, int step, NpcRoutineStep definition, IReadOnlyList<PastFuture.Domain.Spatial.WorldPosition> via)
+            { _actor = actor; _step = step; _definition = definition ?? throw new ArgumentNullException(nameof(definition)); _via = via; }
             internal override WorldRuleViolation Apply(RuntimeWorldState world, WorldOperationContext context)
             {
                 if (!world.Npcs.TryGet(_actor, out var state)) return WorldRuleViolation.UnknownNpc;
@@ -68,7 +71,7 @@ namespace PastFuture.Domain.Npcs
                 if (state.Status != NpcRoutineStatus.Waiting || state.StepIndex != _step) return WorldRuleViolation.NpcStateConflict;
                 if (context.Time < _definition.NotBefore) return WorldRuleViolation.NpcActionNotDue;
                 Replace(world, context, state, new NpcState(_actor, state.Routine, state.StepCount, _step, NpcRoutineStatus.Moving,
-                    state.Origin, _definition.Destination, context.Time, context.Time + _definition.TravelTime), WorldEventType.NpcTravelStarted);
+                    state.Origin, _definition.Destination, context.Time, context.Time + _definition.TravelTime, _via), WorldEventType.NpcTravelStarted);
                 return WorldRuleViolation.None;
             }
         }

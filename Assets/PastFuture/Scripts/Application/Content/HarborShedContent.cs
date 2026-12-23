@@ -12,10 +12,11 @@ namespace PastFuture.Application.Content
     /// one door, and its keeper. Not a GDD facility (no 백림해운 or warehouse is made): ids are in the TestFixture range and
     /// names say "테스트". Every time, size and position here is provisional.
     /// <para>
-    /// It does business from 08:00 to 19:00 on Days 1~7. The keeper leaves home in the square at 07:45, is at the door from
-    /// 07:50 (unlocks and opens it), works inside, is at the door again from 19:05 (closes and locks it) and walks home. So
-    /// the door is open before business starts and after it ends, and stays locked during business if the keeper is late
-    /// or hurt: the hours, the lock and who may be inside are separate.
+    /// It does business from 08:00 to 19:00 on Days 1~7. Since M6 step 4 (ADR-630) the keeper lives in the residential lane
+    /// and walks to work through the lane's south door, the harbor road and the square (<see cref="Life"/>): at the door from
+    /// 07:50 (unlocks and opens it), works inside, at the door again from 19:05 (closes and locks it) and walks home. So the
+    /// door is open before business starts and after it ends, and stays locked during business if the keeper is late or
+    /// hurt: the hours, the lock and who may be inside are separate.
     /// </para>
     /// </summary>
     public static class HarborShedContent
@@ -26,6 +27,7 @@ namespace PastFuture.Application.Content
         public const string KeeperName = "테스트 창고지기";
         public const int FirstDay = 1, LastDay = 7;
         public const int OpensAtMinute = 8 * 60, ClosesAtMinute = 19 * 60;
+        public const int AtDoorToUnlockMinute = 7 * 60 + 50, AtDoorToLockMinute = 19 * 60 + 5;
 
         /// <summary>Inside the shed: x 10~16.2, z -112~-104 (the square's east wall is its west wall).</summary>
         public static readonly WorldPosition SiteMin = new WorldPosition(10, -1, -112), SiteMax = new WorldPosition(16.2f, 4, -104);
@@ -37,18 +39,27 @@ namespace PastFuture.Application.Content
         /// <summary>The portal between the square and the shed, on the door line (x = 10 is inside the shed).</summary>
         public static readonly WorldPosition PortalPosition = new WorldPosition(10, 0, -108);
 
-        public static readonly WorldPosition KeeperHome = new WorldPosition(-8, 0, -114);
+        /// <summary>
+        /// The keeper's home on the east side of the residential lane (ADR-630), clear of the test resident's spot in front
+        /// of the south door (0, -33.5) and of the lane's tables.
+        /// </summary>
+        public static readonly WorldPosition KeeperHome = new WorldPosition(2.2f, 0, -22);
         public static readonly WorldPosition DoorOutside = new WorldPosition(9, 0, -108);
         public static readonly WorldPosition KeeperPost = new WorldPosition(13.5f, 0, -108);
 
         /// <summary>Steps per day: 0 unlock at the door, 1 attend inside, 2 lock at the door, 3 home.</summary>
-        public const int StepsPerDay = 4;
+        public const int StepsPerDay = NpcWorkLife.StepsPerDay;
 
-        public static GameTime LeavesHomeOn(int day) => GameTime.At(day, 7, 45);
+        /// <summary>The keeper's working life: home in the lane, the shed's door and a post inside it, Days 1~7.</summary>
+        public static readonly NpcWorkLife Life = new NpcWorkLife("HarborShed.Keeper", Keeper, "HarborShed", KeeperHome, DoorOutside, KeeperPost,
+            FirstDay, LastDay, AtDoorToUnlockMinute, AtDoorToLockMinute);
 
-        public static GameTime ArrivesToUnlockOn(int day) => GameTime.At(day, 7, 50);
+        /// <summary>When the keeper leaves home for work: the whole-minute walk from the lane before 07:50.</summary>
+        public static GameTime LeavesHomeOn(int day) => new GameTime(ArrivesToUnlockOn(day).Milliseconds - Life.CommuteTime(MainCityContent.Create(), MainCityContent.NpcPace).Milliseconds);
 
-        public static GameTime ArrivesToLockOn(int day) => GameTime.At(day, 19, 5);
+        public static GameTime ArrivesToUnlockOn(int day) => Life.AtDoorToOpenOn(day);
+
+        public static GameTime ArrivesToLockOn(int day) => Life.AtDoorToCloseOn(day);
 
         public static FacilityDefinition Create() => Create(Keeper);
 
@@ -58,8 +69,8 @@ namespace PastFuture.Application.Content
             var @lock = new List<int>();
             for (var day = FirstDay; day <= LastDay; day++)
             {
-                unlock.Add((day - FirstDay) * StepsPerDay);
-                @lock.Add((day - FirstDay) * StepsPerDay + 2);
+                unlock.Add(Life.OpenStepOn(day));
+                @lock.Add(Life.CloseStepOn(day));
             }
 
             return new FacilityDefinition(Facility, Name, MainCityContent.HarborShedSite,
@@ -67,27 +78,8 @@ namespace PastFuture.Application.Content
                 keeper, unlock, @lock);
         }
 
-        /// <summary>The keeper's days. <paramref name="lateBy"/> delays the arrival to unlock on Day 1 (tests only).</summary>
-        public static NpcRoutineDefinition CreateKeeperRoutine(GameDuration lateBy = default)
-        {
-            var minute = new GameDuration(60_000);
-            var steps = new List<NpcRoutineStep>();
-            for (var day = FirstDay; day <= LastDay; day++)
-            {
-                var leaves = LeavesHomeOn(day) + (day == FirstDay ? lateBy : GameDuration.Zero);
-                var atDoor = leaves + new GameDuration(5 * 60_000);
-                steps.Add(new NpcRoutineStep("HarborShed.Unlock", leaves, DoorOutside, new GameDuration(5 * 60_000), minute));
-                var inside = atDoor + minute;
-                var leavesPost = GameTime.At(day, 19, 3);
-                steps.Add(new NpcRoutineStep("HarborShed.Attend", inside, KeeperPost, minute, leavesPost - (inside + minute)));
-                steps.Add(new NpcRoutineStep("HarborShed.Lock", leavesPost, DoorOutside, new GameDuration(2 * 60_000), minute));
-                var leavesDoor = ArrivesToLockOn(day) + minute;
-                var home = leavesDoor + new GameDuration(5 * 60_000);
-                var rest = day < LastDay ? LeavesHomeOn(day + 1) - home : new GameDuration(36L * 60 * 60 * 1000);
-                steps.Add(new NpcRoutineStep("HarborShed.GoHome", leavesDoor, KeeperHome, new GameDuration(5 * 60_000), rest));
-            }
-
-            return new NpcRoutineDefinition("HarborShed.Keeper", Keeper, KeeperHome, steps);
-        }
+        /// <summary>The keeper's days, made from <see cref="Life"/>. <paramref name="lateBy"/> delays the Day 1 departure (tests only).</summary>
+        public static NpcRoutineDefinition CreateKeeperRoutine(GameDuration lateBy = default) =>
+            Life.Generate(MainCityContent.Create(), MainCityContent.NpcPace, lateBy);
     }
 }

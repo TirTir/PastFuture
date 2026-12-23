@@ -65,7 +65,8 @@ namespace PastFuture.Domain.Loops
             PastFuture.Domain.Commerce.CommerceDefinition commerce = null,
             PastFuture.Domain.Devices.DeviceNetworkDefinition devices = null,
             PastFuture.Domain.Spatial.CityDefinition city = null,
-            IEnumerable<PastFuture.Domain.Facilities.FacilityDefinition> facilities = null)
+            IEnumerable<PastFuture.Domain.Facilities.FacilityDefinition> facilities = null,
+            NpcWalkingPace npcPace = null)
         {
             if (string.IsNullOrEmpty(id))
             {
@@ -286,9 +287,19 @@ namespace PastFuture.Domain.Loops
                 {
                     if (!city.TryLocate(npc.InitialPosition, out _))
                         throw new ArgumentException("Every NPC must start inside a site of the city.", nameof(city));
+                    var from = npc.InitialPosition;
                     foreach (var step in npc.Steps)
+                    {
                         if (!city.TryLocate(step.Destination, out _))
                             throw new ArgumentException("Every NPC routine destination must lie inside a site of the city.", nameof(city));
+                        // ADR-630: NPCs walk the city's routes through its portals; a walk must have one, and with a pace it
+                        // may not be faster than that pace.
+                        if (!city.TryFindWalkingRoute(from, step.Destination, out var route))
+                            throw new ArgumentException("Every NPC walk must have a route through the city's portals.", nameof(city));
+                        if (npcPace != null && step.TravelTime.CompareTo(npcPace.Shortest(route)) < 0)
+                            throw new ArgumentException($"NPC {npc.Actor} walks to {step.Destination} faster than the city's pace.", nameof(npcPace));
+                        from = step.Destination;
+                    }
                 }
             }
 
@@ -315,6 +326,8 @@ namespace PastFuture.Domain.Loops
             facilityList.Sort((a, b) => a.Id.CompareTo(b.Id));
             Facilities = facilityList.AsReadOnly();
             City = city;
+            if (npcPace != null && city == null) throw new ArgumentException("An NPC pace needs a city.", nameof(npcPace));
+            NpcPace = npcPace;
             Id = id;
             Protagonist = protagonist;
             SelectionPolicy = selectionPolicy;
@@ -342,6 +355,9 @@ namespace PastFuture.Domain.Loops
         public IReadOnlyList<EntityId> InitialActors => _initialActors;
 
         public IReadOnlyList<NpcRoutineDefinition> Npcs { get; }
+
+        /// <summary>The walking pace every NPC walk of the city is checked against (ADR-630); null without a city.</summary>
+        public NpcWalkingPace NpcPace { get; }
         public IReadOnlyList<FallingHazardDefinition> FallingHazards { get; }
         public IReadOnlyList<CareProfile> CareProfiles { get; }
         public IReadOnlyList<AppointmentDefinition> Appointments { get; }

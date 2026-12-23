@@ -81,6 +81,9 @@ namespace PastFuture.Domain.Persistence
         public PositionData Destination { get; set; }
         public long StartedAt { get; set; }
         public long EndsAt { get; set; }
+
+        /// <summary>The corners of a routine walk (ADR-630); empty, never null, for a straight walk or no walk.</summary>
+        public PositionData[] Via { get; set; }
     }
 
     public sealed class ContentVersionData

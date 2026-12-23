@@ -33,14 +33,17 @@ namespace PastFuture.Domain.Spatial
     /// </summary>
     public sealed class WalkingRoute
     {
-        internal WalkingRoute(double metres, IReadOnlyList<string> portals, IReadOnlyList<string> sites)
+        internal WalkingRoute(double metres, IReadOnlyList<string> portals, IReadOnlyList<string> sites, IReadOnlyList<WorldPosition> waypoints)
         {
-            Metres = metres; Portals = portals; Sites = sites;
+            Metres = metres; Portals = portals; Sites = sites; Waypoints = waypoints;
         }
 
         public double Metres { get; }
         public IReadOnlyList<string> Portals { get; }
         public IReadOnlyList<string> Sites { get; }
+
+        /// <summary>The positions of <see cref="Portals"/> in order: the corners between the start and the end (ADR-630).</summary>
+        public IReadOnlyList<WorldPosition> Waypoints { get; }
 
         /// <summary>
         /// Game time spent walking the route at <paramref name="metresPerSecond"/> real speed under a clock running
@@ -78,7 +81,7 @@ namespace PastFuture.Domain.Spatial
         internal static WalkingRoute Find(IReadOnlyList<SitePortal> portals, LocationRef from, LocationRef to)
         {
             if (string.Equals(from.Site, to.Site, StringComparison.Ordinal))
-                return new WalkingRoute(Planar(from.Position, to.Position), Array.Empty<string>(), new[] { from.Site });
+                return new WalkingRoute(Planar(from.Position, to.Position), Array.Empty<string>(), new[] { from.Site }, Array.Empty<WorldPosition>());
 
             var n = portals.Count;
             var count = (2 * n) + 1;
@@ -113,14 +116,16 @@ namespace PastFuture.Domain.Spatial
             for (var at = previous[end]; at >= 0; at = previous[at]) path.Insert(0, at);
             var ids = new List<string>();
             var sites = new List<string> { from.Site };
+            var waypoints = new List<WorldPosition>();
             foreach (var node in path)
             {
                 var portal = portals[node / 2];
                 ids.Add(portal.Id);
+                waypoints.Add(portal.Position);
                 sites.Add(node % 2 == 0 ? portal.SiteA : portal.SiteB);
             }
 
-            return new WalkingRoute(distance[end], ids.AsReadOnly(), sites.AsReadOnly());
+            return new WalkingRoute(distance[end], ids.AsReadOnly(), sites.AsReadOnly(), waypoints.AsReadOnly());
         }
 
         private static int Node(int portal, string site, IReadOnlyList<SitePortal> portals) =>

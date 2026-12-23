@@ -1,3 +1,4 @@
+using PastFuture.Domain.Npcs;
 using PastFuture.Domain.Spatial;
 
 namespace PastFuture.Application.Content
@@ -27,6 +28,13 @@ namespace PastFuture.Application.Content
             Seaside = new DistrictId("District.08"), Outskirts = new DistrictId("District.09");
 
         /// <summary>Centre of the door in the room's south wall (StartRoomSceneBuilder, the region guard of ADR-603).</summary>
+        /// <summary>
+        /// How fast NPCs of Main walk (ADR-630): generated lives walk 1.4 real metres per second at the default 20x clock, a
+        /// human pace on screen. No authored walk may be faster than 6 m/s (a little above the player's 5.5 m/s sprint): the
+        /// lane's routines written before the pace walk 2.1~5.5 m/s and were left as they are. Provisional.
+        /// </summary>
+        public static readonly NpcWalkingPace NpcPace = new NpcWalkingPace(1.4, 20, 6.0);
+
         public static readonly WorldPosition RoomDoorPosition = new WorldPosition(0.5f, 0, -2.2f);
 
         /// <summary>Centre of the 2 m door in the lane's south end wall (ADR-628).</summary>

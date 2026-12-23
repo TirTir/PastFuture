@@ -104,7 +104,7 @@ namespace PastFuture.Tests.PlayMode.Scenes
             var session=_root.Session;var rig=Rig;
             PressAndRelease(_keyboard.f5Key);yield return Wait(()=>_root.LastSave!=null&&_root.LastSave.IsSaved);
             PressAndRelease(_keyboard.f8Key);yield return Wait(()=>_root.Session!=session&&Host.Ready&&Rig!=null&&Rig!=rig);
-            book=View(Book);Assert.That(book.IsShownHeld,Is.True);Assert.That(_root.EntityPresentations.Count,Is.EqualTo(15),"Player, book and the lane's note, log, memo, record card, resident, investigator, product, keeper, passerby and four devices.");
+            book=View(Book);Assert.That(book.IsShownHeld,Is.True);Assert.That(_root.EntityPresentations.Count,Is.EqualTo(16),"Player, book and the lane's note, log, memo, record card, resident, investigator, product, keeper, passerby, four devices and the shed keeper, who lives in the lane (ADR-630).");
             PressAndRelease(_keyboard.eKey);yield return Wait(()=>!book.IsShownHeld&&State(Book).Pose.Sleeping);
             var outside=State(Book).Pose.Position;Assert.That(outside.Z,Is.LessThan(-20));
             Face(0);Press(_keyboard.wKey);yield return Wait(()=>Rig.transform.position.z> -1.6f,15);Release(_keyboard.wKey);
@@ -204,7 +204,7 @@ namespace PastFuture.Tests.PlayMode.Scenes
             _root.RequestLoad();Assert.That(_root.ProcessLoadRequest(),Is.True);Host.Rebuild();
             yield return Wait(()=>Host.Ready&&Rig!=null);
             Assert.That(backends[0].Closed,Is.True);Assert.That(_root.Loop.ExecutionGeneration,Is.EqualTo(loop.ExecutionGeneration+1));
-            Assert.That(_root.EntityPresentations.Count,Is.EqualTo(24));
+            Assert.That(_root.EntityPresentations.Count,Is.EqualTo(25),"ADR-630: the shed keeper lives in the lane.");
             Assert.That(UnityEngine.Object.FindObjectsByType<FirstPersonPlayerRig>(UnityEngine.FindObjectsSortMode.None).Length,Is.EqualTo(1));
         }
         [UnityTest]public IEnumerator UNITY_T026_Reduced_ThreeRegionRoundTrips_KeepOneRigAndNoDuplicateSceneOrItemBindings()
@@ -213,11 +213,11 @@ namespace PastFuture.Tests.PlayMode.Scenes
             for(var i=0;i<3;i++)
             {
                 Place(0,-30);yield return Wait(()=>Host.Policy.Get(SliceRegions.Room).Status==RegionStatus.Unloaded);
-                Assert.That(_root.EntityPresentations.Count,Is.EqualTo(16),"Player and the lane's note, log, memo, record card, resident, investigator, product, keeper, passerby and four devices; z -30 also preloads the harbor: the shed keeper and its door (ADR-629).");
+                Assert.That(_root.EntityPresentations.Count,Is.EqualTo(16),"Player and the lane's note, log, memo, record card, resident, investigator, product, keeper, passerby and four devices; z -30 also preloads the harbor and its shed door (ADR-629); the shed keeper lives in the lane (ADR-630).");
                 Place(0,-0.6f);yield return Wait(()=>Host.Policy.Get(SliceRegions.Room).Status==RegionStatus.Active);
                 // The harbor preloaded at z -30 unloads after the room is back (ADR-629 gave it bindings).
                 yield return Wait(()=>Host.Policy.Get(SliceRegions.Harbor).Status==RegionStatus.Unloaded);
-                Assert.That(_root.EntityPresentations.Count,Is.EqualTo(24));
+                Assert.That(_root.EntityPresentations.Count,Is.EqualTo(25));
                 Assert.That(UnityEngine.Object.FindObjectsByType<FirstPersonPlayerRig>(UnityEngine.FindObjectsSortMode.None).Length,Is.EqualTo(1));
                 var count=0;for(var n=0;n<SceneManager.sceneCount;n++)if(SceneManager.GetSceneAt(n).name=="StartRoom")count++;
                 Assert.That(count,Is.EqualTo(1));yield return new UnityEngine.WaitForSeconds(2.1f);

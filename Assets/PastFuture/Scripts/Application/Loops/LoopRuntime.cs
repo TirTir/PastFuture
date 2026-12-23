@@ -100,7 +100,7 @@ namespace PastFuture.Application.Loops
             Knowledge = new KnowledgeService(Simulation, InheritedKnowledge);
             Care = new CareService(Simulation,Definition.CareProfiles);
             SocialDecisions = new NpcSocialDecisionService(Simulation,Knowledge,Definition.Npcs);
-            Npcs = new NpcRoutineService(Simulation, Definition.Npcs,SocialDecisions);
+            Npcs = new NpcRoutineService(Simulation, Definition.Npcs,SocialDecisions,Definition.City);
             FallingHazards = new FallingHazardService(this);
             Appointments = new AppointmentService(Simulation,Knowledge,Definition.Appointments);
             TestAccident = new PastFuture.Application.Endings.TestAccidentService(Simulation, Definition.Protagonist, Definition.InitialEvents);

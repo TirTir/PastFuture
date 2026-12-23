@@ -198,18 +198,23 @@ namespace PastFuture.Bootstrap
             /// <summary>
             /// NPC views follow the one logical position (ADR-605, NpcBodyAdapter): created in an active region from the
             /// current world state, removed before their region unloads. A view is presentation, never an NPC's state.
+            /// ADR-630: the body exists exactly while the NPC is at SLOD0 (<see cref="NpcSimulationLod"/>). An NPC that walks
+            /// out of the active regions loses its body and one that walks into them gets it at its place on the route;
+            /// neither changes the NPC.
             /// </summary>
             private void SyncNpcs()
             {
                 foreach(var state in _loop.World.Npcs.GetAll())
                 {
                     var p=state.PositionAt(_loop.Simulation.Now);
+                    var detailed=NpcSimulationLod.For(_loop,Policy,state.Actor)==NpcSimulationLevel.Detailed;
                     if(_npcViews.TryGetValue(state.Actor,out var existing))
                     {
-                        if(existing!=null)continue;
+                        if(existing!=null&&detailed)continue;
+                        if(existing!=null){RemoveNpc(state.Actor);continue;}
                         _npcViews.Remove(state.Actor);
                     }
-                    if(Policy.Get(SliceRegions.At(p)).Status!=RegionStatus.Active)continue;
+                    if(!detailed)continue;
                     var npc=new UnityEngine.GameObject("NPC_"+state.Actor.Value);npc.SetActive(false);
                     SceneManager.MoveGameObjectToScene(npc,_persistent);npc.transform.position=Vector(p);
                     var collider=npc.AddComponent<UnityEngine.CapsuleCollider>();collider.height=2f;collider.radius=0.35f;collider.center=new UnityEngine.Vector3(0,1,0);

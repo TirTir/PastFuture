@@ -50,7 +50,7 @@ namespace PastFuture.Domain.Persistence
     public static class WorldSnapshot
     {
         /// <summary>Schema of <see cref="WorldSnapshotData"/>. Increase it when a field changes.</summary>
-        public const int SchemaVersion = 25;
+        public const int SchemaVersion = 26;
 
         public static WorldSnapshotData Capture(RuntimeWorldState world, IScheduledEventPayloadCodec payloads)
         {
@@ -529,9 +529,23 @@ namespace PastFuture.Domain.Persistence
                 if (world.Npcs.TryGet(actor, out _)) throw new SnapshotException($"NPC {actor} is listed twice.");
                 var origin = Require(npc.Origin, "NPC origin");
                 var destination = Require(npc.Destination, "NPC destination");
-                world.Npcs.Set(new NpcState(actor, npc.Routine, npc.StepCount, npc.StepIndex, Enum<NpcRoutineStatus>(npc.Status),
-                    new WorldPosition(origin.X, origin.Y, origin.Z), new WorldPosition(destination.X, destination.Y, destination.Z),
-                    new GameTime(npc.StartedAt), new GameTime(npc.EndsAt)));
+                var via = new List<WorldPosition>();
+                foreach (var corner in Require(npc.Via, "NPC corners"))
+                {
+                    var c = Require(corner, "NPC corner");
+                    via.Add(new WorldPosition(c.X, c.Y, c.Z));
+                }
+
+                try
+                {
+                    world.Npcs.Set(new NpcState(actor, npc.Routine, npc.StepCount, npc.StepIndex, Enum<NpcRoutineStatus>(npc.Status),
+                        new WorldPosition(origin.X, origin.Y, origin.Z), new WorldPosition(destination.X, destination.Y, destination.Z),
+                        new GameTime(npc.StartedAt), new GameTime(npc.EndsAt), via));
+                }
+                catch (ArgumentException e)
+                {
+                    throw new SnapshotException($"NPC {actor}: {e.Message}");
+                }
             }
 
             if (data.Revision < 0 || data.LastTransactionId < 0 || data.LastEventSequence < 0)
@@ -554,6 +568,7 @@ namespace PastFuture.Domain.Persistence
                     Status = (int)npc.Status, StartedAt = npc.StartedAt.Milliseconds, EndsAt = npc.EndsAt.Milliseconds,
                     Origin = new PositionData { X = npc.Origin.X, Y = npc.Origin.Y, Z = npc.Origin.Z },
                     Destination = new PositionData { X = npc.Destination.X, Y = npc.Destination.Y, Z = npc.Destination.Z },
+                    Via = Array.ConvertAll(new List<WorldPosition>(npc.Via).ToArray(), c => new PositionData { X = c.X, Y = c.Y, Z = c.Z }),
                 });
             }
             return records.ToArray();
