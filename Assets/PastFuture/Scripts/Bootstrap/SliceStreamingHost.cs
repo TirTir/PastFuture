@@ -113,6 +113,9 @@ namespace PastFuture.Bootstrap
                         foreach(var region in Policy.Regions)if(region.Definition.Distance(p.Position)<=RegionStreamingPolicy.PreloadDistance)pins.Add(region.Definition.Id);
                     }
                 }
+                // ADR-634: the stop the bus goes to is loaded from the boarding on, not in the last second before the arrival.
+                var ride=_loop.Transit.Ride;
+                if(ride!=null)pins.Add(SliceRegions.At(_loop.Transit.Definition.FindTrip(ride.From,ride.Departs).To.Alight.Position));
                 Policy.Update(pose.Position,SliceRegions.At(pose.Position),pins,UnityEngine.Time.realtimeSinceStartupAsDouble);
                 if(_operation!=null)
                 {
@@ -131,6 +134,7 @@ namespace PastFuture.Bootstrap
                 SyncFacilities();
                 SyncCellDoor();
                 var critical=Policy.Get(SliceRegions.At(pose.Position));
+                _rig.SetGroundMissing(Ready&&critical.Status!=RegionStatus.Active);
                 var allMovingReady=true;
                 foreach(var region in Policy.Regions)if(pins.Contains(region.Definition.Id)&&region.Status!=RegionStatus.Active)allMovingReady=false;
                 if(!Ready&&critical.Status==RegionStatus.Active&&allMovingReady)

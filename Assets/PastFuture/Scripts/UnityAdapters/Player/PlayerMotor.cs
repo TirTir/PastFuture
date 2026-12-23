@@ -68,6 +68,33 @@ namespace PastFuture.UnityAdapters.Player
             _controller.minMoveDistance = 0f;
         }
 
+        /// <summary>
+        /// The body is carried by something else (ADR-634: it sits in the bus): it neither walks, jumps nor falls and does not
+        /// touch anything until it is let go.
+        /// </summary>
+        public bool IsCarried { get; private set; }
+
+        public void SetCarried(bool carried)
+        {
+            if (IsCarried == carried) return;
+            IsCarried = carried;
+            if (_controller == null) _controller = GetComponent<UnityEngine.CharacterController>();
+            _controller.enabled = !carried;
+            RestoreState(transform.position, UnityEngine.Vector3.zero);
+        }
+
+        /// <summary>
+        /// The place the body stands in has no loaded ground (ADR-634: the bus put its passenger where loading had failed): it
+        /// stays where it is instead of falling.
+        /// </summary>
+        public bool IsGroundMissing { get; set; }
+
+        /// <summary>Puts a carried body where its carrier is.</summary>
+        public void CarryTo(UnityEngine.Vector3 position)
+        {
+            if (IsCarried) transform.position = position;
+        }
+
         private void OnDisable()
         {
             _intent = UnityEngine.Vector3.zero;
@@ -90,7 +117,7 @@ namespace PastFuture.UnityAdapters.Player
 
         private void Update()
         {
-            if (_pause?.IsPaused == true)
+            if (IsCarried || IsGroundMissing || _pause?.IsPaused == true)
             {
                 _jumpRequested = false;
                 return;

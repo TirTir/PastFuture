@@ -46,6 +46,7 @@
     <Compile Include="../../../Assets/Tests/EditMode/Commerce/LedgerAndPayrollTests.cs" Link="LedgerAndPayrollTests.cs" />
     <Compile Include="../../../Assets/Tests/EditMode/Crime/CrimeAndPoliceTests.cs" Link="CrimeAndPoliceTests.cs" />
     <Compile Include="../../../Assets/Tests/EditMode/Crime/ArrestAndCustodyTests.cs" Link="ArrestAndCustodyTests.cs" />
+    <Compile Include="../../../Assets/Tests/EditMode/Transit/BusRouteTests.cs" Link="BusRouteTests.cs" />
     <Compile Include="../../../Assets/Tests/EditMode/Investigation/RecordCardTests.cs" Link="RecordCardTests.cs" />
     <Compile Include="../../../Assets/Tests/EditMode/Investigation/HearsayTests.cs" Link="HearsayTests.cs" />
     <Compile Include="../../../Assets/Tests/EditMode/Investigation/GeneralRouteTests.cs" Link="GeneralRouteTests.cs" />

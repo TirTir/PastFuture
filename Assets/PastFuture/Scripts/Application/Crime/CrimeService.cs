@@ -200,7 +200,7 @@ namespace PastFuture.Application.Crime
             var record = World.Crime.FindCase(dispatch.Case);
             var protagonist = _loop.Protagonist;
             return Definition.Custody != null && record.Suspect == protagonist && record.Spotted == protagonist && !World.Health.IsDead(protagonist)
-                && World.Crime.HeldCustody(protagonist) == null && InvestigationOperations.TryGetPlayerPosition(World, protagonist, out var player)
+                && World.Crime.HeldCustody(protagonist) == null && World.Transit.RideOf(protagonist) == null && InvestigationOperations.TryGetPlayerPosition(World, protagonist, out var player)
                 && Horizontal(player, dispatch.Target) <= Definition.Custody.ArrestDistance;
         }
 

@@ -16,6 +16,9 @@ namespace PastFuture.Domain.Commerce
 
         /// <summary>A fine charged at an arrest (ADR-633). Its key names the police case.</summary>
         Fine = 4,
+
+        /// <summary>A bus fare paid at boarding (ADR-634). Its key names the ride.</summary>
+        Fare = 5,
     }
 
     public enum WorkStatus

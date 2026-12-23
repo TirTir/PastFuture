@@ -12,6 +12,9 @@ namespace PastFuture.Domain.Entities
 
         /// <summary>A fixed facility with an entrance (ADR-629). It has no item placement.</summary>
         Facility = 4,
+
+        /// <summary>A vehicle (ADR-634). Its place follows from its timetable; it has no item placement.</summary>
+        Vehicle = 5,
     }
 
     /// <summary>

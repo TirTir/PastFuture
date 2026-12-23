@@ -134,6 +134,11 @@ namespace PastFuture.Domain.Items
                     return WorldRuleViolation.InvalidActor;
                 }
 
+                if (world.Transit.RideOf(_actor) != null)
+                {
+                    return WorldRuleViolation.ActorRiding;
+                }
+
                 if (!world.Items.TryGetPlacement(_item, out var placement))
                 {
                     return WorldRuleViolation.UnknownItem;
@@ -198,6 +203,12 @@ namespace PastFuture.Domain.Items
                 if (placement.Kind != ItemPlacementKind.HeldBy || placement.Holder != _actor)
                 {
                     return WorldRuleViolation.NotHolding;
+                }
+
+                // ADR-634: nothing is put down in the moving bus.
+                if (world.Transit.RideOf(_actor) != null)
+                {
+                    return WorldRuleViolation.ActorRiding;
                 }
 
                 SetPlacement(world, context, _item, ItemPlacement.InWorld);

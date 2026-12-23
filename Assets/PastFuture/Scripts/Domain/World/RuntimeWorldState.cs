@@ -75,6 +75,7 @@ namespace PastFuture.Domain.World
             Devices = new PastFuture.Domain.Devices.DeviceStore();
             Facilities = new PastFuture.Domain.Facilities.FacilityStore();
             Crime = new PastFuture.Domain.Crime.CrimeStore();
+            Transit = new PastFuture.Domain.Transit.TransitStore();
             LoopState = new LoopStateStore();
             Health = new HealthStore();
             Knowledge = new KnowledgeStore();
@@ -151,6 +152,9 @@ namespace PastFuture.Domain.World
 
         /// <summary>Actual crimes, witnesses, police cases and dispatches (ADR-632).</summary>
         public PastFuture.Domain.Crime.CrimeStore Crime { get; }
+
+        /// <summary>Actual bus rides (ADR-634). Where the bus is follows from the timetable and is not state.</summary>
+        public PastFuture.Domain.Transit.TransitStore Transit { get; }
 
         /// <summary>The protagonist and the requested termination of this loop (ADR-585).</summary>
         public LoopStateStore LoopState { get; }

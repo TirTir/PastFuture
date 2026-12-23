@@ -68,7 +68,8 @@ namespace PastFuture.Domain.Loops
             IEnumerable<PastFuture.Domain.Facilities.FacilityDefinition> facilities = null,
             NpcWalkingPace npcPace = null,
             PastFuture.Domain.Commerce.EconomyDefinition economy = null,
-            PastFuture.Domain.Crime.CrimeDefinition crime = null)
+            PastFuture.Domain.Crime.CrimeDefinition crime = null,
+            PastFuture.Domain.Transit.TransitDefinition transit = null)
         {
             if (string.IsNullOrEmpty(id))
             {
@@ -331,6 +332,26 @@ namespace PastFuture.Domain.Loops
             if (npcPace != null && city == null) throw new ArgumentException("An NPC pace needs a city.", nameof(npcPace));
             NpcPace = npcPace;
 
+            // ADR-634: the bus is a new entity; its stops, passengers' places and doors lie in the stops' sites of the city.
+            if (transit != null)
+            {
+                if (!items.Add(transit.Bus) || city == null || playerStart == null)
+                    throw new ArgumentException("A bus must be a new entity in a city with a player pose.", nameof(transit));
+                foreach (var stop in transit.Stops)
+                {
+                    var site = city.FindSite(stop.Site);
+                    var seat = new PastFuture.Domain.Spatial.WorldPosition(stop.Bus.X + transit.Seat.X, stop.Bus.Y + transit.Seat.Y, stop.Bus.Z + transit.Seat.Z);
+                    if (site == null || !site.Contains(stop.Bus) || !site.Contains(stop.Door) || !site.Contains(stop.Alight.Position) || !site.Contains(seat))
+                        throw new ArgumentException($"Stop {stop.Id} must lie inside its site.", nameof(transit));
+                }
+
+                // Getting off must never strand anyone: the stops are also joined on foot.
+                if (!city.TryFindWalkingRoute(transit.First.Alight.Position, transit.Second.Alight.Position, out _))
+                    throw new ArgumentException("The stops of a line must be joined on foot.", nameof(transit));
+            }
+
+            Transit = transit;
+
             // ADR-631: accounts belong to initial actors or facilities and do not reuse the shop's ids; an employee is an
             // NPC whose routine is its contract's work life.
             if (economy != null)
@@ -339,8 +360,8 @@ namespace PastFuture.Domain.Loops
                 {
                     if ((commerce != null && (account.Id == PastFuture.Domain.Commerce.CommerceDefinition.PlayerAccount
                             || account.Id == PastFuture.Domain.Commerce.CommerceDefinition.TillAccount))
-                        || (Array.IndexOf(_initialActors, account.Owner) < 0 && facilityList.Find(f => f.Id == account.Owner) == null))
-                        throw new ArgumentException($"Account {account.Id} must be new and owned by an initial actor or a facility.", nameof(economy));
+                        || (Array.IndexOf(_initialActors, account.Owner) < 0 && facilityList.Find(f => f.Id == account.Owner) == null && account.Owner != (transit?.Bus ?? EntityId.None)))
+                        throw new ArgumentException($"Account {account.Id} must be new and owned by an initial actor, a facility or the bus.", nameof(economy));
                 }
 
                 foreach (var contract in economy.Contracts)
@@ -354,6 +375,10 @@ namespace PastFuture.Domain.Loops
             }
 
             Economy = economy;
+
+            // ADR-634: fares go into an account of the bus.
+            if (transit != null && economy?.FindAccount(transit.FareAccount)?.Owner != transit.Bus)
+                throw new ArgumentException("A bus needs its own fare account.", nameof(transit));
 
             // ADR-632: a trespass is in a facility of this loop; the officer is an NPC (not the protagonist) whose routine
             // is its work life, and is not a witness of its own reports.
@@ -424,6 +449,9 @@ namespace PastFuture.Domain.Loops
 
         /// <summary>The loop's crimes and police (ADR-632), or null.</summary>
         public PastFuture.Domain.Crime.CrimeDefinition Crime { get; }
+
+        /// <summary>The loop's bus line (ADR-634), or null.</summary>
+        public PastFuture.Domain.Transit.TransitDefinition Transit { get; }
         public IReadOnlyList<FallingHazardDefinition> FallingHazards { get; }
         public IReadOnlyList<CareProfile> CareProfiles { get; }
         public IReadOnlyList<AppointmentDefinition> Appointments { get; }

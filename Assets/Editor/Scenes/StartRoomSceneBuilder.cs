@@ -16,6 +16,8 @@ namespace PastFuture.Editor.Scenes
         public const string PersistentScenePath = "Assets/PastFuture/Scenes/PersistentGameplay.unity";
         public const string LaneScenePath = "Assets/PastFuture/Scenes/ResidentialLane.unity";
         public const string HarborScenePath = "Assets/PastFuture/Scenes/HarborTest.unity";
+        public const string BusRoadScenePath = "Assets/PastFuture/Scenes/BusRoad.unity";
+        public const string CentralScenePath = "Assets/PastFuture/Scenes/CentralTest.unity";
         public const string PanelSettingsPath = "Assets/PastFuture/Settings/UI/RuntimePanelSettings.asset";
         public const string ThemePath = "Assets/PastFuture/Settings/UI/RuntimeTheme.tss";
 
@@ -80,10 +82,12 @@ namespace PastFuture.Editor.Scenes
             BuildPersistent(controls,panelSettings);
             BuildLane();
             BuildHarbor();
+            BuildBusRoad();
+            BuildCentral();
         }
 
         /// <summary>
-        /// Regenerates only the lane and the test harbor (ADR-628), leaving the start room and persistent scenes as they are.
+        /// Regenerates only the lane, the test harbor (ADR-628) and the bus road with the stop of 01 (ADR-634), leaving the start room and persistent scenes as they are.
         /// <para>Batchmode: <c>Unity -batchmode -nographics -projectPath . -executeMethod PastFuture.Editor.Scenes.StartRoomSceneBuilder.BuildStreamingEnvironments -quit</c></para>
         /// </summary>
         [UnityEditor.MenuItem("PastFuture/Scenes/Generate Lane and Harbor Scenes")]
@@ -91,6 +95,8 @@ namespace PastFuture.Editor.Scenes
         {
             BuildLane();
             BuildHarbor();
+            BuildBusRoad();
+            BuildCentral();
         }
 
         private static void BuildPersistent(UnityEngine.InputSystem.InputActionAsset controls,UnityEngine.UIElements.PanelSettings settings)
@@ -170,10 +176,54 @@ namespace PastFuture.Editor.Scenes
             M1TestSceneBuilder.Box(root,"Shed_South",new UnityEngine.Vector3(13.3f,1.4f,-112.1f),new UnityEngine.Vector3(6.2f,2.8f,0.2f));
             M1TestSceneBuilder.Box(root,"Shed_East",new UnityEngine.Vector3(16.3f,1.4f,-108),new UnityEngine.Vector3(0.2f,2.8f,8.4f));
             M1TestSceneBuilder.Box(root,"Shed_Crate",new UnityEngine.Vector3(15.2f,0.4f,-110.8f),new UnityEngine.Vector3(1,0.8f,1));
-            M1TestSceneBuilder.Box(root,"Square_South",new UnityEngine.Vector3(0,1.4f,-116.1f),new UnityEngine.Vector3(20.4f,2.8f,0.2f));
+            // ADR-634: the south wall has a 2 m opening (2.1 m high) to the bus stop.
+            M1TestSceneBuilder.Box(root,"Square_SouthWest",new UnityEngine.Vector3(-5.6f,1.4f,-116.1f),new UnityEngine.Vector3(9.2f,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Square_SouthEast",new UnityEngine.Vector3(5.6f,1.4f,-116.1f),new UnityEngine.Vector3(9.2f,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Square_SouthLintel",new UnityEngine.Vector3(0,2.45f,-116.1f),new UnityEngine.Vector3(2,0.7f,0.2f));
             M1TestSceneBuilder.Box(root,"Square_Bollard",new UnityEngine.Vector3(6,0.5f,-110),new UnityEngine.Vector3(0.4f,1,0.4f));
             root.gameObject.SetActive(false);
             if(!UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene,HarborScenePath))throw new InvalidOperationException("Could not save harbor scene.");
+            UnityEditor.AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>The harbor bus stop and the 300 m road to 01 (ADR-634): a 3 m pavement, a 1.2 m fence and the carriageway. Greybox; boxes match HarborBusContent.</summary>
+        private static void BuildBusRoad()
+        {
+            var scene=UnityEditor.SceneManagement.EditorSceneManager.NewScene(UnityEditor.SceneManagement.NewSceneSetup.EmptyScene,UnityEditor.SceneManagement.NewSceneMode.Single);
+            var root=new UnityEngine.GameObject("BusRoadEnvironment").transform;
+            M1TestSceneBuilder.Box(root,"Pavement_Floor",new UnityEngine.Vector3(-142,-0.1f,-117.65f),new UnityEngine.Vector3(304,0.2f,3.3f));
+            M1TestSceneBuilder.Box(root,"Road_Floor",new UnityEngine.Vector3(-142,-0.15f,-122.65f),new UnityEngine.Vector3(304,0.2f,6.7f));
+            M1TestSceneBuilder.Box(root,"Road_Fence",new UnityEngine.Vector3(-142,0.6f,-119.3f),new UnityEngine.Vector3(304,1.2f,0.2f));
+            M1TestSceneBuilder.Box(root,"Road_South",new UnityEngine.Vector3(-142,1.4f,-126.1f),new UnityEngine.Vector3(304,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Road_East",new UnityEngine.Vector3(10.1f,1.4f,-121.1f),new UnityEngine.Vector3(0.2f,2.8f,9.8f));
+            // The square's own south wall closes the pavement from x -10.2 to 10.2.
+            M1TestSceneBuilder.Box(root,"Pavement_North",new UnityEngine.Vector3(-152.1f,1.4f,-116.1f),new UnityEngine.Vector3(283.8f,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Stop_Post",new UnityEngine.Vector3(-7,1.2f,-116.5f),new UnityEngine.Vector3(0.1f,2.4f,0.1f));
+            M1TestSceneBuilder.Box(root,"Stop_Sign",new UnityEngine.Vector3(-7,2.1f,-116.5f),new UnityEngine.Vector3(0.6f,0.6f,0.12f));
+            M1TestSceneBuilder.Box(root,"Stop_Bench",new UnityEngine.Vector3(-1.8f,0.25f,-116.6f),new UnityEngine.Vector3(1.4f,0.5f,0.4f));
+            root.gameObject.SetActive(false);
+            if(!UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene,BusRoadScenePath))throw new InvalidOperationException("Could not save "+BusRoadScenePath+".");
+            UnityEditor.AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>The small test stop square of 01 (ADR-634), open to the pavement. Greybox only; no formal facility.</summary>
+        private static void BuildCentral()
+        {
+            var scene=UnityEditor.SceneManagement.EditorSceneManager.NewScene(UnityEditor.SceneManagement.NewSceneSetup.EmptyScene,UnityEditor.SceneManagement.NewSceneMode.Single);
+            var root=new UnityEngine.GameObject("CentralTestEnvironment").transform;
+            M1TestSceneBuilder.Box(root,"Pavement_Floor",new UnityEngine.Vector3(-304,-0.1f,-117.75f),new UnityEngine.Vector3(20,0.2f,3.1f));
+            M1TestSceneBuilder.Box(root,"Road_Floor",new UnityEngine.Vector3(-304,-0.15f,-122.65f),new UnityEngine.Vector3(20,0.2f,6.7f));
+            M1TestSceneBuilder.Box(root,"Road_Fence",new UnityEngine.Vector3(-304,0.6f,-119.3f),new UnityEngine.Vector3(20,1.2f,0.2f));
+            M1TestSceneBuilder.Box(root,"Road_South",new UnityEngine.Vector3(-304,1.4f,-126.1f),new UnityEngine.Vector3(20,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Stop_Floor",new UnityEngine.Vector3(-304,-0.1f,-111.1f),new UnityEngine.Vector3(20,0.2f,10.2f));
+            M1TestSceneBuilder.Box(root,"Stop_West",new UnityEngine.Vector3(-314.1f,1.4f,-116.1f),new UnityEngine.Vector3(0.2f,2.8f,20.2f));
+            M1TestSceneBuilder.Box(root,"Stop_East",new UnityEngine.Vector3(-293.9f,1.4f,-111),new UnityEngine.Vector3(0.2f,2.8f,10));
+            M1TestSceneBuilder.Box(root,"Stop_North",new UnityEngine.Vector3(-304,1.4f,-105.9f),new UnityEngine.Vector3(20.4f,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Stop_Post",new UnityEngine.Vector3(-307,1.2f,-116.5f),new UnityEngine.Vector3(0.1f,2.4f,0.1f));
+            M1TestSceneBuilder.Box(root,"Stop_Sign",new UnityEngine.Vector3(-307,2.1f,-116.5f),new UnityEngine.Vector3(0.6f,0.6f,0.12f));
+            M1TestSceneBuilder.Box(root,"Stop_Bench",new UnityEngine.Vector3(-301,0.25f,-115.6f),new UnityEngine.Vector3(1.6f,0.5f,0.4f));
+            root.gameObject.SetActive(false);
+            if(!UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene,CentralScenePath))throw new InvalidOperationException("Could not save "+CentralScenePath+".");
             UnityEditor.AssetDatabase.SaveAssets();
         }
 

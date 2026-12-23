@@ -85,7 +85,7 @@ namespace PastFuture.Tests.PlayMode.Scenes
             yield return Wait(()=>Host.Policy.Get(SliceRegions.Room).Status==RegionStatus.Unloaded);
             Assert.That(SceneManager.GetSceneByName("StartRoom").isLoaded,Is.False);
             Assert.That(_root.Session,Is.SameAs(session));Assert.That(_root.Loop,Is.SameAs(loop));Assert.That(Rig,Is.SameAs(rig));
-            Assert.That(_root.EntityPresentations.IsCurrent(old),Is.False);Assert.That(_root.World.Entities.Count,Is.EqualTo(27),"ADR-605/606/629/632: plus the test-mystery, test-shop, test-device, test-shed and test-police fixtures.");
+            Assert.That(_root.EntityPresentations.IsCurrent(old),Is.False);Assert.That(_root.World.Entities.Count,Is.EqualTo(28),"ADR-605/606/629/632/634: plus the test-mystery, test-shop, test-device, test-shed, test-police and test-bus fixtures.");
             Face(0);Press(_keyboard.wKey);yield return Wait(()=>Rig.transform.position.z> -1.6f,15);Release(_keyboard.wKey);
             Assert.That(Host.Policy.Get(SliceRegions.Room).Status,Is.EqualTo(RegionStatus.Active));Assert.That(View(Book).Entity.Binding,Is.Not.EqualTo(old));
             Assert.That(UnityEngine.Object.FindObjectsByType<FirstPersonPlayerRig>(UnityEngine.FindObjectsSortMode.None).Length,Is.EqualTo(1));

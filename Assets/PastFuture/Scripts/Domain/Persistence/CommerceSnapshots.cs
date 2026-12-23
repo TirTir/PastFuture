@@ -175,7 +175,7 @@ namespace PastFuture.Domain.Persistence
             var replay = new Dictionary<string, long>(System.StringComparer.Ordinal);
             foreach (var a in store.Accounts)
             {
-                if (!world.Entities.TryGetKind(a.Owner, out var kind) || (kind != EntityKind.Actor && kind != EntityKind.Facility)
+                if (!world.Entities.TryGetKind(a.Owner, out var kind) || (kind != EntityKind.Actor && kind != EntityKind.Facility && kind != EntityKind.Vehicle)
                     || (a.Kind == AccountKind.Ordinary && (a.Opening < 0 || a.Balance < 0)))
                     errors.Add($"Account {a.Id} is invalid.");
                 replay[a.Id] = a.Opening;
@@ -224,6 +224,12 @@ namespace PastFuture.Domain.Persistence
                         if (t.Postings.Count != 2 || debit != protagonist || t.Item.IsValid || !t.Key.StartsWith("Fine:Case", System.StringComparison.Ordinal)
                             || t.AmountOn(CommerceDefinition.PlayerAccount) >= 0)
                             errors.Add($"Transaction {t.Id} is not a fine.");
+                        break;
+                    case LedgerKind.Fare:
+                        // ADR-634: the ride it paid for is checked with the rides.
+                        if (t.Postings.Count != 2 || debit != protagonist || t.Item.IsValid || !t.Key.StartsWith("Fare:Ride", System.StringComparison.Ordinal)
+                            || t.AmountOn(CommerceDefinition.PlayerAccount) >= 0)
+                            errors.Add($"Transaction {t.Id} is not a fare.");
                         break;
                     default:
                         var obligation = FindByKey(store, t.Key);

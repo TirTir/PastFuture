@@ -107,6 +107,7 @@ namespace PastFuture.Application.Loops
             ConditionalEvents = new ConditionalEventService(Simulation, Definition.InitialEvents, TestAccident.FinishEffects);
             Witnesses = new WitnessService(Simulation, Definition.Perception);
             PlayerPoses = new PlayerPoseService(this);
+            Transit = new PastFuture.Application.Transit.TransitService(this);
             ItemSpatial = new ItemSpatialService(this);
             Investigation = new PastFuture.Application.Investigation.InvestigationService(Simulation, Definition.Protagonist, Definition.Investigation, Definition.Devices);
             Commerce = new PastFuture.Application.Commerce.CommerceService(Simulation, Definition.Protagonist, Definition.Commerce);
@@ -178,6 +179,9 @@ namespace PastFuture.Application.Loops
 
         /// <summary>Trespasses, reports, police cases and dispatches (ADR-632); registers nothing without crimes.</summary>
         public PastFuture.Application.Crime.CrimeService Crime { get; }
+
+        /// <summary>The bus line and its rides (ADR-634); registers nothing without one.</summary>
+        public PastFuture.Application.Transit.TransitService Transit { get; }
 
         /// <summary>
         /// The session's inherited knowledge as it was when this loop started (ADR-586). What was learned in earlier

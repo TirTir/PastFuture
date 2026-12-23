@@ -260,6 +260,13 @@ namespace PastFuture.Presentation.Player
             _lookState=new FirstPersonLookState(pose.Yaw,pose.Pitch,look);
             ApplyLook();
         }
+        /// <summary>Sits in the bus (ADR-634): looking around goes on, walking and jumping do not.</summary>
+        public void SetSeated(bool seated) => motor.SetCarried(seated);
+
+        public void SetGroundMissing(bool missing) => motor.IsGroundMissing = missing;
+
+        public void CarryTo(UnityEngine.Vector3 position) => motor.CarryTo(position);
+
         private void ApplyLook()
         {
             motor.transform.rotation=UnityEngine.Quaternion.Euler(0,_lookState.Yaw,0);

@@ -10,8 +10,9 @@ namespace PastFuture.Application.Content
     /// 02 Residential has the start room and the test lane of the vertical slice (step 1). 05 Harbor, directly south of
     /// Residential on the GDD 7.2 map, has a test road and a test square behind a door at the lane's south end (step 2,
     /// 2026-12-22 user approval). All four are greybox test places, not formal facilities; the 60 m road and 20 m square
-    /// are provisional sizes. Step 3 (ADR-629) adds the test shed east of the square, a facility with one door. Site boxes are logical places, independent of Scene and Region. The other seven districts are
-    /// names only (Unauthored).
+    /// are provisional sizes. Step 3 (ADR-629) adds the test shed east of the square, a facility with one door. Site boxes are logical places, independent of Scene and Region.
+    /// Step 8 (ADR-634) adds a bus stop south of the square, a road and pavement west and a small stop square in 01 Central. The other
+    /// six districts are names only (Unauthored).
     /// </para>
     /// </summary>
     public static class MainCityContent
@@ -19,9 +20,11 @@ namespace PastFuture.Application.Content
         public const string WorldId = "Haerim";
         public const string StartRoomSite = "Site.Test.StartRoom", ResidentialLaneSite = "Site.Test.ResidentialLane";
         public const string HarborRoadSite = "Site.Test.HarborRoad", HarborSquareSite = "Site.Test.HarborSquare", HarborShedSite = "Site.Test.HarborShed",
-            HarborCellSite = "Site.Test.HarborCell";
+            HarborCellSite = "Site.Test.HarborCell", HarborStopSite = "Site.Test.HarborStop", HarborBusRoadSite = "Site.Test.HarborBusRoad",
+            CentralStopSite = "Site.Test.CentralStop";
         public const string RoomDoor = "Portal.Test.RoomDoor", LaneSouthDoor = "Portal.Test.LaneSouthDoor", SquareEntrance = "Portal.Test.SquareEntrance",
-            ShedDoor = "Portal.Test.ShedDoor", CellDoor = "Portal.Test.CellDoor";
+            ShedDoor = "Portal.Test.ShedDoor", CellDoor = "Portal.Test.CellDoor", SquareSouthDoor = "Portal.Test.SquareSouthDoor", StopRoadEdge = "Portal.Test.StopRoadEdge",
+            RoadCentralEdge = "Portal.Test.RoadCentralEdge";
 
         public static readonly DistrictId Central = new DistrictId("District.01"), Residential = new DistrictId("District.02"),
             OldTown = new DistrictId("District.03"), Medical = new DistrictId("District.04"), Harbor = new DistrictId("District.05"),
@@ -50,7 +53,7 @@ namespace PastFuture.Application.Content
         public static CityDefinition Create() => new CityDefinition(WorldId,
             new[]
             {
-                District(Central, 1, "중심 시가지", "Central District"),
+                Connected(Central, 1, "중심 시가지", "Central District"),
                 Connected(Residential, 2, "주거지역", "Residential District"),
                 District(OldTown, 3, "구시가지", "Old Town"),
                 District(Medical, 4, "의료 구역", "Medical District"),
@@ -72,6 +75,11 @@ namespace PastFuture.Application.Content
                 new SiteDefinition(HarborShedSite, Harbor, HarborShedContent.SiteMin, HarborShedContent.SiteMax),
                 // ADR-633: the test cell west of the square; x = -10 (the door line) belongs to the square.
                 new SiteDefinition(HarborCellSite, Harbor, HarborPoliceContent.CellMin, HarborPoliceContent.CellMax),
+                // ADR-634: the bus stop south of the square, the road west to 01 and the stop square there. Shared faces belong to
+                // the box whose Min they are: z = -116 to the square, x = -10 to the harbor stop, x = -294 to the road.
+                new SiteDefinition(HarborStopSite, Harbor, HarborBusContent.StopMin, HarborBusContent.StopMax),
+                new SiteDefinition(HarborBusRoadSite, Harbor, HarborBusContent.RoadMin, HarborBusContent.RoadMax),
+                new SiteDefinition(CentralStopSite, Central, HarborBusContent.CentralMin, HarborBusContent.CentralMax),
             },
             new[]
             {
@@ -80,6 +88,9 @@ namespace PastFuture.Application.Content
                 new SitePortal(SquareEntrance, HarborRoadSite, HarborSquareSite, SquareEntrancePosition),
                 new SitePortal(ShedDoor, HarborSquareSite, HarborShedSite, HarborShedContent.PortalPosition),
                 new SitePortal(CellDoor, HarborSquareSite, HarborCellSite, HarborPoliceContent.CellPortalPosition),
+                new SitePortal(SquareSouthDoor, HarborSquareSite, HarborStopSite, HarborBusContent.SquareSouthDoor),
+                new SitePortal(StopRoadEdge, HarborStopSite, HarborBusRoadSite, HarborBusContent.StopRoadEdge),
+                new SitePortal(RoadCentralEdge, HarborBusRoadSite, CentralStopSite, HarborBusContent.RoadCentralEdge),
             });
 
         private static DistrictDefinition District(DistrictId id, int number, string name, string englishName) =>

@@ -84,7 +84,7 @@ namespace PastFuture.Tests.EditMode.Crime
                 new LoopDefinition("Test.Custody", Player, AbilitySelectionPolicy.ChooseOne, MainScenarioContent.CreateAbilities(), null,
                     new[] { HarborShedContent.Keeper, Officer }, new[] { HarborShedContent.CreateKeeperRoutine(), HarborPoliceContent.CreateOfficerRoutine() },
                     playerStart: PlayerPose.At(Away), city: MainCityContent.Create(), facilities: new[] { HarborShedContent.Create() },
-                    npcPace: MainCityContent.NpcPace, economy: MainScenarioContent.CreateEconomy(), crime: crime));
+                    npcPace: MainCityContent.NpcPace, economy: MainScenarioContent.CreateEconomy(), crime: crime, transit: HarborBusContent.Create()));
 
         private static CustodyDefinition Custody(string site = null, string fineAccount = null) => new CustodyDefinition(site ?? MainCityContent.HarborCellSite,
             MainCityContent.CellDoor, HarborPoliceContent.CellDoorCentre, HarborPoliceContent.CellDoorSize, HarborPoliceContent.Cell,

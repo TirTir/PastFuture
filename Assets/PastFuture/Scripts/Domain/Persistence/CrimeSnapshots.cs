@@ -275,8 +275,6 @@ namespace PastFuture.Domain.Persistence
 
             foreach (var t in world.Commerce.Transactions)
                 if (t.Kind == LedgerKind.Fine && !fined.Contains(t.Key)) errors.Add($"Fine {t.Key} has no custody.");
-            var relocations = world.PlayerPose.Current?.Relocations ?? 0;
-            if (relocations != store.Custodies.Count) errors.Add("The player was moved by something else than an arrest.");
         }
 
         private static bool Leg(DispatchRecord d, NpcState npc)

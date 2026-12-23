@@ -1,4 +1,5 @@
 using PastFuture.Domain.Entities;
+using PastFuture.Domain.Spatial;
 using PastFuture.Domain.Time;
 using PastFuture.Domain.World;
 namespace PastFuture.Domain.Player
@@ -12,6 +13,11 @@ namespace PastFuture.Domain.Player
         /// no longer change the pose: they saw the body before it was moved.
         /// </summary>
         public static WorldOperation Relocate(EntityId actor,PlayerPose pose)=>new RelocateOperation(actor,pose);
+        /// <summary>
+        /// The bus takes its passenger along (ADR-634): only the place changes. While riding, an observation of the body changes
+        /// only where the passenger looks, because the world and not the body decides the place.
+        /// </summary>
+        public static WorldOperation Carry(EntityId actor,WorldPosition position)=>new CarryOperation(actor,position);
         private static void Replace(RuntimeWorldState w,WorldOperationContext c,PlayerPoseState state)
         {
             var before=w.PlayerPose.Current;w.PlayerPose.Set(state);c.RecordUndo(()=>w.PlayerPose.Set(before));
@@ -40,9 +46,29 @@ namespace PastFuture.Domain.Player
                 if(w.Health.IsDead(_actor))return WorldRuleViolation.ActorDead;
                 if(w.LoopState.IsTerminationRequested)return WorldRuleViolation.LoopAlreadyTerminating;
                 if(state.Relocations>0&&_observedAt<=state.RelocatedAt)return WorldRuleViolation.None;
+                if(w.Transit.RideOf(_actor)!=null)
+                {
+                    var turned=new PlayerPose(state.Pose.Position,_pose.Yaw,_pose.Pitch,state.Pose.Velocity);
+                    if(!state.Pose.Equals(turned))Replace(w,c,new PlayerPoseState(_actor,state.InitialPose,turned,_sequence,state.ObservedAt,state.Relocations,state.RelocatedAt));
+                    return WorldRuleViolation.None;
+                }
                 // An identical idle pose is not a world change. Reception sequence still advances in the scoped service.
                 if(state.Pose.Equals(_pose))return WorldRuleViolation.None;
                 Replace(w,c,new PlayerPoseState(_actor,state.InitialPose,_pose,_sequence,_observedAt,state.Relocations,state.RelocatedAt));return WorldRuleViolation.None;
+            }
+        }
+        private sealed class CarryOperation:WorldOperation
+        {
+            private readonly EntityId _actor;private readonly WorldPosition _position;
+            public CarryOperation(EntityId actor,WorldPosition position){_actor=actor;_position=position;}
+            internal override WorldRuleViolation Apply(RuntimeWorldState w,WorldOperationContext c)
+            {
+                var state=w.PlayerPose.Current;
+                if(state==null||state.Actor!=_actor||c.Time<state.ObservedAt||w.Transit.RideOf(_actor)==null)return WorldRuleViolation.InvalidPlayerPose;
+                if(w.Health.IsDead(_actor))return WorldRuleViolation.ActorDead;
+                var pose=new PlayerPose(_position,state.Pose.Yaw,state.Pose.Pitch,new WorldPosition(0,0,0));
+                if(state.Pose.Equals(pose))return WorldRuleViolation.None;
+                Replace(w,c,new PlayerPoseState(_actor,state.InitialPose,pose,state.Sequence,c.Time,state.Relocations,state.RelocatedAt));return WorldRuleViolation.None;
             }
         }
         private sealed class RelocateOperation:WorldOperation

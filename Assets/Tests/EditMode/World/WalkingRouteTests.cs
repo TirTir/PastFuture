@@ -37,7 +37,8 @@ namespace PastFuture.Tests.EditMode.World
         public void MainRoute_FromTheStartRoomToTheHarborSquare_PassesTheThreeDoorsInOrder()
         {
             var city = MainCityContent.Create();
-            Assert.That(city.Portals.Select(p => p.Id), Is.EqualTo(new[] { MainCityContent.CellDoor, MainCityContent.LaneSouthDoor, MainCityContent.RoomDoor, MainCityContent.ShedDoor, MainCityContent.SquareEntrance }));
+            Assert.That(city.Portals.Select(p => p.Id), Is.EqualTo(new[] { MainCityContent.CellDoor, MainCityContent.LaneSouthDoor, MainCityContent.RoadCentralEdge, MainCityContent.RoomDoor, MainCityContent.ShedDoor, MainCityContent.SquareEntrance,
+                MainCityContent.SquareSouthDoor, MainCityContent.StopRoadEdge }));
             Assert.That(city.TryFindWalkingRoute(Start, MainCityContent.HarborSquareCentre, out var route), Is.True);
             Assert.That(route.Portals, Is.EqualTo(new[] { MainCityContent.RoomDoor, MainCityContent.LaneSouthDoor, MainCityContent.SquareEntrance }));
             Assert.That(route.Sites, Is.EqualTo(new[]

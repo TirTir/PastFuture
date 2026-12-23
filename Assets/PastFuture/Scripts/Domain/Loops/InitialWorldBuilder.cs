@@ -125,6 +125,9 @@ namespace PastFuture.Domain.Loops
                     change.Add(ScheduleOperations.Schedule(transition.EventType, transition.Occurrence, transition.Time));
             }
 
+            // ADR-634: the bus exists; where it is follows from its timetable.
+            if (loopDefinition.Transit != null) change.Add(EntityOperations.Register(loopDefinition.Transit.Bus, EntityKind.Vehicle));
+
             // ADR-631: the loop's other accounts open at their balances (after the facilities that own them) and every
             // contract day's settlement is scheduled.
             if (loopDefinition.Economy != null)
@@ -228,7 +231,7 @@ namespace PastFuture.Domain.Loops
             var documents = loop.Investigation?.Documents ?? (IReadOnlyList<PastFuture.Domain.Investigation.DocumentDefinition>)Array.Empty<PastFuture.Domain.Investigation.DocumentDefinition>();
             var expectedEntities = 1 + loop.InitialActors.Count + (offers ? loop.Abilities.Count : 0) + loop.FallingHazards.Count + documents.Count
                 + (loop.Commerce?.Products.Count ?? 0) + (loop.Devices?.Devices.Count ?? 0) + (loop.Devices?.Card != null ? 1 : 0)
-                + loop.Facilities.Count;
+                + loop.Facilities.Count + (loop.Transit != null ? 1 : 0);
             if (world.Facilities.Facilities.Count != loop.Facilities.Count)
                 problems.Add("Invalid initial facility state.");
             foreach (var facility in loop.Facilities)
@@ -279,6 +282,8 @@ namespace PastFuture.Domain.Loops
             if (world.Crime.Crimes.Count != 0 || world.Crime.Witnesses.Count != 0 || world.Crime.Cases.Count != 0 || world.Crime.Dispatches.Count != 0
                 || world.Crime.Custodies.Count != 0)
                 problems.Add("A new loop has no crimes, reports or cases yet.");
+            if (world.Transit.Rides.Count != 0 || (loop.Transit != null && (!world.Entities.TryGetKind(loop.Transit.Bus, out var vehicle) || vehicle != EntityKind.Vehicle)))
+                problems.Add("A new loop has its bus and no rides yet.");
             if (shop != null)
             {
                 if (!commerce.TryGetAccount(PastFuture.Domain.Commerce.CommerceDefinition.PlayerAccount, out var wallet) || wallet.Owner != loop.Protagonist

@@ -60,6 +60,13 @@ namespace PastFuture.Presentation.Player
                 return;
             }
 
+            // E at the open bus door boards it, and hands wait while riding (ADR-634).
+            var transit = GetComponent<PlayerTransit>();
+            if (transit != null && transit.ClaimsInteract)
+            {
+                return;
+            }
+
             // E on an NPC that can be asked is a talk request (ADR-605), not a drop or pick-up.
             var investigation = GetComponent<PlayerInvestigation>();
             if (investigation != null && investigation.ClaimsInteract)

@@ -20,6 +20,12 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/PastFuture/Scenes/HarborTest.unity
     guid: 6417c42642ff94db69ff3b970b56b64c
+  - enabled: 1
+    path: Assets/PastFuture/Scenes/BusRoad.unity
+    guid: 6351e206c154b4cbe913dae7116a5051
+  - enabled: 1
+    path: Assets/PastFuture/Scenes/CentralTest.unity
+    guid: da25030bc81a34f67aaa614e9577a532
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   m_UseUCBPForAssetBundles: 0

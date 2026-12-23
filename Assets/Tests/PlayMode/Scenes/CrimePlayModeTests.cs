@@ -126,6 +126,9 @@ namespace PastFuture.Tests.PlayMode.Scenes
             _root.Simulation.SetTimeScale(1200);
             yield return Wait(() => Crime.Dispatches.Count == 1 && Crime.Dispatches[0].Phase == DispatchPhase.Inspecting, 30);
             _root.Simulation.SetTimeScale(20);
+            // The body follows the logical position in FixedUpdate: nobody may be put where it is still catching up.
+            yield return new UnityEngine.WaitForFixedUpdate();
+            yield return new UnityEngine.WaitForFixedUpdate();
             var door = UnityEngine.GameObject.Find("CellDoor");
             Assert.That(door, Is.Not.Null, "the cell door is a view of the active harbor");
             Assert.That((door.GetComponent<CellDoorView>().ShowsOpen, DoorwayBlocked()), Is.EqualTo((true, false)), "nobody is held yet");

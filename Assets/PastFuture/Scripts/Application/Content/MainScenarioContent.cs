@@ -33,6 +33,7 @@ namespace PastFuture.Application.Content
     /// lets the keeper attend on Days 1~7 with one wage per game day.
     /// The city (<see cref="MainCityContent"/>, ADR-627) is a derived lookup over authored positions; it seeds no world state,
     /// so it did not change the version.
+    /// Version 25 (ADR-634) adds the test bus 900701 between the harbor stop and a test stop in 01, its fares and the way on foot (TestFixture).
     /// Version 24 (ADR-633) adds the test holding cell west of the square, the arrest of a named and seen trespasser, its fine and release.
     /// Version 23 (ADR-632) adds trespass in the shed, its keeper's report and a test officer 900602 who goes to look (TestFixture).
     /// Version 22 (ADR-631) opens the shed's business account and the keeper's wallet and pays the keeper a daily wage (TestFixture).
@@ -57,7 +58,7 @@ namespace PastFuture.Application.Content
         public const string ScenarioId = "PastFuture.Main";
         public const string LoopDefinitionId = "Loop.Main";
 
-        public static readonly ContentVersion Version = new ContentVersion(ScenarioId, 24);
+        public static readonly ContentVersion Version = new ContentVersion(ScenarioId, 25);
 
         public static readonly EntityId Protagonist = new EntityId(1);
 
@@ -69,13 +70,13 @@ namespace PastFuture.Application.Content
                     new[] { TestMysteryContent.CreateRoutine(), TestShopContent.CreateKeeperRoutine(), TestShopContent.CreatePasserbyRoutine(), TestMysteryContent.CreateInvestigatorRoutine(), HarborShedContent.CreateKeeperRoutine(), HarborPoliceContent.CreateOfficerRoutine() },
                     playerStart:PlayerPose.At(new WorldPosition(0,0.05f,-0.6f)), spatialItems:CreateSpatialItems(),
                     investigation:TestMysteryContent.CreateInvestigation(), commerce:TestShopContent.CreateCommerce(), devices:TestDeviceContent.Create(), city:MainCityContent.Create(),
-                    facilities:new[] { HarborShedContent.Create() }, npcPace:MainCityContent.NpcPace, economy:CreateEconomy(), crime:HarborPoliceContent.Create()));
+                    facilities:new[] { HarborShedContent.Create() }, npcPace:MainCityContent.NpcPace, economy:CreateEconomy(), crime:HarborPoliceContent.Create(), transit:HarborBusContent.Create()));
 
-        /// <summary>The shed's accounts and contract (ADR-631) and the test police's fine account (ADR-633).</summary>
+        /// <summary>The shed's accounts and contract (ADR-631) the test police's fine account (ADR-633) and the test bus's fare account (ADR-634).</summary>
         public static PastFuture.Domain.Commerce.EconomyDefinition CreateEconomy()
         {
             var shed = HarborShedContent.CreateEconomy();
-            var accounts = new System.Collections.Generic.List<PastFuture.Domain.Commerce.AccountDefinition>(shed.Accounts) { HarborPoliceContent.CreateFineAccount() };
+            var accounts = new System.Collections.Generic.List<PastFuture.Domain.Commerce.AccountDefinition>(shed.Accounts) { HarborPoliceContent.CreateFineAccount(), HarborBusContent.CreateFareAccount() };
             return new PastFuture.Domain.Commerce.EconomyDefinition(accounts, shed.Contracts);
         }
 

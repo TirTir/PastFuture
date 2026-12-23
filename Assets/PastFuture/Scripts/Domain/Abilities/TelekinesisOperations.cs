@@ -127,6 +127,12 @@ namespace PastFuture.Domain.Abilities
                     return WorldRuleViolation.AbilityNotAvailable;
                 }
 
+                // ADR-634: an object cannot be held from the moving bus.
+                if (world.Transit.RideOf(_actor) != null)
+                {
+                    return WorldRuleViolation.ActorRiding;
+                }
+
                 if (!world.Items.TryGetPlacement(_target, out var placement))
                 {
                     return WorldRuleViolation.UnknownItem;

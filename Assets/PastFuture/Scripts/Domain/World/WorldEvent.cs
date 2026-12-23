@@ -102,6 +102,9 @@ namespace PastFuture.Domain.World
 
         /// <summary>Subject: the held person; related: the officer (ADR-633).</summary>
         CustodyChanged = 56,
+
+        /// <summary>Subject: the passenger who boarded or got off; related: the bus (ADR-634).</summary>
+        RideChanged = 57,
     }
 
     /// <summary>

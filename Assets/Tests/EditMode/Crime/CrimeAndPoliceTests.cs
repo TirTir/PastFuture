@@ -90,7 +90,7 @@ namespace PastFuture.Tests.EditMode.Crime
                 new LoopDefinition("Test.Crime", Player, AbilitySelectionPolicy.ChooseOne, MainScenarioContent.CreateAbilities(), null,
                     new[] { Keeper, Officer }, new[] { HarborShedContent.CreateKeeperRoutine(), officer ?? HarborPoliceContent.CreateOfficerRoutine() },
                     playerStart: PlayerPose.At(Away), city: MainCityContent.Create(), facilities: new[] { HarborShedContent.Create() },
-                    npcPace: MainCityContent.NpcPace, economy: crime.Custody == null ? null : MainScenarioContent.CreateEconomy(), crime: crime));
+                    npcPace: MainCityContent.NpcPace, economy: crime.Custody == null ? null : MainScenarioContent.CreateEconomy(), crime: crime, transit: crime.Custody == null ? null : HarborBusContent.Create()));
         }
 
         private Run Start(SessionDefinition definition = null)

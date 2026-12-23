@@ -272,7 +272,7 @@ namespace PastFuture.Domain.Commerce
                 foreach (var account in _economy.Accounts)
                 {
                     if (store.TryGetAccount(account.Id, out _) || !world.Entities.TryGetKind(account.Owner, out var kind)
-                        || (kind != EntityKind.Actor && kind != EntityKind.Facility))
+                        || (kind != EntityKind.Actor && kind != EntityKind.Facility && kind != EntityKind.Vehicle))
                         return WorldRuleViolation.InvalidCommerce;
                     var id = account.Id;
                     store.Set(new AccountRecord(id, account.Owner, account.Kind, account.Opening, account.Opening));

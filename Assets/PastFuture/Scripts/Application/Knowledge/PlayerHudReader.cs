@@ -87,6 +87,36 @@ namespace PastFuture.Application.Knowledge
             }
         }
 
+        /// <summary>The protagonist's bus line while riding (ADR-634): where the bus goes and when it arrives.</summary>
+        public string RideText
+        {
+            get
+            {
+                var ride = _loop.Transit.Ride;
+                if (ride == null) return null;
+                var trip = _loop.Transit.Definition.FindTrip(ride.From, ride.Departs);
+                return (Time < trip.Departs ? $"버스 탑승 · {Clock(trip.Departs)} 출발" : "버스 이동 중") + $" · {trip.To.Name} {Clock(trip.Arrives)} 도착 예정";
+            }
+        }
+
+        /// <summary>
+        /// At a stop (ADR-634): the posted next departure, its destination and fare, or that no bus is left; null away from one.
+        /// </summary>
+        public string StopHint(bool aimingAtBus)
+        {
+            var transit = _loop.Transit;
+            if (!IsActive || IsChoosing || transit.Definition == null || transit.Ride != null) return null;
+            var stop = transit.StopNearby;
+            if (stop == null) return null;
+            var trip = transit.NextFrom(stop);
+            if (trip == null) return stop.Name + " · 남은 버스가 없습니다";
+            var fare = transit.Definition.Fare.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + "원";
+            var text = $"{trip.To.Name}행 {(trip.Departs.Day == Time.Day ? "" : $"Day {trip.Departs.Day} ")}{Clock(trip.Departs)} 출발 · 요금 {fare}";
+            return aimingAtBus && transit.CanReachDoor ? "[E] 버스 타기 · " + text : stop.Name + " · 다음 버스 " + text;
+        }
+
+        private static string Clock(GameTime time) => $"{time.Hour:00}:{time.Minute:00}";
+
         /// <summary>"[E] 일 시작" for the keeper within reach while the job is open. Attendance is judged by the loop.</summary>
         public string WorkHint(EntityId npc, float distance) =>
             IsActive && !IsChoosing && _loop.Commerce.IsKeeper(npc) && _loop.Commerce.CanStartWork

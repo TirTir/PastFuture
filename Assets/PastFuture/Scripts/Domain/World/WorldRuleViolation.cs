@@ -245,5 +245,20 @@ namespace PastFuture.Domain.World
 
         /// <summary>An arrest or release does not fit the actual state (ADR-633).</summary>
         InvalidCustody = 95,
+
+        /// <summary>A ride change does not fit the actual state (ADR-634).</summary>
+        InvalidTransit = 96,
+
+        /// <summary>No bus stands at the stop now (ADR-634).</summary>
+        BusNotAtStop = 97,
+
+        /// <summary>The bus door is too far away (ADR-634).</summary>
+        BusOutOfReach = 98,
+
+        /// <summary>The actor sits in the bus and cannot do this until it arrives (ADR-634).</summary>
+        ActorRiding = 99,
+
+        /// <summary>The actor still holds an object by telekinesis and cannot board (ADR-634).</summary>
+        ActorControlling = 100,
     }
 }

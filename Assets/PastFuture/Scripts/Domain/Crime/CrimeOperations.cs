@@ -428,7 +428,7 @@ namespace PastFuture.Domain.Crime
                 var pose = world.PlayerPose.Current;
                 // Only the protagonist has a body the officer can reach; it must be the person the report named and it saw.
                 if (!suspect.IsValid || suspect != world.LoopState.Protagonist || record.Spotted != suspect || world.Health.IsDead(suspect)
-                    || world.Crime.HeldCustody(suspect) != null || pose == null || pose.Actor != suspect
+                    || world.Crime.HeldCustody(suspect) != null || world.Transit.RideOf(suspect) != null || pose == null || pose.Actor != suspect
                     || Horizontal(pose.Pose.Position, dispatch.Target) > _custody.ArrestDistance) return WorldRuleViolation.InvalidCustody;
 
                 var paid = world.Commerce.TryGetAccount(CommerceDefinition.PlayerAccount, out var wallet) && wallet.Owner == suspect
