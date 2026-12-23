@@ -1,3 +1,4 @@
+#if UNITY_EDITOR
 using System.Collections;
 using NUnit.Framework;
 using PastFuture.Bootstrap;
@@ -49,3 +50,4 @@ namespace PastFuture.Tests.PlayMode.Bootstrap
         }
     }
 }
+#endif

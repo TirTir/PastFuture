@@ -201,18 +201,18 @@ namespace PastFuture.Tests.PlayMode.Persistence
             Assert.That(_rig.GetComponent<PlayerAbilitySelection>().IsChoosing,Is.True);
             Assert.That(_root.Simulation.Now,Is.EqualTo(PastFuture.Domain.Time.GameTime.Start));
         }
+#if UNITY_EDITOR // The M3 scene is not in the build scene list.
         [UnityTest]public IEnumerator CausalChainScene_UsesItsAuthoredSpawnAndFacing()
         {
             _keyboard=UnityEngine.InputSystem.InputSystem.AddDevice<UnityEngine.InputSystem.Keyboard>();
-#if UNITY_EDITOR
             yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/PastFuture/Scenes/Test/M3_CausalChain.unity",new UnityEngine.SceneManagement.LoadSceneParameters(UnityEngine.SceneManagement.LoadSceneMode.Single));
             PastFuture.Bootstrap.EditorPlayBootstrap.EnsureBootstrapper(testRunActive:false);
-#endif
             var b=UnityEngine.Object.FindObjectsByType<GameBootstrapper>(UnityEngine.FindObjectsSortMode.None);Assert.That(b.Length,Is.EqualTo(1));_root=b[0].Root;
             RefreshRig();var start=_root.Loop.Definition.PlayerStart;
             Assert.That(start.Position,Is.EqualTo(new WorldPosition(-3,0.05f,-4)));
             Assert.That(_rig.transform.position.x,Is.EqualTo(start.Position.X).Within(0.01));
             Assert.That(UnityEngine.Mathf.Abs(UnityEngine.Mathf.DeltaAngle(_rig.LookState.Yaw,start.Yaw)),Is.LessThan(0.001));
         }
+#endif
     }
 }
