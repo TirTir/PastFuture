@@ -11,7 +11,8 @@ namespace PastFuture.Application.Content
     /// Residential on the GDD 7.2 map, has a test road and a test square behind a door at the lane's south end (step 2,
     /// 2026-12-22 user approval). All four are greybox test places, not formal facilities; the 60 m road and 20 m square
     /// are provisional sizes. Step 3 (ADR-629) adds the test shed east of the square, a facility with one door. Site boxes are logical places, independent of Scene and Region.
-    /// Step 8 (ADR-634) adds a bus stop south of the square, a road and pavement west and a small stop square in 01 Central. The other
+    /// Step 8 (ADR-634) adds a bus stop south of the square, a road and pavement west and a small stop square in 01 Central.
+    /// The first formal places (ADR-643), a residential road west of the lane and the avenue of 01, are in <see cref="WestCityContent"/>. The other
     /// six districts are names only (Unauthored).
     /// </para>
     /// </summary>
@@ -63,8 +64,7 @@ namespace PastFuture.Application.Content
                 District(Seaside, 8, "해안 지역", "Seaside"),
                 District(Outskirts, 9, "도시 외곽", "Outskirts"),
             },
-            new[]
-            {
+            With(WestCityContent.CreateSites(Residential, Central),
                 // Room z from -2.2 (inside) to 2.2; the lane ends at -2.2 (outside), the same split as SliceRegions.At.
                 new SiteDefinition(StartRoomSite, Residential, new WorldPosition(-2.7f, -1, -2.2f), new WorldPosition(2.7f, 4, 2.2f)),
                 new SiteDefinition(ResidentialLaneSite, Residential, new WorldPosition(-3, -1, -36), new WorldPosition(3, 4, -2.2f)),
@@ -79,10 +79,8 @@ namespace PastFuture.Application.Content
                 // the box whose Min they are: z = -116 to the square, x = -10 to the harbor stop, x = -294 to the road.
                 new SiteDefinition(HarborStopSite, Harbor, HarborBusContent.StopMin, HarborBusContent.StopMax),
                 new SiteDefinition(HarborBusRoadSite, Harbor, HarborBusContent.RoadMin, HarborBusContent.RoadMax),
-                new SiteDefinition(CentralStopSite, Central, HarborBusContent.CentralMin, HarborBusContent.CentralMax),
-            },
-            new[]
-            {
+                new SiteDefinition(CentralStopSite, Central, HarborBusContent.CentralMin, HarborBusContent.CentralMax)),
+            With(WestCityContent.CreatePortals(),
                 new SitePortal(RoomDoor, StartRoomSite, ResidentialLaneSite, RoomDoorPosition),
                 new SitePortal(LaneSouthDoor, ResidentialLaneSite, HarborRoadSite, LaneSouthDoorPosition),
                 new SitePortal(SquareEntrance, HarborRoadSite, HarborSquareSite, SquareEntrancePosition),
@@ -90,8 +88,15 @@ namespace PastFuture.Application.Content
                 new SitePortal(CellDoor, HarborSquareSite, HarborCellSite, HarborPoliceContent.CellPortalPosition),
                 new SitePortal(SquareSouthDoor, HarborSquareSite, HarborStopSite, HarborBusContent.SquareSouthDoor),
                 new SitePortal(StopRoadEdge, HarborStopSite, HarborBusRoadSite, HarborBusContent.StopRoadEdge),
-                new SitePortal(RoadCentralEdge, HarborBusRoadSite, CentralStopSite, HarborBusContent.RoadCentralEdge),
-            });
+                new SitePortal(RoadCentralEdge, HarborBusRoadSite, CentralStopSite, HarborBusContent.RoadCentralEdge)));
+
+        private static T[] With<T>(T[] more, params T[] first)
+        {
+            var all = new T[first.Length + more.Length];
+            first.CopyTo(all, 0);
+            more.CopyTo(all, first.Length);
+            return all;
+        }
 
         private static DistrictDefinition District(DistrictId id, int number, string name, string englishName) =>
             new DistrictDefinition(id, number, name, englishName, DistrictAuthoring.Unauthored);

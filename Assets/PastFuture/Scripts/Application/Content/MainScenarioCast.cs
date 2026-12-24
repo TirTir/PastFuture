@@ -35,8 +35,8 @@ namespace PastFuture.Application.Content
 
     /// <summary>
     /// The fixed EntityIds of the main scenario's people (ADR-599). Only the id reservation and names of GDD 4: no
-    /// routines, positions, knowledge or relationships are defined here, and no actor is added to the main loop's world
-    /// yet. The protagonist is NPC_001 = <see cref="MainScenarioContent.Protagonist"/>.
+    /// routines, positions, knowledge or relationships are defined here. NPC_008, 012, 013 and 014 are actors of the main
+    /// loop (<see cref="WestCityContent"/>, ADR-643); the others are not yet. The protagonist is NPC_001 = <see cref="MainScenarioContent.Protagonist"/>.
     /// </summary>
     public static class MainScenarioCast
     {

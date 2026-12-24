@@ -24,7 +24,8 @@ namespace PastFuture.Editor.Build
         private static readonly string[] ScenePaths = { BootstrapScenePath, StartRoomScenePath,
             "Assets/PastFuture/Scenes/PersistentGameplay.unity", "Assets/PastFuture/Scenes/ResidentialLane.unity",
             "Assets/PastFuture/Scenes/HarborTest.unity", "Assets/PastFuture/Scenes/BusRoad.unity",
-            "Assets/PastFuture/Scenes/CentralTest.unity" };
+            "Assets/PastFuture/Scenes/CentralTest.unity", "Assets/PastFuture/Scenes/WestRoad.unity",
+            "Assets/PastFuture/Scenes/CentralAvenue.unity" };
 
         [UnityEditor.MenuItem("PastFuture/Build/Apply Build Scene List")]
         public static void Apply()

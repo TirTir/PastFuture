@@ -96,16 +96,16 @@ namespace PastFuture.Tests.EditMode.Events
         }
 
         [Test]
-        public void MainScenario_SchedulesOnlyTheTestAccident_AndNoOtherActor()
+        public void MainScenario_SchedulesOnlyTheTestAccident_AndOnlyTheActorsBuiltSoFar()
         {
             var loop = MainScenarioContent.CreateSessionDefinition().Loop;
             // ADR-607: the only initial event is the test accident; unauthored formal events (EVT_010 included) are never scheduled.
             Assert.That(loop.InitialEvents.Select(e => e.EventType), Is.EqualTo(new[] { "Test.Accident" }));
             Assert.That(loop.InitialEvents.Any(e => e.EventType.StartsWith("EVT_")), Is.False);
-            // ADR-605: the only actor besides the protagonist is the test-mystery resident (TestFixture id), never a formal NPC_0nn.
-            Assert.That(loop.InitialActors, Is.EqualTo(new[] { TestMysteryContent.Resident, TestShopContent.Keeper, TestShopContent.Passerby, TestMysteryContent.Investigator, HarborShedContent.Keeper, HarborPoliceContent.Officer }), "NPC ids are reserved, not yet actors of the loop.");
-            Assert.That(loop.Npcs.Select(n => n.Actor), Is.EqualTo(new[] { TestMysteryContent.Resident, TestShopContent.Keeper, TestShopContent.Passerby, TestMysteryContent.Investigator, HarborShedContent.Keeper, HarborPoliceContent.Officer }));
-            Assert.That(loop.InitialActors.All(a => a.Value >= 900000), Is.True);
+            // ADR-605: the test actors have TestFixture ids. ADR-643: the first formal people are 8, 12, 13 and 14.
+            Assert.That(loop.InitialActors, Is.EqualTo(new[] { TestMysteryContent.Resident, TestShopContent.Keeper, TestShopContent.Passerby, TestMysteryContent.Investigator, HarborShedContent.Keeper, HarborPoliceContent.Officer, WestCityContent.KangTaeseok, WestCityContent.LeeJunho, WestCityContent.KimSuyeon, WestCityContent.OhMinjae }), "The other NPC ids are reserved, not yet actors of the loop.");
+            Assert.That(loop.Npcs.Select(n => n.Actor), Is.EquivalentTo(new[] { TestMysteryContent.Resident, TestShopContent.Keeper, TestShopContent.Passerby, TestMysteryContent.Investigator, HarborShedContent.Keeper, HarborPoliceContent.Officer, WestCityContent.KangTaeseok, WestCityContent.LeeJunho, WestCityContent.KimSuyeon, WestCityContent.OhMinjae }));
+            Assert.That(loop.InitialActors.Take(6).All(a => a.Value >= 900000), Is.True);
         }
     }
 }

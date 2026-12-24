@@ -52,7 +52,7 @@ namespace PastFuture.Tests.EditMode.Streaming
 
         [Test]public void InitialDefinitions_SeedNineSpatialItemsWithoutInventingOtherFixturePositions()
         {
-            Assert.That(Loop.World.Items.SpatialItems.Count,Is.EqualTo(16));Assert.That(MainScenarioContent.Version.Version,Is.EqualTo(26));
+            Assert.That(Loop.World.Items.SpatialItems.Count,Is.EqualTo(16));Assert.That(MainScenarioContent.Version.Version,Is.EqualTo(27));
             Assert.That(InitialWorldBuilder.Validate(Loop.World,_session.Definition),Is.Empty);
             using var other=SessionRuntime.CreateNew(NpcRoutineTestContent.CreateSession());other.StartFirstLoop();
             Assert.That(other.ActiveLoop.World.Items.SpatialItems,Is.Empty);
@@ -166,11 +166,15 @@ namespace PastFuture.Tests.EditMode.Streaming
         public void InvalidQuaternion_CannotEnterTheWorld(float x,float y,float z,float w)
         {Assert.That(Failure(()=>new WorldRotation(x,y,z,w)),Is.InstanceOf<ArgumentException>());}
 
+        // The room, the lane and the harbor side: the residential road (ADR-643) also touches the lane and is left out here, so that
+        // each test still sees one neighbour at a time.
+        private static IEnumerable<RegionDefinition> Regions()
+        {foreach(var r in SliceRegions.Create())if(r.Id!=SliceRegions.WestRoad)yield return r;}
         private static void Complete(RegionStreamingPolicy p,RegionRequest r)
         {Assert.That(p.Begin(r),Is.True);if(r.Load){Assert.That(p.Loaded(r),Is.True);Assert.That(p.Binding(r),Is.True);}Assert.That(p.Complete(r),Is.True);}
         [Test]public void RegionPolicy_PreloadsNeighborButKeepsThePlayerRegionFirstAndOneOperationAtATime()
         {
-            var p=new RegionStreamingPolicy(SliceRegions.Create());p.Update(default,SliceRegions.Room,null,0);
+            var p=new RegionStreamingPolicy(Regions());p.Update(default,SliceRegions.Room,null,0);
             var room=p.Next();Assert.That(room.Region.Id,Is.EqualTo(SliceRegions.Room));Assert.That(p.Next(),Is.Null);
             Assert.That(p.Complete(room),Is.False,"Cannot grant physics authority before binding.");Complete(p,room);
             var lane=p.Next();Assert.That(lane.Region.Id,Is.EqualTo(SliceRegions.Lane));Complete(p,lane);
@@ -178,7 +182,7 @@ namespace PastFuture.Tests.EditMode.Streaming
         // ADR-628: the far lane point moved from z -30 to -27 so the test harbor (from z -36) stays beyond preload distance.
         [Test]public void RegionPolicy_HysteresisAndMinimumResidencePreventBoundaryThrash()
         {
-            var p=new RegionStreamingPolicy(SliceRegions.Create());p.Update(default,SliceRegions.Room,null,0);Complete(p,p.Next());Complete(p,p.Next());
+            var p=new RegionStreamingPolicy(Regions());p.Update(default,SliceRegions.Room,null,0);Complete(p,p.Next());Complete(p,p.Next());
             p.Update(new WorldPosition(0,0,-27),SliceRegions.Lane,null,1);Assert.That(p.Next(),Is.Null);
             p.Update(new WorldPosition(0,0,-12),SliceRegions.Lane,null,3);Assert.That(p.Next(),Is.Null,"Inside unload distance, beyond preload distance.");
             p.Update(new WorldPosition(0,0,-27),SliceRegions.Lane,null,4);var unload=p.Next();Assert.That(unload.Load,Is.False);Complete(p,unload);
@@ -187,27 +191,27 @@ namespace PastFuture.Tests.EditMode.Streaming
         }
         [Test]public void RegionPin_KeepsAnOtherwiseDistantPhysicalRegionResident()
         {
-            var p=new RegionStreamingPolicy(SliceRegions.Create());p.Update(default,SliceRegions.Room,null,0);Complete(p,p.Next());Complete(p,p.Next());
+            var p=new RegionStreamingPolicy(Regions());p.Update(default,SliceRegions.Room,null,0);Complete(p,p.Next());Complete(p,p.Next());
             p.Update(new WorldPosition(0,0,-27),SliceRegions.Lane,new HashSet<string>{SliceRegions.Room},3);Assert.That(p.Next(),Is.Null);
             p.Update(new WorldPosition(0,0,-27),SliceRegions.Lane,null,4);Assert.That(p.Next().Load,Is.False);
         }
         [Test]public void FailedLoad_IsNotRetriedEveryFrameAndExplicitRetryCreatesANewRequest()
         {
-            var p=new RegionStreamingPolicy(SliceRegions.Create());p.Update(default,SliceRegions.Room,null,0);var old=p.Next();p.Begin(old);p.Fail(old,"injected");
+            var p=new RegionStreamingPolicy(Regions());p.Update(default,SliceRegions.Room,null,0);var old=p.Next();p.Begin(old);p.Fail(old,"injected");
             Assert.That(p.Get(SliceRegions.Room).Status,Is.EqualTo(RegionStatus.Faulted));
             var neighbor=p.Next();Complete(p,neighbor);Assert.That(p.Next(),Is.Null);
             p.Retry(SliceRegions.Room);var retry=p.Next();Assert.That(retry.Sequence,Is.GreaterThan(old.Sequence));Assert.That(p.Complete(old),Is.False);Complete(p,retry);
         }
         [Test]public void CancelledOrForeignCompletion_CannotActivateARegion()
         {
-            var p=new RegionStreamingPolicy(SliceRegions.Create());p.Update(default,SliceRegions.Room,null,0);var old=p.Next();p.Begin(old);p.Dispose();
+            var p=new RegionStreamingPolicy(Regions());p.Update(default,SliceRegions.Room,null,0);var old=p.Next();p.Begin(old);p.Dispose();
             Assert.That(p.Loaded(old),Is.False);Assert.That(p.Complete(old),Is.False);Assert.That(p.Next(),Is.Null);
-            var fresh=new RegionStreamingPolicy(SliceRegions.Create());fresh.Update(default,SliceRegions.Room,null,0);fresh.Begin(fresh.Next());Assert.That(fresh.Loaded(old),Is.False);
+            var fresh=new RegionStreamingPolicy(Regions());fresh.Update(default,SliceRegions.Room,null,0);fresh.Begin(fresh.Next());Assert.That(fresh.Loaded(old),Is.False);
         }
         [Test]public void DistantPresentationUnload_DoesNotResetOrStopLogicalNpcRoutines()
         {
             using var actual=SessionRuntime.CreateNew(NpcRoutineTestContent.CreateSession());var loop=actual.StartFirstLoop();loop.Simulation.SetTimeScale(1);
-            var p=new RegionStreamingPolicy(SliceRegions.Create());p.Update(default,SliceRegions.Room,null,0);Complete(p,p.Next());Complete(p,p.Next());
+            var p=new RegionStreamingPolicy(Regions());p.Update(default,SliceRegions.Room,null,0);Complete(p,p.Next());Complete(p,p.Next());
             loop.Simulation.Tick(4);loop.World.Npcs.TryGet(NpcRoutineTestContent.FirstNpc,out var before);
             var start=before.PositionAt(loop.Simulation.Now);
             p.Update(new WorldPosition(0,0,-27),SliceRegions.Lane,null,4);Complete(p,p.Next());

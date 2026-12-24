@@ -137,7 +137,7 @@ namespace PastFuture.Tests.EditMode.Investigation
         [Test] public void Content_UsesTestIds_AndTheInitialWorldHoldsTheNoteButNobodyKnowsAnything()
         {
             _session = Start(choose: false);
-            Assert.That(MainScenarioContent.Version, Is.EqualTo(new ContentVersion("PastFuture.Main", 26)));
+            Assert.That(MainScenarioContent.Version, Is.EqualTo(new ContentVersion("PastFuture.Main", 27)));
             Assert.That(EntityIdRanges.Classify(Resident) == EntityIdRange.TestFixture && EntityIdRanges.Classify(Note) == EntityIdRange.TestFixture, Is.True);
             var definition = Loop.Definition.Investigation;
             Assert.That(definition.Documents.Where(d => d.EvidenceId.StartsWith("TEST_", StringComparison.Ordinal)).Select(d => d.EvidenceId), Is.EqualTo(new[] { "TEST_EV_001", "TEST_EV_002", "TEST_EV_003" }));
@@ -386,7 +386,8 @@ namespace PastFuture.Tests.EditMode.Investigation
         {
             var store = new FileSessionSaveStore(_folder, _session.Id); var saver = new SessionSaveService(store, _codec);
             MoveTo(InLane);
-            RunTo(Loop, GameTime.At(1, 7, 9));
+            // 07:08, not 07:09: that minute NPC_008 sets out (ADR-643), and a decision made at the clock's stop waits for the next heartbeat.
+            RunTo(Loop, GameTime.At(1, 7, 8));
             Settle(_session);
             Assert.That(saver.Save(_session, SaveReasons.Manual).IsSaved, Is.True);
             RunTo(Loop, GameTime.At(1, 7, 25));

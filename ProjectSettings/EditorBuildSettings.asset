@@ -26,6 +26,12 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/PastFuture/Scenes/CentralTest.unity
     guid: da25030bc81a34f67aaa614e9577a532
+  - enabled: 1
+    path: Assets/PastFuture/Scenes/WestRoad.unity
+    guid: da12c4b28e40e4a37a310707c01b42d1
+  - enabled: 1
+    path: Assets/PastFuture/Scenes/CentralAvenue.unity
+    guid: 4023d5070cd144d4eb89eb55f4dac060
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   m_UseUCBPForAssetBundles: 0

@@ -123,7 +123,7 @@ namespace PastFuture.Application.Streaming
     /// </summary>
     public static class SliceRegions
     {
-        public const string Room="Slice.StartRoom", Lane="Slice.ResidentialLane", Harbor="Slice.HarborTest", BusRoad="Slice.BusRoad", Central="Slice.CentralTest", PersistentScene="PersistentGameplay";
+        public const string Room="Slice.StartRoom", Lane="Slice.ResidentialLane", Harbor="Slice.HarborTest", BusRoad="Slice.BusRoad", Central="Slice.CentralTest", WestRoad="Slice.WestRoad", Avenue="Slice.CentralAvenue", PersistentScene="PersistentGameplay";
         private static readonly RegionDefinition[] Regions=Create();
         /// <summary>
         /// The region whose box holds <paramref name="p"/> on the ground plane (Min inside, Max outside); outside every box,
@@ -146,15 +146,22 @@ namespace PastFuture.Application.Streaming
             new RegionDefinition(Harbor,"HarborTest",new WorldPosition(-14.2f,-1,-116),new WorldPosition(16.2f,4,-36)),
             // ADR-634: the harbor stop with the road, and the stop square of 01.
             new RegionDefinition(BusRoad,"BusRoad",new WorldPosition(-294,-1,-126),new WorldPosition(10,4,-116)),
-            new RegionDefinition(Central,"CentralTest",new WorldPosition(-314,-1,-126),new WorldPosition(-294,4,-106))
+            new RegionDefinition(Central,"CentralTest",new WorldPosition(-314,-1,-126),new WorldPosition(-294,4,-106)),
+            // ADR-643: the residential road with its buildings, and the avenue of 01 with the company and the police station.
+            new RegionDefinition(WestRoad,"WestRoad",new WorldPosition(-314,-1,-11),new WorldPosition(-3,4,3)),
+            new RegionDefinition(Avenue,"CentralAvenue",new WorldPosition(-328,-1,-106),new WorldPosition(-280,4,-11))
         };
-        /// <summary>The room's south door (ADR-603) and the lane's south door (ADR-628), the square's south opening and the pavement into 01 (ADR-634).</summary>
+        /// <summary>The room's south door (ADR-603) and the lane's south door (ADR-628), the square's south opening and the pavement into 01 (ADR-634), the lane's west opening and both ends of the avenue (ADR-643).</summary>
         public static RegionThreshold[] Thresholds()=>new[]
         {
             new RegionThreshold(Room,Lane,new WorldPosition(0.5f,1.05f,-2.1f),new WorldPosition(1,2.1f,0.15f)),
             new RegionThreshold(Lane,Harbor,new WorldPosition(0,1.05f,-36.2f),new WorldPosition(2,2.1f,0.15f)),
             new RegionThreshold(Harbor,BusRoad,new WorldPosition(0,1.05f,-116.1f),new WorldPosition(2,2.1f,0.15f)),
-            new RegionThreshold(BusRoad,Central,new WorldPosition(-294,1.4f,-117.7f),new WorldPosition(0.15f,2.8f,3))
+            new RegionThreshold(BusRoad,Central,new WorldPosition(-294,1.4f,-117.7f),new WorldPosition(0.15f,2.8f,3)),
+            // ADR-643: the lane's west opening, and both ends of the avenue (20 m wide).
+            new RegionThreshold(Lane,WestRoad,new WorldPosition(-3.1f,1.05f,-8),new WorldPosition(0.15f,2.1f,2)),
+            new RegionThreshold(WestRoad,Avenue,new WorldPosition(-304,1.4f,-11),new WorldPosition(20,2.8f,0.15f)),
+            new RegionThreshold(Avenue,Central,new WorldPosition(-304,1.4f,-106),new WorldPosition(20,2.8f,0.15f))
         };
     }
 }

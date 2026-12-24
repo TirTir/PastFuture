@@ -18,6 +18,8 @@ namespace PastFuture.Editor.Scenes
         public const string HarborScenePath = "Assets/PastFuture/Scenes/HarborTest.unity";
         public const string BusRoadScenePath = "Assets/PastFuture/Scenes/BusRoad.unity";
         public const string CentralScenePath = "Assets/PastFuture/Scenes/CentralTest.unity";
+        public const string WestRoadScenePath = "Assets/PastFuture/Scenes/WestRoad.unity";
+        public const string AvenueScenePath = "Assets/PastFuture/Scenes/CentralAvenue.unity";
         public const string PanelSettingsPath = "Assets/PastFuture/Settings/UI/RuntimePanelSettings.asset";
         public const string ThemePath = "Assets/PastFuture/Settings/UI/RuntimeTheme.tss";
 
@@ -84,10 +86,12 @@ namespace PastFuture.Editor.Scenes
             BuildHarbor();
             BuildBusRoad();
             BuildCentral();
+            BuildWestRoad();
+            BuildAvenue();
         }
 
         /// <summary>
-        /// Regenerates only the lane, the test harbor (ADR-628) and the bus road with the stop of 01 (ADR-634), leaving the start room and persistent scenes as they are.
+        /// Regenerates only the lane, the test harbor (ADR-628), the bus road with the stop of 01 (ADR-634) and the residential road and avenue (ADR-643), leaving the start room and persistent scenes as they are.
         /// <para>Batchmode: <c>Unity -batchmode -nographics -projectPath . -executeMethod PastFuture.Editor.Scenes.StartRoomSceneBuilder.BuildStreamingEnvironments -quit</c></para>
         /// </summary>
         [UnityEditor.MenuItem("PastFuture/Scenes/Generate Lane and Harbor Scenes")]
@@ -97,6 +101,8 @@ namespace PastFuture.Editor.Scenes
             BuildHarbor();
             BuildBusRoad();
             BuildCentral();
+            BuildWestRoad();
+            BuildAvenue();
         }
 
         private static void BuildPersistent(UnityEngine.InputSystem.InputActionAsset controls,UnityEngine.UIElements.PanelSettings settings)
@@ -126,7 +132,11 @@ namespace PastFuture.Editor.Scenes
             var root=new UnityEngine.GameObject("ResidentialLaneEnvironment").transform;
             // Connected to the room's south threshold. All collision belongs to this environment lease.
             M1TestSceneBuilder.Box(root,"Lane_Floor",new UnityEngine.Vector3(0,-0.1f,-19.1f),new UnityEngine.Vector3(6,0.2f,34.2f));
-            M1TestSceneBuilder.Box(root,"Lane_West",new UnityEngine.Vector3(-3.1f,1.4f,-19.1f),new UnityEngine.Vector3(0.2f,2.8f,34.2f));
+            // West wall with a 2 m opening at z -9..-7 to the residential road (ADR-643; WestCityContent.LaneWestDoorPosition).
+            M1TestSceneBuilder.Box(root,"Lane_WestNorth",new UnityEngine.Vector3(-3.1f,1.4f,-4.5f),new UnityEngine.Vector3(0.2f,2.8f,5));
+            M1TestSceneBuilder.Box(root,"Lane_WestSouth",new UnityEngine.Vector3(-3.1f,1.4f,-22.6f),new UnityEngine.Vector3(0.2f,2.8f,27.2f));
+            M1TestSceneBuilder.Box(root,"Lane_WestLintel",new UnityEngine.Vector3(-3.1f,2.45f,-8),new UnityEngine.Vector3(0.2f,0.7f,2));
+            M1TestSceneBuilder.Box(root,"Lane_WestSill",new UnityEngine.Vector3(-3.1f,-0.1f,-8),new UnityEngine.Vector3(0.2f,0.2f,2));
             M1TestSceneBuilder.Box(root,"Lane_East",new UnityEngine.Vector3(3.1f,1.4f,-19.1f),new UnityEngine.Vector3(0.2f,2.8f,34.2f));
             // South end wall with a 2 m door at x -1..1 to the test harbor road (ADR-628; MainCityContent.LaneSouthDoorPosition).
             M1TestSceneBuilder.Box(root,"Lane_EndWest",new UnityEngine.Vector3(-2.1f,1.4f,-36.2f),new UnityEngine.Vector3(2.2f,2.8f,0.2f));
@@ -218,12 +228,93 @@ namespace PastFuture.Editor.Scenes
             M1TestSceneBuilder.Box(root,"Stop_Floor",new UnityEngine.Vector3(-304,-0.1f,-111.1f),new UnityEngine.Vector3(20,0.2f,10.2f));
             M1TestSceneBuilder.Box(root,"Stop_West",new UnityEngine.Vector3(-314.1f,1.4f,-116.1f),new UnityEngine.Vector3(0.2f,2.8f,20.2f));
             M1TestSceneBuilder.Box(root,"Stop_East",new UnityEngine.Vector3(-293.9f,1.4f,-111),new UnityEngine.Vector3(0.2f,2.8f,10));
-            M1TestSceneBuilder.Box(root,"Stop_North",new UnityEngine.Vector3(-304,1.4f,-105.9f),new UnityEngine.Vector3(20.4f,2.8f,0.2f));
+            // Open to the avenue in the north since ADR-643.
             M1TestSceneBuilder.Box(root,"Stop_Post",new UnityEngine.Vector3(-307,1.2f,-116.5f),new UnityEngine.Vector3(0.1f,2.4f,0.1f));
             M1TestSceneBuilder.Box(root,"Stop_Sign",new UnityEngine.Vector3(-307,2.1f,-116.5f),new UnityEngine.Vector3(0.6f,0.6f,0.12f));
             M1TestSceneBuilder.Box(root,"Stop_Bench",new UnityEngine.Vector3(-301,0.25f,-115.6f),new UnityEngine.Vector3(1.6f,0.5f,0.4f));
             root.gameObject.SetActive(false);
             if(!UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene,CentralScenePath))throw new InvalidOperationException("Could not save "+CentralScenePath+".");
+            UnityEditor.AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>The residential road of 02 west of the lane (ADR-643). Greybox; boxes match WestCityContent.</summary>
+        private static void BuildWestRoad()
+        {
+            var scene=UnityEditor.SceneManagement.EditorSceneManager.NewScene(UnityEditor.SceneManagement.NewSceneSetup.EmptyScene,UnityEditor.SceneManagement.NewSceneMode.Single);
+            var root=new UnityEngine.GameObject("WestRoadEnvironment").transform;
+            // 6 m wide, x -314..-3, z -11..-5. North wall z -5..-4.8 with a gap for the apartment lobby; the closed doors are only drawn.
+            M1TestSceneBuilder.Box(root,"Road_Floor",new UnityEngine.Vector3(-158.7f,-0.1f,-7.9f),new UnityEngine.Vector3(311,0.2f,6.2f));
+            M1TestSceneBuilder.Box(root,"Road_North_East",new UnityEngine.Vector3(-91.1f,1.4f,-4.9f),new UnityEngine.Vector3(175.8f,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Road_North_West",new UnityEngine.Vector3(-247.6f,1.4f,-4.9f),new UnityEngine.Vector3(133.2f,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Road_North_Lintel",new UnityEngine.Vector3(-180,2.45f,-4.9f),new UnityEngine.Vector3(2,0.7f,0.2f));
+            M1TestSceneBuilder.Box(root,"Road_South",new UnityEngine.Vector3(-148.6f,1.4f,-11.1f),new UnityEngine.Vector3(290.8f,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Road_South_Floor",new UnityEngine.Vector3(-148.6f,-0.1f,-11.1f),new UnityEngine.Vector3(290.8f,0.2f,0.2f));
+            M1TestSceneBuilder.Box(root,"Road_West",new UnityEngine.Vector3(-314.1f,1.4f,-8),new UnityEngine.Vector3(0.2f,2.8f,6));
+            // The apartment lobby (x -190..-170, z -5..-1); its inner door never opens and the units behind it are not built.
+            M1TestSceneBuilder.Box(root,"Lobby_Floor",new UnityEngine.Vector3(-180,-0.1f,-2.9f),new UnityEngine.Vector3(20,0.2f,3.8f));
+            M1TestSceneBuilder.Box(root,"Lobby_West",new UnityEngine.Vector3(-190.1f,1.4f,-2.8f),new UnityEngine.Vector3(0.2f,2.8f,4));
+            M1TestSceneBuilder.Box(root,"Lobby_East",new UnityEngine.Vector3(-169.9f,1.4f,-2.8f),new UnityEngine.Vector3(0.2f,2.8f,4));
+            M1TestSceneBuilder.Box(root,"Lobby_North",new UnityEngine.Vector3(-180,1.4f,-0.9f),new UnityEngine.Vector3(20,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Lobby_UnitsDoor",new UnityEngine.Vector3(-180,1.05f,-1.03f),new UnityEngine.Vector3(1.2f,2.1f,0.06f));
+            M1TestSceneBuilder.Box(root,"Lobby_Mailboxes",new UnityEngine.Vector3(-189.75f,1.2f,-3),new UnityEngine.Vector3(0.3f,0.6f,2));
+            M1TestSceneBuilder.Box(root,"Apartment_Block",new UnityEngine.Vector3(-180,7.4f,-0.9f),new UnityEngine.Vector3(20.4f,9.2f,7.8f));
+            // Closed houses: the neighbour (x -34..-26) and the one kept for NPC_007 (x -214..-206, ADR-643).
+            M1TestSceneBuilder.Box(root,"Neighbour_House",new UnityEngine.Vector3(-30,4.4f,-1.9f),new UnityEngine.Vector3(8,3.2f,5.8f));
+            M1TestSceneBuilder.Box(root,"Neighbour_Door",new UnityEngine.Vector3(-30,1.05f,-5.03f),new UnityEngine.Vector3(1.2f,2.1f,0.06f));
+            M1TestSceneBuilder.Box(root,"ReservedHouse",new UnityEngine.Vector3(-210,3.65f,-1.9f),new UnityEngine.Vector3(8,1.7f,5.8f));
+            M1TestSceneBuilder.Box(root,"ReservedHouse_Door",new UnityEngine.Vector3(-210,1.05f,-5.03f),new UnityEngine.Vector3(1.2f,2.1f,0.06f));
+            M1TestSceneBuilder.Box(root,"Lamp_0",new UnityEngine.Vector3(-280,1.7f,-10.84f),new UnityEngine.Vector3(0.12f,3.4f,0.12f));
+            M1TestSceneBuilder.Box(root,"Lamp_1",new UnityEngine.Vector3(-240,1.7f,-10.84f),new UnityEngine.Vector3(0.12f,3.4f,0.12f));
+            M1TestSceneBuilder.Box(root,"Lamp_2",new UnityEngine.Vector3(-200,1.7f,-10.84f),new UnityEngine.Vector3(0.12f,3.4f,0.12f));
+            M1TestSceneBuilder.Box(root,"Lamp_3",new UnityEngine.Vector3(-160,1.7f,-10.84f),new UnityEngine.Vector3(0.12f,3.4f,0.12f));
+            M1TestSceneBuilder.Box(root,"Lamp_4",new UnityEngine.Vector3(-120,1.7f,-10.84f),new UnityEngine.Vector3(0.12f,3.4f,0.12f));
+            M1TestSceneBuilder.Box(root,"Lamp_5",new UnityEngine.Vector3(-80,1.7f,-10.84f),new UnityEngine.Vector3(0.12f,3.4f,0.12f));
+            M1TestSceneBuilder.Box(root,"Lamp_6",new UnityEngine.Vector3(-40,1.7f,-10.84f),new UnityEngine.Vector3(0.12f,3.4f,0.12f));
+            root.gameObject.SetActive(false);
+            if(!UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene,WestRoadScenePath))throw new InvalidOperationException("Could not save "+WestRoadScenePath+".");
+            UnityEditor.AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>The avenue of 01 with the company, the police station and the crosswalk (ADR-643). Greybox; boxes match WestCityContent.</summary>
+        private static void BuildAvenue()
+        {
+            var scene=UnityEditor.SceneManagement.EditorSceneManager.NewScene(UnityEditor.SceneManagement.NewSceneSetup.EmptyScene,UnityEditor.SceneManagement.NewSceneMode.Single);
+            var root=new UnityEngine.GameObject("CentralAvenueEnvironment").transform;
+            // Pavements x -299..-294 and x -314..-309 at height 0; the carriageway between them is 5 cm lower.
+            M1TestSceneBuilder.Box(root,"Pavement_East",new UnityEngine.Vector3(-296.5f,-0.1f,-58.5f),new UnityEngine.Vector3(5,0.2f,95));
+            M1TestSceneBuilder.Box(root,"Pavement_West",new UnityEngine.Vector3(-311.5f,-0.1f,-58.5f),new UnityEngine.Vector3(5,0.2f,95));
+            M1TestSceneBuilder.Box(root,"Carriageway_Floor",new UnityEngine.Vector3(-304,-0.15f,-58.5f),new UnityEngine.Vector3(10,0.2f,95));
+            M1TestSceneBuilder.Box(root,"East_North",new UnityEngine.Vector3(-293.9f,1.4f,-31.5f),new UnityEngine.Vector3(0.2f,2.8f,41));
+            M1TestSceneBuilder.Box(root,"East_South",new UnityEngine.Vector3(-293.9f,1.4f,-80),new UnityEngine.Vector3(0.2f,2.8f,52));
+            M1TestSceneBuilder.Box(root,"East_Lintel",new UnityEngine.Vector3(-293.9f,2.45f,-53),new UnityEngine.Vector3(0.2f,0.7f,2));
+            M1TestSceneBuilder.Box(root,"West_North",new UnityEngine.Vector3(-314.1f,1.4f,-41.5f),new UnityEngine.Vector3(0.2f,2.8f,61));
+            M1TestSceneBuilder.Box(root,"West_South",new UnityEngine.Vector3(-314.1f,1.4f,-90),new UnityEngine.Vector3(0.2f,2.8f,32));
+            M1TestSceneBuilder.Box(root,"West_Lintel",new UnityEngine.Vector3(-314.1f,2.45f,-73),new UnityEngine.Vector3(0.2f,0.7f,2));
+            M1TestSceneBuilder.Box(root,"Crosswalk_0",new UnityEngine.Vector3(-308.3f,-0.05f,-63),new UnityEngine.Vector3(1,0.02f,4));
+            M1TestSceneBuilder.Box(root,"Crosswalk_1",new UnityEngine.Vector3(-306.3f,-0.05f,-63),new UnityEngine.Vector3(1,0.02f,4));
+            M1TestSceneBuilder.Box(root,"Crosswalk_2",new UnityEngine.Vector3(-304.3f,-0.05f,-63),new UnityEngine.Vector3(1,0.02f,4));
+            M1TestSceneBuilder.Box(root,"Crosswalk_3",new UnityEngine.Vector3(-302.3f,-0.05f,-63),new UnityEngine.Vector3(1,0.02f,4));
+            M1TestSceneBuilder.Box(root,"Crosswalk_4",new UnityEngine.Vector3(-300.3f,-0.05f,-63),new UnityEngine.Vector3(1,0.02f,4));
+            // The company: one office room, x -294..-280, z -60..-46.
+            M1TestSceneBuilder.Box(root,"Company_Floor",new UnityEngine.Vector3(-287,-0.1f,-53),new UnityEngine.Vector3(14,0.2f,14.4f));
+            M1TestSceneBuilder.Box(root,"Company_North",new UnityEngine.Vector3(-286.9f,1.4f,-45.9f),new UnityEngine.Vector3(13.8f,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Company_South",new UnityEngine.Vector3(-286.9f,1.4f,-60.1f),new UnityEngine.Vector3(13.8f,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Company_East",new UnityEngine.Vector3(-279.9f,1.4f,-53),new UnityEngine.Vector3(0.2f,2.8f,14.4f));
+            M1TestSceneBuilder.Box(root,"Company_Desk_Lee",new UnityEngine.Vector3(-281.3f,0.375f,-58),new UnityEngine.Vector3(0.8f,0.75f,2));
+            M1TestSceneBuilder.Box(root,"Company_Desk_Kim",new UnityEngine.Vector3(-284.8f,0.375f,-50),new UnityEngine.Vector3(0.8f,0.75f,2));
+            M1TestSceneBuilder.Box(root,"Company_Upper",new UnityEngine.Vector3(-286.8f,8.4f,-53),new UnityEngine.Vector3(14,11.2f,14.4f));
+            M1TestSceneBuilder.Box(root,"Company_Sign",new UnityEngine.Vector3(-294.15f,2.45f,-53),new UnityEngine.Vector3(0.3f,0.5f,4));
+            // The police station: one public room, x -328..-314, z -80..-66, the counter south of the way to the post.
+            M1TestSceneBuilder.Box(root,"Police_Floor",new UnityEngine.Vector3(-321,-0.1f,-73),new UnityEngine.Vector3(14,0.2f,14.4f));
+            M1TestSceneBuilder.Box(root,"Police_North",new UnityEngine.Vector3(-321.1f,1.4f,-65.9f),new UnityEngine.Vector3(13.8f,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Police_South",new UnityEngine.Vector3(-321.1f,1.4f,-80.1f),new UnityEngine.Vector3(13.8f,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Police_West",new UnityEngine.Vector3(-328.1f,1.4f,-73),new UnityEngine.Vector3(0.2f,2.8f,14.4f));
+            M1TestSceneBuilder.Box(root,"Police_Counter",new UnityEngine.Vector3(-320,0.525f,-77.75f),new UnityEngine.Vector3(0.8f,1.05f,3.5f));
+            M1TestSceneBuilder.Box(root,"Police_Upper",new UnityEngine.Vector3(-321.2f,4.9f,-73),new UnityEngine.Vector3(14,4.2f,14.4f));
+            M1TestSceneBuilder.Box(root,"Police_Sign",new UnityEngine.Vector3(-313.85f,2.45f,-73),new UnityEngine.Vector3(0.3f,0.5f,6));
+            M1TestSceneBuilder.Box(root,"Avenue_Bench",new UnityEngine.Vector3(-294.4f,0.225f,-82),new UnityEngine.Vector3(0.4f,0.45f,2));
+            root.gameObject.SetActive(false);
+            if(!UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene,AvenueScenePath))throw new InvalidOperationException("Could not save "+AvenueScenePath+".");
             UnityEditor.AssetDatabase.SaveAssets();
         }
 
