@@ -709,6 +709,13 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 길을 더하면 기존 인물의 최단 경로가 바뀌지 않는지 확인한다.
 - 원문에 없는 관계(예: 이준호가 주인공의 동료인지)는 적지 않는다.
 
+## 7.61 정식 가게 (ADR-644)
+
+- 주인이 문을 여는 가게는 `NpcWorkLife`와 `FacilityDefinition`으로 만든다. 정식 시설의 ID는 201부터 쓰고 테스트 번호를 쓰지 않는다.
+- 문은 가게의 서쪽 벽에 둔다. `FacilityDoorView`는 z 방향 벽의 문만 그리고 동쪽(+x)으로 연다.
+- 지역 상자는 서로 겹치지 않게 나눈다. ㄱ자로 이어지는 길은 지역을 나눈다.
+- 시설은 여러 개다. 검사에서 목록의 첫 번째를 창고로 가정하지 말고 ID로 찾는다.
+
 ## 8. Windows 빌드 (ADR-571)
 
 - Mac에서는 Windows **Mono** Development Build만 만든다. Windows IL2CPP는 Windows 호스트가 필요하다.
