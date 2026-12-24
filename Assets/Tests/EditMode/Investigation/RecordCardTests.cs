@@ -86,7 +86,7 @@ namespace PastFuture.Tests.EditMode.Investigation
             _session = session;
             _registry = new EntityPresentationRegistry();
             _bindings.Clear();
-            foreach (var id in new[] { Player }.Concat(Loop.Definition.Investigation.Documents.Select(d => d.Item).Append(Card)))
+            foreach (var id in new[] { Player }.Concat(Loop.Definition.Investigation.Documents.Select(d => d.Item).Distinct().Append(Card)))
             {
                 Assert.That(_registry.TryBind(id, new View(id), out var binding), Is.EqualTo(BindResult.Bound));
                 _bindings[id] = binding;
@@ -592,7 +592,7 @@ namespace PastFuture.Tests.EditMode.Investigation
                 case "copiedBeforeRecorded": store.Recordings.Single(r => r.Npc == Resident.Value).Time = Claim(bench.Claim).AssertedAt + 1000; break;
                 case "copiedWithoutPower": store.Devices.Single(d => d.Id == Breaker.Value).ChangedAt = Claim(bench.Claim).AssertedAt - 1000; break;
                 case "recorderSwitched": store.Devices.Single(d => d.Id == Recorder.Value).Switches = 2; break;
-                case "deviceClaimWithoutCopy": Claim(world.Investigation.Documents[0].Claim).Speaker = Camera.Value; break;
+                case "deviceClaimWithoutCopy": Claim(world.Investigation.Documents.Single(d => d.Item == TestMysteryContent.Note.Value).Claim).Speaker = Camera.Value; break;
                 case "knowledgeAbility": known.Channel = (int)KnowledgeChannel.Ability; break;
                 case "knowledgeSeen": known.Verification = (int)KnowledgeVerification.Reported; known.Channel = (int)KnowledgeChannel.Communication; break;
                 case "submissionOfAnOlderCopy":

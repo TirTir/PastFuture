@@ -85,7 +85,7 @@ namespace PastFuture.Tests.EditMode.Investigation
             _session = session;
             _registry = new EntityPresentationRegistry();
             _bindings.Clear();
-            foreach (var id in new[] { Player }.Concat(Loop.Definition.Investigation.Documents.Select(d => d.Item)))
+            foreach (var id in new[] { Player }.Concat(Loop.Definition.Investigation.Documents.Select(d => d.Item).Distinct()))
             {
                 Assert.That(_registry.TryBind(id, new View(id), out var binding), Is.EqualTo(BindResult.Bound));
                 _bindings[id] = binding;

@@ -40,7 +40,8 @@ namespace PastFuture.Domain.Investigation
 
         /// <summary>Hands the held document over to the case's assessor, who reads it (ADR-619).</summary>
         public static WorldOperation Submit(EntityId protagonist, CaseDefinition definition, DocumentDefinition document, float reach) =>
-            new SubmitOperation(protagonist, definition, document?.Item ?? throw new ArgumentNullException(nameof(document)), document.EvidenceId, reach);
+            new SubmitOperation(protagonist, definition, (document ?? throw new ArgumentNullException(nameof(document))).CanBeSubmitted ? document.Item
+                : throw new ArgumentException("This document is not one to hand over.", nameof(document)), document.EvidenceId, reach);
 
         /// <summary>Hands the held record card over; a blank one is refused (ADR-623).</summary>
         public static WorldOperation SubmitCard(EntityId protagonist, CaseDefinition definition, RecordCardDefinition card, float reach) =>
@@ -194,7 +195,7 @@ namespace PastFuture.Domain.Investigation
             }
             else
             {
-                if (!world.Investigation.TryGetDocument(item, out var record) || record.EvidenceId != evidenceId) return WorldRuleViolation.InvalidInvestigation;
+                if (!world.Investigation.TryGetDocument(item, evidenceId, out var record)) return WorldRuleViolation.InvalidInvestigation;
                 id = record.Claim;
             }
 
@@ -231,7 +232,7 @@ namespace PastFuture.Domain.Investigation
             internal override WorldRuleViolation Apply(RuntimeWorldState world, WorldOperationContext context)
             {
                 var store = world.Investigation;
-                if (store.TryGetDocument(_document.Item, out _) || !world.Entities.TryGetKind(_document.Item, out var kind) || kind != EntityKind.Item
+                if (store.TryGetDocument(_document.Item, _document.EvidenceId, out _) || !world.Entities.TryGetKind(_document.Item, out var kind) || kind != EntityKind.Item
                     || !world.Entities.TryGetKind(_document.Author, out var author) || author != EntityKind.Actor)
                     return WorldRuleViolation.InvalidInvestigation;
                 var id = world.KnowledgeSources.NextClaimId;

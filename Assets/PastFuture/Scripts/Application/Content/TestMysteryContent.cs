@@ -143,8 +143,9 @@ namespace PastFuture.Application.Content
         public static CaseDefinition CreateCase() => new CaseDefinition("TestMystery.ResidentTestimony", Investigator, InvestigatorName, Resident,
             new[] { Note, Log, Memo }, 2, VerdictKey, VerdictText, new[] { TestDeviceContent.BenchRecordKey });
 
-        public static InvestigationDefinition CreateInvestigation() => new InvestigationDefinition(
-            new[]
+        /// <param name="others">Records of other content in the same loop, such as the start room's (ADR-642).</param>
+        public static InvestigationDefinition CreateInvestigation(params DocumentDefinition[] others) => new InvestigationDefinition(
+            new List<DocumentDefinition>(others)
             {
                 new DocumentDefinition(NoteEvidenceId, NoteName, Note, NoteMass, Resident, NoteKey, NoteText, -10L * 60 * 60 * 1000),
                 new DocumentDefinition(LogEvidenceId, LogName, Log, LogMass, TestShopContent.Keeper, LogKey, LogText, -13L * 60 * 60 * 1000),

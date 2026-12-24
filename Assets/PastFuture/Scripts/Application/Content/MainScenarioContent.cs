@@ -37,6 +37,7 @@ namespace PastFuture.Application.Content
     /// Version 24 (ADR-633) adds the test holding cell west of the square, the arrest of a named and seen trespasser, its fine and release.
     /// Version 23 (ADR-632) adds trespass in the shed, its keeper's report and a test officer 900602 who goes to look (TestFixture).
     /// Version 22 (ADR-631) opens the shed's business account and the keeper's wallet and pays the keeper a daily wage (TestFixture).
+    /// Version 26 (ADR-642) adds the protagonist's phone (110) and travel notebook (111) with the formal E_001~004.
     /// Version 21 (ADR-630) moves the shed keeper's home to the lane: NPC walks follow the city's routes at a checked pace.
     /// Version 20 (ADR-629) adds the test shed of the harbor, a facility with hours, a lock and a door, and its keeper (TestFixture).
     /// Version 19 (ADR-624) lets the test resident stop answering at noon, after telling the passerby what it says (TestFixture).
@@ -58,7 +59,7 @@ namespace PastFuture.Application.Content
         public const string ScenarioId = "PastFuture.Main";
         public const string LoopDefinitionId = "Loop.Main";
 
-        public static readonly ContentVersion Version = new ContentVersion(ScenarioId, 25);
+        public static readonly ContentVersion Version = new ContentVersion(ScenarioId, 26);
 
         public static readonly EntityId Protagonist = new EntityId(1);
 
@@ -69,7 +70,7 @@ namespace PastFuture.Application.Content
                     new[] { TestMysteryContent.Resident, TestShopContent.Keeper, TestShopContent.Passerby, TestMysteryContent.Investigator, HarborShedContent.Keeper, HarborPoliceContent.Officer },
                     new[] { TestMysteryContent.CreateRoutine(), TestShopContent.CreateKeeperRoutine(), TestShopContent.CreatePasserbyRoutine(), TestMysteryContent.CreateInvestigatorRoutine(), HarborShedContent.CreateKeeperRoutine(), HarborPoliceContent.CreateOfficerRoutine() },
                     playerStart:PlayerPose.At(new WorldPosition(0,0.05f,-0.6f)), spatialItems:CreateSpatialItems(),
-                    investigation:TestMysteryContent.CreateInvestigation(), commerce:TestShopContent.CreateCommerce(), devices:TestDeviceContent.Create(), city:MainCityContent.Create(),
+                    investigation:TestMysteryContent.CreateInvestigation(StartRoomRecordsContent.CreateDocuments(Protagonist)), commerce:TestShopContent.CreateCommerce(), devices:TestDeviceContent.Create(), city:MainCityContent.Create(),
                     facilities:new[] { HarborShedContent.Create() }, npcPace:MainCityContent.NpcPace, economy:CreateEconomy(), crime:HarborPoliceContent.Create(), transit:HarborBusContent.Create()));
 
         /// <summary>The shed's accounts and contract (ADR-631) the test police's fine account (ADR-633) and the test bus's fare account (ADR-634).</summary>
@@ -92,6 +93,8 @@ namespace PastFuture.Application.Content
             Spatial(107,-0.15f,0.76f,1.45f,0.21f,0.01f,0.297f),
             Spatial(108,1.3f,0.205f,1.5f,0.3f,0.4f,0.25f),
             Spatial(109,-0.55f,0.815f,1.5f,0.08f,0.12f,0.08f),
+            StartRoomRecordsContent.CreatePhoneSpatial(),
+            StartRoomRecordsContent.CreateTravelNotebookSpatial(),
             TestMysteryContent.CreateNoteSpatial(),
             TestMysteryContent.CreateLogSpatial(),
             TestMysteryContent.CreateMemoSpatial(),

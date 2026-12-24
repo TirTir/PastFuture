@@ -34,11 +34,14 @@ namespace PastFuture.Application.Knowledge
         public string HearsayText(Domain.Knowledge.KnowledgeKey key) => HearsayLabel(_loop.Investigation.HearsayName(key));
         public static string HearsayLabel(string name) => name == null ? null : name + "에게 전해 들음 · 직접 들은 말 아님";
 
-        /// <summary>"[R] 읽기" for a held document, or for an aimed-at document within reach (ADR-605).</summary>
-        public string ReadHint(EntityId item, float distance, bool held)
+        /// <summary>
+        /// "[R] 읽기" for a held document, or for an aimed-at document within reach (ADR-605), also before the choice of an
+        /// ability (ADR-642). For an item with several records it names the one R opens next.
+        /// </summary>
+        public string ReadHint(EntityId item, float distance, bool held, string record = null)
         {
-            if (!IsActive || IsChoosing || !_loop.Investigation.IsDocument(item)) return null;
-            return held || distance <= _loop.Investigation.Reach ? "[R] 읽기" : null;
+            if (!IsActive || !_loop.Investigation.IsDocument(item) || !(held || distance <= _loop.Investigation.Reach)) return null;
+            return record == null ? "[R] 읽기" : "[R] " + _loop.Investigation.NameOf(item) + " 보기 · " + record;
         }
         /// <summary>What E or F does to the aimed-at device, or null (ADR-618). It does not say whether a camera has anything new.</summary>
         public string DeviceHint(EntityId device)

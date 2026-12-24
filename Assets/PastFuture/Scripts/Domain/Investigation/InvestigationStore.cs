@@ -85,7 +85,7 @@ namespace PastFuture.Domain.Investigation
     /// <summary>Loop-scoped investigation state (ADR-605). Changes only through <see cref="InvestigationOperations"/>.</summary>
     public sealed class InvestigationStore
     {
-        private readonly SortedDictionary<EntityId, DocumentRecord> _documents = new SortedDictionary<EntityId, DocumentRecord>();
+        private readonly SortedDictionary<long, DocumentRecord> _documents = new SortedDictionary<long, DocumentRecord>(); // By claim: one item can carry several (ADR-642).
         private readonly SortedDictionary<EntityId, TestimonyRecord> _testimonies = new SortedDictionary<EntityId, TestimonyRecord>();
         private readonly SortedDictionary<(long, int, bool), SightingRecord> _sightings = new SortedDictionary<(long, int, bool), SightingRecord>();
         private readonly SortedDictionary<long, SubmissionRecord> _submissions = new SortedDictionary<long, SubmissionRecord>();
@@ -104,7 +104,20 @@ namespace PastFuture.Domain.Investigation
         public IReadOnlyList<SightingRecord> Sightings => new List<SightingRecord>(_sightings.Values).AsReadOnly();
         public IReadOnlyList<SubmissionRecord> Submissions => new List<SubmissionRecord>(_submissions.Values).AsReadOnly();
         public bool TryGetSubmission(long claim, out SubmissionRecord record) => _submissions.TryGetValue(claim, out record);
-        public bool TryGetDocument(EntityId item, out DocumentRecord record) => _documents.TryGetValue(item, out record);
+        public bool TryGetDocument(EntityId item, string evidenceId, out DocumentRecord record)
+        {
+            foreach (var document in _documents.Values)
+                if (document.Item == item && document.EvidenceId == evidenceId) { record = document; return true; }
+            record = null;
+            return false;
+        }
+
+        public bool TryGetDocument(long claim, out DocumentRecord record) => _documents.TryGetValue(claim, out record);
+        public bool IsDocument(EntityId item)
+        {
+            foreach (var document in _documents.Values) if (document.Item == item) return true;
+            return false;
+        }
         public bool TryGetTestimony(EntityId npc, out TestimonyRecord record) => _testimonies.TryGetValue(npc, out record);
         public bool TryGetSighting(EntityId npc, int step, bool isPrivate, out SightingRecord record) => _sightings.TryGetValue((npc.Value, step, isPrivate), out record);
 
@@ -112,8 +125,8 @@ namespace PastFuture.Domain.Investigation
         internal void Remove(SubmissionRecord record) => _submissions.Remove(record.Claim);
         internal void Add(RelayRecord record) => _relays.Add(record.Listener, record);
         internal void Remove(RelayRecord record) => _relays.Remove(record.Listener);
-        internal void Add(DocumentRecord record) => _documents.Add(record.Item, record);
-        internal void Remove(DocumentRecord record) => _documents.Remove(record.Item);
+        internal void Add(DocumentRecord record) => _documents.Add(record.Claim, record);
+        internal void Remove(DocumentRecord record) => _documents.Remove(record.Claim);
         internal void Add(TestimonyRecord record) => _testimonies.Add(record.Npc, record);
         internal void Remove(TestimonyRecord record) => _testimonies.Remove(record.Npc);
         internal void Add(SightingRecord record) => _sightings.Add((record.Npc.Value, record.Step, record.IsPrivate), record);

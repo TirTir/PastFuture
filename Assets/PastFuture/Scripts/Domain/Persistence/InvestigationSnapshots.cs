@@ -84,7 +84,7 @@ namespace PastFuture.Domain.Persistence
                 foreach (var d in WorldSnapshot.Require(data.Documents, "investigation documents"))
                 {
                     WorldSnapshot.Require(d, "investigation document");
-                    if (store.TryGetDocument(new EntityId(d.Item), out _)) throw new SnapshotException("A document is listed twice.");
+                    if (store.TryGetDocument(new EntityId(d.Item), d.EvidenceId, out _) || store.TryGetDocument(d.Claim, out _)) throw new SnapshotException("A document is listed twice.");
                     store.Add(new DocumentRecord(new EntityId(d.Item), d.EvidenceId, d.Claim));
                 }
                 foreach (var t in WorldSnapshot.Require(data.Testimonies, "investigation testimonies"))
@@ -166,7 +166,7 @@ namespace PastFuture.Domain.Persistence
                         && testimony.Claim == s.Claim && Acquired(world, protagonist, s.Claim, out var heard) && heard <= s.At;
                 else
                     valid = valid && submitted.Add(s.Item)
-                        && (store.TryGetDocument(s.Item, out var document) ? document.Claim == s.Claim : s.Item == world.Devices.Card && s.Claim == world.Devices.CardClaim)
+                        && (store.IsDocument(s.Item) ? store.TryGetDocument(s.Claim, out var document) && document.Item == s.Item : s.Item == world.Devices.Card && s.Claim == world.Devices.CardClaim)
                         && world.Items.TryGetPlacement(s.Item, out var placement) && placement.Equals(ItemPlacement.SubmittedTo(s.Recipient));
                 if (!valid) errors.Add($"Submission of claim {s.Claim} has no matching item, testimony or receipt.");
             }

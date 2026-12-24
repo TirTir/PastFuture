@@ -49,7 +49,7 @@ namespace PastFuture.Presentation.Player
         private PanelSettings _settings;
         private UnityEngine.Font _font;
         private VisualElement _overlay, _list, _editor, _closeChoices, _hudRoot, _linkPicker, _statusRow;
-        private Label _clock, _ability, _hint, _dot, _status, _source, _classification;
+        private Label _clock, _ability, _hint, _reading, _dot, _status, _source, _classification;
         private JournalEntryKind _draftKind = JournalEntryKind.Memo;
         private HypothesisStatus _draftStatus = HypothesisStatus.Considering;
         private readonly List<NotebookInformation> _draftLinks = new List<NotebookInformation>();
@@ -61,13 +61,14 @@ namespace PastFuture.Presentation.Player
         private JournalEntry _editing;
         private NotebookInformation _information;
         private object _lastItemResult, _lastTelekinesisReceipt, _lastSelectionReceipt;
-        private double _noticeUntil;
+        private double _noticeUntil, _readingUntil;
         private string _notice;
         private UnityEngine.InputSystem.Keyboard _keyboard;
 
         public bool IsOpen => _service?.IsOpen == true;
         public bool HasUnappliedDraft => _dirty;
-        public string HudText => _clock?.text + "\n" + _ability?.text + "\n" + _hint?.text;
+        public string HudText => _clock?.text + "\n" + _ability?.text + "\n" + _hint?.text
+            + (_reading != null && _reading.style.display == DisplayStyle.Flex ? "\n" + _reading.text : "");
         public string StatusText => _status?.text;
 
         public void Initialize(NotebookService service, PlayerHudReader hud)
@@ -113,6 +114,10 @@ namespace PastFuture.Presentation.Player
             _clock = Text("", "hud-clock"); _ability = Text("", "hud-ability");
             _hudRoot.Add(_clock); _hudRoot.Add(_ability); _hudRoot.Add(Text("[J] 노트", "hud-notebook-hint")); root.Add(_hudRoot);
             _hint = Text("", "hud-interaction"); _hint.style.position = Position.Absolute; _hint.style.bottom = 28; _hint.style.alignSelf = Align.Center; root.Add(_hint);
+            // ADR-642: what a document says, apart from the one-line hints, on a dark ground so that it stays readable.
+            _reading = Text("", "hud-document"); _reading.style.position = Position.Absolute; _reading.style.top = Length.Percent(12); _reading.style.alignSelf = Align.Center;
+            _reading.style.maxWidth = Length.Percent(60); _reading.style.paddingLeft = 24; _reading.style.paddingRight = 24; _reading.style.paddingTop = 16; _reading.style.paddingBottom = 16;
+            _reading.style.backgroundColor = new UnityEngine.Color(0.07f, 0.08f, 0.10f, 0.92f); _reading.style.display = DisplayStyle.None; root.Add(_reading);
             _dot = Text("·", "hud-crosshair"); _dot.style.position = Position.Absolute; _dot.style.top = Length.Percent(50); _dot.style.left = Length.Percent(50); root.Add(_dot);
 
             _overlay = new VisualElement { name = "notebook", pickingMode = PickingMode.Position };
@@ -181,6 +186,7 @@ namespace PastFuture.Presentation.Player
                 _overlay.style.display = _shown ? DisplayStyle.Flex : DisplayStyle.None;
                 _hudRoot.style.display = _shown ? DisplayStyle.None : DisplayStyle.Flex;
                 _hint.style.display = _shown ? DisplayStyle.None : DisplayStyle.Flex;
+                if (_shown) _readingUntil = 0;
                 _board.Clear();
                 if (_shown) { _tab = 0; CancelDraft(); _status.text = "적용한 메모는 다음 게임 저장에 포함됩니다."; _refresh = true; }
                 else { CancelDraft(); _list.Clear(); }
@@ -188,6 +194,7 @@ namespace PastFuture.Presentation.Player
             _veil.style.display = !_shown && _hud.IsInvisible ? DisplayStyle.Flex : DisplayStyle.None;
             if (_shown && _refresh) { RefreshList(); _refresh = false; }
             if (!_shown) RefreshHud();
+            _reading.style.display = !_shown && UnityEngine.Time.realtimeSinceStartupAsDouble < _readingUntil ? DisplayStyle.Flex : DisplayStyle.None;
         }
         private void RefreshHud()
         {
@@ -204,13 +211,15 @@ namespace PastFuture.Presentation.Player
             TrackResults();
             var notice = UnityEngine.Time.realtimeSinceStartupAsDouble < _noticeUntil ? _notice : null;
             var hint = _hud.Hint(target, distance);
+            string read = null;
             if (_rig.IsInputCaptured && _investigation != null)
             {
                 // ADR-605: talk/read hints come from what the probe actually hit and the loop's reach rule.
                 if (_investigation.TryGetTalkTarget(out var npc, out var npcDistance)) hint = _hud.TalkHint(npc, npcDistance) ?? _hud.AssessorHint(npc, npcDistance) ?? hint;
                 if (_investigation.TryGetReadTarget(out var document, out var documentDistance, out var held))
                 {
-                    var read = _hud.ReadHint(document, documentDistance, held);
+                    _investigation.NextRecord(document, out var record);
+                    read = _hud.ReadHint(document, documentDistance, held, record);
                     if (read != null) hint = string.IsNullOrEmpty(hint) ? read : hint + "   " + read;
                 }
             }
@@ -233,8 +242,11 @@ namespace PastFuture.Presentation.Player
             }
             if (_rig.IsInputCaptured && _memory != null && _memory.CanReadTarget)
                 hint = hint == null || hint.StartsWith("[F]", System.StringComparison.Ordinal) ? "[F] 기억 읽기" : hint + "   [F] 기억 읽기";
-            _hint.text = selectionShown ? "" : notice ?? hint ?? "";
-            _dot.style.display = !selectionShown && !string.IsNullOrEmpty(hint) ? DisplayStyle.Flex : DisplayStyle.None;
+            // ADR-642: before the choice only reading is offered, above the selection panel.
+            var choosing = selectionShown && _hud.IsChoosing;
+            _hint.style.bottom = choosing ? 200 : 28;
+            _hint.text = choosing ? read ?? "" : selectionShown ? "" : notice ?? hint ?? "";
+            _dot.style.display = (choosing ? read != null : !selectionShown) && !string.IsNullOrEmpty(hint) ? DisplayStyle.Flex : DisplayStyle.None;
         }
         private void TrackResults()
         {
@@ -261,7 +273,16 @@ namespace PastFuture.Presentation.Player
             if (_telekinesis?.LastReceipt != null && !ReferenceEquals(_lastTelekinesisReceipt, _telekinesis.LastReceipt))
             { _lastTelekinesisReceipt = _telekinesis.LastReceipt; Notice(_telekinesis.LastReceipt.IsCompleted ? "염력 조작 변경 완료" : "현재 염력을 사용할 수 없습니다."); }
             if (_investigation != null && _investigation.NoticeSequence != _lastInvestigationNotice)
-            { _lastInvestigationNotice = _investigation.NoticeSequence; Notice(_investigation.LastNotice); _noticeUntil += 3; }
+            {
+                _lastInvestigationNotice = _investigation.NoticeSequence; var text = _investigation.LastNotice;
+                if (_investigation.LastNoticeIsDocument)
+                {
+                    // About ten characters a second, never shorter than other notices; the notebook keeps the text.
+                    _reading.text = text;
+                    _readingUntil = UnityEngine.Time.realtimeSinceStartupAsDouble + System.Math.Max(6, text.Length / 10.0);
+                }
+                else { Notice(text); _noticeUntil += 3; }
+            }
             var shop = GetComponent<PlayerCommerce>();
             if (shop != null && shop.NoticeSequence != _lastShopNotice)
             { _lastShopNotice = shop.NoticeSequence; Notice(shop.LastNotice); _noticeUntil += 3; }
@@ -484,7 +505,7 @@ namespace PastFuture.Presentation.Player
             status == HypothesisStatus.Supported ? "지지" : status == HypothesisStatus.Rejected ? "기각" : "검토 중";
         private static string Format(Domain.Time.GameTime time) => $"Day {time.Day} {time.Hour:00}:{time.Minute:00}";
         /// <summary>How it was learned; words that reached the player by way of someone else say so (ADR-624).</summary>
-        private string Acquisition(JournalSource source) => _hud.HearsayText(source.Key) ?? VerificationText(source.Verification);
+        private string Acquisition(JournalSource source) => _hud.HearsayText(source.Key) ?? (source.Verification == KnowledgeVerification.Reported && source.Speaker == source.Owner ? "내가 남긴 기록" : null) ?? VerificationText(source.Verification);
         private static string VerificationText(KnowledgeVerification verification) =>
             verification == KnowledgeVerification.DirectObservation ? "직접 관찰" : verification == KnowledgeVerification.Reported ? "전달받음" : verification == KnowledgeVerification.Recalled ? "타인의 기억 · 불완전할 수 있음" : verification == KnowledgeVerification.Afterimage ? "과거의 잔상 · 현재 목격 아님" : verification == KnowledgeVerification.DeviceRecord ? "CCTV 기록 · 직접 목격 아님" : "미검증";
         private string Describe(JournalSource source, bool past)
@@ -593,7 +614,7 @@ namespace PastFuture.Presentation.Player
             _binding?.Dispose(); _binding = null;
             if (_rig != null) _rig.SetNotebookInputBlocked(false);
             if (_keyboard != null) _keyboard.onIMECompositionChange -= CompositionChanged;
-            _keyboard = null; _imeComposing = false; _shown = false; _board.Clear(); CancelDraft();
+            _keyboard = null; _imeComposing = false; _shown = false; _readingUntil = 0; _board.Clear(); CancelDraft();
             if (_overlay != null) _overlay.style.display = DisplayStyle.None;
         }
         private void OnDisable() { Release(); _service = null; _hud = null; }

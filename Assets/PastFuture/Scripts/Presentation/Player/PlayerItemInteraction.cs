@@ -22,7 +22,7 @@ namespace PastFuture.Presentation.Player
         [UnityEngine.SerializeField] private UnityEngine.Transform viewOrigin;
         [UnityEngine.SerializeField] private UnityEngine.Transform holdAnchor;
 
-        // Start room only (ADR-601): while the choice is open, Interact on an offered object means "choose", not pick up.
+        // Start room only (ADR-601): while the choice is open, Interact means "choose", not pick up.
         // Null on rigs without a start-room choice (M1, M3), which keep the behaviour above.
         [UnityEngine.SerializeField] private PlayerAbilitySelection abilitySelection;
 
@@ -113,7 +113,7 @@ namespace PastFuture.Presentation.Player
                 return;
             }
 
-            if (abilitySelection != null && abilitySelection.BlocksPickUp(item.Entity.EntityId))
+            if (abilitySelection != null && abilitySelection.BlocksPickUp)
             {
                 return;
             }

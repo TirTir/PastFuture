@@ -11,20 +11,26 @@ namespace PastFuture.Domain.Investigation
     /// <summary>
     /// A readable physical record (Handover 16-10 EvidenceDefinition subset, ADR-605): an item whose written content is a
     /// claim its author made before the loop. The definition alone gives nobody the content; reading the actual item does.
+    /// One item can carry several records, each with its own evidence id and key (ADR-642).
     /// </summary>
     public sealed class DocumentDefinition
     {
-        public DocumentDefinition(string evidenceId, string name, EntityId item, ItemMass mass, EntityId author, KnowledgeKey key, string text, long writtenAt)
+        public DocumentDefinition(string evidenceId, string name, EntityId item, ItemMass mass, EntityId author, KnowledgeKey key, string text, long writtenAt,
+            string itemName = null, bool canBeSubmitted = true)
         {
             if (string.IsNullOrEmpty(evidenceId) || string.IsNullOrEmpty(name) || !item.IsValid || !author.IsValid || item == author
                 || !key.IsValid || string.IsNullOrEmpty(text) || writtenAt > 0)
                 throw new ArgumentException("Invalid document definition.");
             EvidenceId = evidenceId; Name = name; Item = item; Mass = mass; Author = author; Key = key; Text = text; WrittenAt = writtenAt;
+            ItemName = string.IsNullOrEmpty(itemName) ? name : itemName; CanBeSubmitted = canBeSubmitted;
         }
 
-        /// <summary>Content id of the evidence (test ids only so far, never the formal E_001~035).</summary>
+        /// <summary>Content id of the evidence: a formal E_001~035 (ADR-642) or a test id.</summary>
         public string EvidenceId { get; }
         public string Name { get; }
+
+        /// <summary>What the item itself is called; the record's name unless the item carries several records.</summary>
+        public string ItemName { get; }
         public EntityId Item { get; }
         public ItemMass Mass { get; }
         public EntityId Author { get; }
@@ -33,6 +39,9 @@ namespace PastFuture.Domain.Investigation
 
         /// <summary>Signed milliseconds relative to loop start (Historical: not after the start).</summary>
         public long WrittenAt { get; }
+
+        /// <summary>False for the protagonist's own belongings, which no assessor takes (ADR-642).</summary>
+        public bool CanBeSubmitted { get; }
     }
 
     /// <summary>What an NPC says when the protagonist asks (ADR-605). It is a claim, true or not; nothing marks it as a lie.</summary>
@@ -167,7 +176,15 @@ namespace PastFuture.Domain.Investigation
             var docs = Copy(documents); var talks = Copy(testimonies); var seen = Copy(sightings);
             if (!(reach > 0) || float.IsInfinity(reach)) throw new ArgumentException("Invalid reach.");
             var items = new HashSet<EntityId>(); var keys = new HashSet<KnowledgeKey>(); var evidence = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var d in docs) if (!items.Add(d.Item) || !keys.Add(d.Key) || !evidence.Add(d.EvidenceId)) throw new ArgumentException("Duplicate document.");
+            foreach (var d in docs)
+            {
+                if (!keys.Add(d.Key) || !evidence.Add(d.EvidenceId)) throw new ArgumentException("Duplicate document.");
+                if (items.Add(d.Item)) continue;
+                // ADR-642: records on one item describe the same item, and handing it over would name no single one of them.
+                var first = docs.Find(o => o.Item == d.Item);
+                if (first.CanBeSubmitted || d.CanBeSubmitted || first.Mass != d.Mass || first.ItemName != d.ItemName)
+                    throw new ArgumentException("Records on one item must share its name and mass and cannot be submitted.");
+            }
             var npcs = new HashSet<EntityId>();
             foreach (var t in talks) if (!npcs.Add(t.Npc) || !keys.Add(t.Key)) throw new ArgumentException("Duplicate testimony.");
             foreach (var t in talks)
@@ -189,7 +206,7 @@ namespace PastFuture.Domain.Investigation
                 // The assessor gives no testimony of its own, and the case must be provable with the authored documents (ADR-619).
                 var authors = new HashSet<EntityId>();
                 foreach (var d in docs) if (@case.Contradicts(d.Item)) authors.Add(d.Author);
-                foreach (var item in @case.Contradicting) if (!items.Contains(item)) throw new ArgumentException("A case names an unknown document.");
+                foreach (var item in @case.Contradicting) if (!docs.Exists(d => d.Item == item && d.CanBeSubmitted)) throw new ArgumentException("A case names an unknown document.");
                 foreach (var key in @case.ContradictingRecords) if (!keys.Add(key)) throw new ArgumentException("A record needs its own key.");
                 if (!talks.Exists(t => t.Npc == @case.Witness && !t.IsHearsay) || npcs.Contains(@case.Assessor) || !keys.Add(@case.VerdictKey) || authors.Count < @case.RequiredSources)
                     throw new ArgumentException("Invalid case.");
@@ -207,7 +224,9 @@ namespace PastFuture.Domain.Investigation
             Case = @case;
             Afterimages = past.AsReadOnly();
             Memories = recalled.AsReadOnly(); OldMemory = oldMemory;
-            docs.Sort((a, b) => a.Item.CompareTo(b.Item)); talks.Sort((a, b) => a.Npc.CompareTo(b.Npc));
+            // The records of one item keep their authored order.
+            var authored = new List<DocumentDefinition>(docs);
+            docs.Sort((a, b) => a.Item != b.Item ? a.Item.CompareTo(b.Item) : authored.IndexOf(a).CompareTo(authored.IndexOf(b))); talks.Sort((a, b) => a.Npc.CompareTo(b.Npc));
             seen.Sort((a, b) => a.Npc != b.Npc ? a.Npc.CompareTo(b.Npc) : a.Step != b.Step ? a.Step.CompareTo(b.Step) : a.IsPrivate.CompareTo(b.IsPrivate));
             Documents = docs.AsReadOnly(); Testimonies = talks.AsReadOnly(); Sightings = seen.AsReadOnly(); Reach = reach;
         }
@@ -229,7 +248,25 @@ namespace PastFuture.Domain.Investigation
         /// <summary>Null when the content has none.</summary>
         public OldMemoryDefinition OldMemory { get; }
 
+        /// <summary>The item's first record, or null when it carries none.</summary>
         public DocumentDefinition FindDocument(EntityId item) { foreach (var d in Documents) if (d.Item == item) return d; return null; }
+        /// <summary>The named record of the item. Without an evidence id, the item's only record; null when that names none or several.</summary>
+        public DocumentDefinition FindDocument(EntityId item, string evidenceId)
+        {
+            var records = FindDocuments(item);
+            if (evidenceId == null) return records.Count == 1 ? records[0] : null;
+            foreach (var d in records) if (d.EvidenceId == evidenceId) return d;
+            return null;
+        }
+
+        /// <summary>Every record the item carries, in authored order (ADR-642).</summary>
+        public IReadOnlyList<DocumentDefinition> FindDocuments(EntityId item)
+        {
+            var records = new List<DocumentDefinition>();
+            foreach (var d in Documents) if (d.Item == item) records.Add(d);
+            return records.AsReadOnly();
+        }
+
         public DocumentDefinition FindDocument(KnowledgeKey key) { foreach (var d in Documents) if (d.Key == key) return d; return null; }
         public TestimonyDefinition FindTestimony(EntityId npc) { foreach (var t in Testimonies) if (t.Npc == npc) return t; return null; }
 

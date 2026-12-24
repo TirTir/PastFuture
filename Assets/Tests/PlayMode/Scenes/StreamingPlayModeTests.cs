@@ -85,7 +85,7 @@ namespace PastFuture.Tests.PlayMode.Scenes
             yield return Wait(()=>Host.Policy.Get(SliceRegions.Room).Status==RegionStatus.Unloaded);
             Assert.That(SceneManager.GetSceneByName("StartRoom").isLoaded,Is.False);
             Assert.That(_root.Session,Is.SameAs(session));Assert.That(_root.Loop,Is.SameAs(loop));Assert.That(Rig,Is.SameAs(rig));
-            Assert.That(_root.EntityPresentations.IsCurrent(old),Is.False);Assert.That(_root.World.Entities.Count,Is.EqualTo(28),"ADR-605/606/629/632/634: plus the test-mystery, test-shop, test-device, test-shed, test-police and test-bus fixtures.");
+            Assert.That(_root.EntityPresentations.IsCurrent(old),Is.False);Assert.That(_root.World.Entities.Count,Is.EqualTo(30),"ADR-642: the phone and the travel notebook. ADR-605/606/629/632/634: plus the test-mystery, test-shop, test-device, test-shed, test-police and test-bus fixtures.");
             Face(0);Press(_keyboard.wKey);yield return Wait(()=>Rig.transform.position.z> -1.6f,15);Release(_keyboard.wKey);
             Assert.That(Host.Policy.Get(SliceRegions.Room).Status,Is.EqualTo(RegionStatus.Active));Assert.That(View(Book).Entity.Binding,Is.Not.EqualTo(old));
             Assert.That(UnityEngine.Object.FindObjectsByType<FirstPersonPlayerRig>(UnityEngine.FindObjectsSortMode.None).Length,Is.EqualTo(1));
@@ -204,7 +204,7 @@ namespace PastFuture.Tests.PlayMode.Scenes
             _root.RequestLoad();Assert.That(_root.ProcessLoadRequest(),Is.True);Host.Rebuild();
             yield return Wait(()=>Host.Ready&&Rig!=null);
             Assert.That(backends[0].Closed,Is.True);Assert.That(_root.Loop.ExecutionGeneration,Is.EqualTo(loop.ExecutionGeneration+1));
-            Assert.That(_root.EntityPresentations.Count,Is.EqualTo(26),"ADR-630/632: the shed keeper and the test officer live in the lane.");
+            Assert.That(_root.EntityPresentations.Count,Is.EqualTo(28),"ADR-642: the phone and the travel notebook are in the room. ADR-630/632: the shed keeper and the test officer live in the lane.");
             Assert.That(UnityEngine.Object.FindObjectsByType<FirstPersonPlayerRig>(UnityEngine.FindObjectsSortMode.None).Length,Is.EqualTo(1));
         }
         [UnityTest]public IEnumerator UNITY_T026_Reduced_ThreeRegionRoundTrips_KeepOneRigAndNoDuplicateSceneOrItemBindings()
@@ -217,7 +217,7 @@ namespace PastFuture.Tests.PlayMode.Scenes
                 Place(0,-0.6f);yield return Wait(()=>Host.Policy.Get(SliceRegions.Room).Status==RegionStatus.Active);
                 // The harbor preloaded at z -30 unloads after the room is back (ADR-629 gave it bindings).
                 yield return Wait(()=>Host.Policy.Get(SliceRegions.Harbor).Status==RegionStatus.Unloaded);
-                Assert.That(_root.EntityPresentations.Count,Is.EqualTo(26),"ADR-632: the test officer also lives in the lane.");
+                Assert.That(_root.EntityPresentations.Count,Is.EqualTo(28),"ADR-642: the phone and the travel notebook are in the room. ADR-632: the test officer also lives in the lane.");
                 Assert.That(UnityEngine.Object.FindObjectsByType<FirstPersonPlayerRig>(UnityEngine.FindObjectsSortMode.None).Length,Is.EqualTo(1));
                 var count=0;for(var n=0;n<SceneManager.sceneCount;n++)if(SceneManager.GetSceneAt(n).name=="StartRoom")count++;
                 Assert.That(count,Is.EqualTo(1));yield return new UnityEngine.WaitForSeconds(2.1f);

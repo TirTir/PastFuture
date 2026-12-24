@@ -50,6 +50,7 @@
     <Compile Include="../../../Assets/Tests/EditMode/City/LoadCity.cs" Link="LoadCity.cs" />
     <Compile Include="../../../Assets/Tests/EditMode/City/CityIntegrationTests.cs" Link="CityIntegrationTests.cs" />
     <Compile Include="../../../Assets/Tests/EditMode/Investigation/MainScenarioCaseTests.cs" Link="MainScenarioCaseTests.cs" />
+    <Compile Include="../../../Assets/Tests/EditMode/Investigation/StartRoomRecordsTests.cs" Link="StartRoomRecordsTests.cs" />
     <Compile Include="../../../Assets/Tests/EditMode/Investigation/RecordCardTests.cs" Link="RecordCardTests.cs" />
     <Compile Include="../../../Assets/Tests/EditMode/Investigation/HearsayTests.cs" Link="HearsayTests.cs" />
     <Compile Include="../../../Assets/Tests/EditMode/Investigation/GeneralRouteTests.cs" Link="GeneralRouteTests.cs" />

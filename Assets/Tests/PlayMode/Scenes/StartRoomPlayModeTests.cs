@@ -141,6 +141,65 @@ namespace PastFuture.Tests.PlayMode.Scenes
             Assert.That(_root.PhysicalEffectApplier.AppliedCount, Is.EqualTo(1), "The lift is not repeated.");
         }
 
+        // ADR-642: E_001~004 on the phone and in the travel notebook.
+        [UnityTest]
+        public IEnumerator PhoneAndNotebook_AreReadBeforeTheChoice_OneRecordPerPress_AndArePickedUpOnlyAfterwards()
+        {
+            yield return OpenThroughBootstrap();
+            var phone = StartRoomRecordsContent.Phone;
+            var panel = _rig.GetComponent<PlayerNotebookPanel>();
+            var phoneStand = new UnityEngine.Vector3(-1.2f, 0.05f, 0.4f);
+            yield return StandAndTurnTo(phoneStand, ItemViewOf(phone).transform.position);
+            yield return WaitFrames(() => panel.HudText.Contains("[R] 휴대폰 보기 · 3년 전 사진 (1/3)"), 20);
+            Assert.That(panel.HudText, Does.Contain("[R] 휴대폰 보기 · 3년 전 사진 (1/3)"));
+            PressAndRelease(_keyboard.eKey);
+            yield return new UnityEngine.WaitForSeconds(0.3f);
+            Assert.That(Placement(phone), Is.EqualTo(ItemPlacement.InWorld), "E only chooses while the choice is open.");
+
+            foreach (var text in new[] { StartRoomRecordsContent.PhotoText, StartRoomRecordsContent.ConversationText, StartRoomRecordsContent.MessageText, StartRoomRecordsContent.PhotoText })
+            {
+                PressAndRelease(_keyboard.rKey);
+                yield return WaitSeconds(() => panel.HudText.Contains(text), 3);
+                Assert.That(panel.HudText, Does.Contain(text));
+                yield return null;
+                yield return null;
+                var page = NotebookUi.Q<Label>("hud-document").worldBound;
+                var hint = NotebookUi.Q<Label>("hud-interaction").worldBound;
+                Assert.That(page.height, Is.GreaterThan(0).And.LessThan(NotebookUi.worldBound.height));
+                Assert.That(page.yMax, Is.LessThan(hint.yMin), "The page covers no hint.");
+                Assert.That(page.yMin, Is.GreaterThan(0));
+            }
+
+            Assert.That(_root.Loop.Knowledge.ForActor(Protagonist).Reader.GetAll().Count, Is.EqualTo(3));
+            Assert.That(_root.Simulation.Now, Is.EqualTo(LoopDefinition.StartTime));
+            var travel = StartRoomRecordsContent.TravelNotebook;
+            yield return StandAndTurnTo(new UnityEngine.Vector3(1.4f, 0.05f, 0.1f), ItemViewOf(travel).transform.position);
+            yield return WaitFrames(() => panel.HudText.Contains("[R] 읽기"), 20);
+            PressAndRelease(_keyboard.rKey);
+            yield return WaitSeconds(() => panel.HudText.Contains(StartRoomRecordsContent.TravelText), 3);
+            Assert.That(panel.HudText, Does.Contain("낡은 수첩\n" + StartRoomRecordsContent.TravelText));
+
+            PressAndRelease(_keyboard.jKey);
+            yield return WaitSeconds(() => panel.IsOpen, 5);
+            yield return null;
+            yield return null;
+            Assert.That(panel.HudText, Does.Not.Contain(StartRoomRecordsContent.TravelText), "The notebook hides the page.");
+            Assert.That(NotebookLabels("evidence-item").Length, Is.EqualTo(4));
+            Assert.That(NotebookLabels("information-source").All(s => s.Contains("내가 남긴 기록") && !s.Contains("전달받음")), Is.True);
+            PressAndRelease(_keyboard.escapeKey);
+            yield return WaitSeconds(() => !panel.IsOpen && _rig.IsInputCaptured, 5);
+            yield return null;
+
+            yield return StandAndTurnTo(PencilHolderStand, PencilHolderTop);
+            PressAndRelease(_keyboard.eKey);
+            yield return WaitFrames(() => _root.Loop.Lifecycle == LoopLifecycleState.Running, 20);
+            Assert.That(_root.World.Abilities.Selected, Is.EqualTo(TelekinesisAbility.Id));
+            yield return StandAndTurnTo(phoneStand, ItemViewOf(phone).transform.position);
+            PressAndRelease(_keyboard.eKey);
+            yield return WaitSeconds(() => Placement(phone).Kind == ItemPlacementKind.HeldBy, 3);
+            Assert.That(Placement(phone), Is.EqualTo(ItemPlacement.HeldBy(Protagonist)));
+        }
+
         [UnityTest]
         public IEnumerator DebugDeath_ReloadsTheStartRoom_ForLoop002_WithANewChoice()
         {
@@ -825,6 +884,19 @@ namespace PastFuture.Tests.PlayMode.Scenes
             yield return null;
             yield return null;
             Assert.That(_rig.LookState.Pitch, Is.EqualTo(pitch).Within(0.5f));
+        }
+
+        /// <summary>Stands at <paramref name="feet"/> and looks straight at a target in any direction.</summary>
+        private IEnumerator StandAndTurnTo(UnityEngine.Vector3 feet, UnityEngine.Vector3 target)
+        {
+            var at = new PastFuture.Domain.Spatial.WorldPosition(feet.x, feet.y, feet.z);
+            _rig.RestoreWorldPose(PastFuture.Domain.Player.PlayerPose.At(at, 0));
+            var d = target - _rig.GetComponentInChildren<UnityEngine.Camera>().transform.position;
+            var yaw = FirstPersonLookState.WrapYaw(UnityEngine.Mathf.Atan2(d.x, d.z) * UnityEngine.Mathf.Rad2Deg);
+            var pitch = -UnityEngine.Mathf.Atan2(d.y, new UnityEngine.Vector2(d.x, d.z).magnitude) * UnityEngine.Mathf.Rad2Deg;
+            _rig.RestoreWorldPose(PastFuture.Domain.Player.PlayerPose.At(at, yaw, pitch));
+            yield return null;
+            yield return null;
         }
 
         private ItemPlacement Placement(EntityId item)

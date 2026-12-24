@@ -134,20 +134,20 @@ namespace PastFuture.Tests.EditMode.Investigation
 
         // ---- content and initial world ----
 
-        [Test] public void Content_UsesOnlyTestIds_AndTheInitialWorldHoldsTheNoteButNobodyKnowsAnything()
+        [Test] public void Content_UsesTestIds_AndTheInitialWorldHoldsTheNoteButNobodyKnowsAnything()
         {
             _session = Start(choose: false);
-            Assert.That(MainScenarioContent.Version, Is.EqualTo(new ContentVersion("PastFuture.Main", 25)));
+            Assert.That(MainScenarioContent.Version, Is.EqualTo(new ContentVersion("PastFuture.Main", 26)));
             Assert.That(EntityIdRanges.Classify(Resident) == EntityIdRange.TestFixture && EntityIdRanges.Classify(Note) == EntityIdRange.TestFixture, Is.True);
             var definition = Loop.Definition.Investigation;
-            Assert.That(definition.Documents.Select(d => d.EvidenceId), Is.EqualTo(new[] { "TEST_EV_001", "TEST_EV_002", "TEST_EV_003" }));
+            Assert.That(definition.Documents.Where(d => d.EvidenceId.StartsWith("TEST_", StringComparison.Ordinal)).Select(d => d.EvidenceId), Is.EqualTo(new[] { "TEST_EV_001", "TEST_EV_002", "TEST_EV_003" }));
             foreach (var key in new[] { TestMysteryContent.NoteKey, TestMysteryContent.TestimonyKey, TestMysteryContent.SightingKey })
                 Assert.That(key.Value, Does.StartWith("TestMystery."));
             Assert.That(InitialWorldBuilder.Validate(Loop.World, _session.Definition), Is.Empty);
             Assert.That(Loop.World.Items.TryGetPlacement(Note, out var placement) && placement.Kind == ItemPlacementKind.InWorld, Is.True);
             Assert.That(Loop.World.Items.TryGetMass(Note, out var mass) && mass.Grams == 10, Is.True);
             Assert.That(Loop.World.Items.TryGetSpatial(Note, out var spatial) && spatial.Pose.Position.Equals(TestMysteryContent.NotePosition), Is.True);
-            Assert.That(Loop.World.Investigation.Documents.Count, Is.EqualTo(3));
+            Assert.That(Loop.World.Investigation.Documents.Count, Is.EqualTo(7), "Three test documents and the start room's four records (ADR-642).");
             Assert.That(Loop.World.Investigation.Testimonies.Count + Loop.World.Investigation.Sightings.Count, Is.Zero);
             Assert.That(Known(Loop, Player).Count, Is.Zero);
             Assert.That(Known(Loop, Resident).Count, Is.Zero, "Writing the note before the loop is a claim in the world, not knowledge.");
@@ -430,7 +430,7 @@ namespace PastFuture.Tests.EditMode.Investigation
             var missing = SaveJson.FromBytes<WorldSnapshotData>(SaveJson.ToBytes(data)); missing.Investigation = null;
             Assert.That(Failure(() => WorldSnapshot.Restore(missing, _codec)), Is.InstanceOf<SnapshotException>());
             var swapped = SaveJson.FromBytes<WorldSnapshotData>(SaveJson.ToBytes(data));
-            swapped.Investigation.Testimonies[0].Claim = swapped.Investigation.Documents[0].Claim;
+            swapped.Investigation.Testimonies[0].Claim = swapped.Investigation.Documents.Single(d => d.Item == Note.Value).Claim;
             Assert.That(Failure(() => WorldSnapshot.Restore(swapped, _codec)), Is.InstanceOf<SnapshotException>());
             var fakeSighting = SaveJson.FromBytes<WorldSnapshotData>(SaveJson.ToBytes(data));
             fakeSighting.Investigation.Sightings = new[] { new InvestigationSightingData { Npc = Resident.Value, Step = 0, Observation = 1, Claim = fakeSighting.Investigation.Sightings[0].Claim } };
@@ -440,7 +440,7 @@ namespace PastFuture.Tests.EditMode.Investigation
             noRecord.Investigation.Testimonies = new InvestigationTestimonyData[0];
             Assert.That(Failure(() => WorldSnapshot.Restore(noRecord, _codec)), Is.InstanceOf<SnapshotException>());
             var otherEvidence = SaveJson.FromBytes<WorldSnapshotData>(SaveJson.ToBytes(data));
-            otherEvidence.Investigation.Documents[0].EvidenceId = "TEST_EV_999";
+            otherEvidence.Investigation.Documents.Single(d => d.Item == Note.Value).EvidenceId = "TEST_EV_999";
             var world = WorldSnapshot.Restore(otherEvidence, _codec);
             Assert.That(Failure(() => new Application.Investigation.InvestigationService(new Application.Simulation.SimulationCoordinator(world, new GameClock()),
                 Player, Loop.Definition.Investigation)), Is.InstanceOf<ArgumentException>(), "A saved document that is not the defined one is refused.");

@@ -71,26 +71,10 @@ namespace PastFuture.Presentation.Player
         }
 
         /// <summary>
-        /// True if picking up <paramref name="item"/> must wait: the choice is open and the item is one of the offered
-        /// objects, so Interact on it means "choose".
+        /// True if picking anything up must wait: while the choice is open, Interact only means "choose". Something held
+        /// would be dropped by the very key that chooses (ADR-642).
         /// </summary>
-        public bool BlocksPickUp(EntityId item)
-        {
-            if (!IsChoosing)
-            {
-                return false;
-            }
-
-            foreach (var definition in _abilities.Definitions)
-            {
-                if (definition.SelectionItem == item)
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
+        public bool BlocksPickUp => IsChoosing;
 
         private void Update()
         {

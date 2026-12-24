@@ -22,14 +22,20 @@ namespace PastFuture.Application.Investigation
         public override int GetHashCode() => Npc.GetHashCode();
     }
 
-    /// <summary>The protagonist reads a document item (ADR-605, <c>Investigation.Read</c>).</summary>
+    /// <summary>
+    /// The protagonist reads a record on a document item (ADR-605, <c>Investigation.Read</c>). An item with several records
+    /// needs the evidence id of the one to read (ADR-642).
+    /// </summary>
     public sealed class ReadDocumentCommand : ICommandPayload, IEquatable<ReadDocumentCommand>
     {
         public const string TypeName = "Investigation.Read";
-        public ReadDocumentCommand(EntityId item) => Item = item;
+        public ReadDocumentCommand(EntityId item, string evidenceId = null) { Item = item; EvidenceId = evidenceId; }
         public string CommandType => TypeName;
         public EntityId Item { get; }
-        public bool Equals(ReadDocumentCommand other) => other != null && Item == other.Item;
+
+        /// <summary>Which record, or null for the item's only one.</summary>
+        public string EvidenceId { get; }
+        public bool Equals(ReadDocumentCommand other) => other != null && Item == other.Item && EvidenceId == other.EvidenceId;
         public override bool Equals(object obj) => Equals(obj as ReadDocumentCommand);
         public override int GetHashCode() => Item.GetHashCode();
     }
@@ -84,7 +90,7 @@ namespace PastFuture.Application.Investigation
 
             if (store.Documents.Count != definition.Documents.Count) throw new ArgumentException("Saved documents differ from the definition.");
             foreach (var document in definition.Documents)
-                if (!store.TryGetDocument(document.Item, out var record) || record.EvidenceId != document.EvidenceId)
+                if (!store.TryGetDocument(document.Item, document.EvidenceId, out _))
                     throw new ArgumentException("Saved documents differ from the definition.");
             foreach (var testimony in store.Testimonies)
                 if (definition.FindTestimony(testimony.Npc) == null && definition.Case?.Assessor != testimony.Npc) throw new ArgumentException("Saved testimony is not defined.");
@@ -94,7 +100,7 @@ namespace PastFuture.Application.Investigation
                 if (Find(sighting) == null) throw new ArgumentException("Saved sighting is not defined.");
 
             foreach (var submission in store.Submissions)
-                if (definition.Case == null || submission.Recipient != definition.Case.Assessor) throw new ArgumentException("Saved submission is not defined.");
+                if (definition.Case == null || submission.Recipient != definition.Case.Assessor || definition.FindDocument(submission.Item)?.CanBeSubmitted == false) throw new ArgumentException("Saved submission is not defined.");
             if (definition.Case != null)
             {
                 // The verdict was stated exactly when the received material proves the case (ADR-619).
@@ -131,12 +137,16 @@ namespace PastFuture.Application.Investigation
         public bool IsDocument(EntityId item) => Definition?.FindDocument(item) != null || IsCard(item);
 
         /// <summary>It carries something that can be handed over: a blank card does not.</summary>
-        public bool CanSubmit(EntityId item) => Definition?.FindDocument(item) != null || (IsCard(item) && !IsCardBlank);
+        public bool CanSubmit(EntityId item) => Definition?.FindDocument(item)?.CanBeSubmitted == true || (IsCard(item) && !IsCardBlank);
         public bool IsCardBlank => DeviceOperations.CardContent(_simulation.World, _devices) == null;
         public bool IsCard(EntityId item) => Card != null && Card.Item == item;
-        public string NameOf(EntityId item) => IsCard(item) ? Card.Name : Definition?.FindDocument(item)?.Name;
+        public string NameOf(EntityId item) => IsCard(item) ? Card.Name : Definition?.FindDocument(item)?.ItemName;
 
-        /// <summary>The key of what the item carries now; false for a blank card.</summary>
+        /// <summary>The records the item carries (ADR-642); empty for the record card, whose content is the recorder's.</summary>
+        public System.Collections.Generic.IReadOnlyList<DocumentDefinition> RecordsOn(EntityId item) =>
+            Definition?.FindDocuments(item) ?? Array.Empty<DocumentDefinition>();
+
+        /// <summary>The key of what the item carries now, its first record when there are several; false for a blank card.</summary>
         public bool TryGetContentKey(EntityId item, out Domain.Knowledge.KnowledgeKey key)
         {
             var document = Definition?.FindDocument(item);
@@ -159,7 +169,7 @@ namespace PastFuture.Application.Investigation
         public CommandSubmission Submit(EntityId item) => _simulation.Submit(CommandSource.Player, _protagonist, new SubmitDocumentCommand(item));
         public CommandSubmission Report() => _simulation.Submit(CommandSource.Player, _protagonist, new ReportTestimonyCommand());
         public CommandSubmission Talk(EntityId npc) => _simulation.Submit(CommandSource.Player, _protagonist, new TalkCommand(npc));
-        public CommandSubmission Read(EntityId item) => _simulation.Submit(CommandSource.Player, _protagonist, new ReadDocumentCommand(item));
+        public CommandSubmission Read(EntityId item, string evidenceId = null) => _simulation.Submit(CommandSource.Player, _protagonist, new ReadDocumentCommand(item, evidenceId));
         public bool TryGetReceipt(CommandId command, out CommandReceipt receipt) => _simulation.TryGetReceipt(command, out receipt);
 
         public CommandHandlerResult Handle(CommandContext context)
@@ -175,14 +185,14 @@ namespace PastFuture.Application.Investigation
                     operation = InvestigationOperations.Talk(_protagonist, testimony, Definition.Reach);
                     break;
                 case ReadDocumentCommand read:
-                    var document = Definition.FindDocument(read.Item);
-                    if (document == null && !IsCard(read.Item)) return CommandHandlerResult.Rejected(CommandRejection.InvalidPayload);
+                    var document = Definition.FindDocument(read.Item, read.EvidenceId);
+                    if (document == null && (!IsCard(read.Item) || read.EvidenceId != null)) return CommandHandlerResult.Rejected(CommandRejection.InvalidPayload);
                     operation = document != null ? InvestigationOperations.Read(_protagonist, document, Definition.Reach)
                         : InvestigationOperations.ReadCard(_protagonist, Card, Definition.Reach);
                     break;
                 case SubmitDocumentCommand submit:
                     var submitted = Definition.FindDocument(submit.Item);
-                    if ((submitted == null && !IsCard(submit.Item)) || Definition.Case == null) return CommandHandlerResult.Rejected(CommandRejection.InvalidPayload);
+                    if ((submitted == null ? !IsCard(submit.Item) : !submitted.CanBeSubmitted) || Definition.Case == null) return CommandHandlerResult.Rejected(CommandRejection.InvalidPayload);
                     operation = submitted != null ? InvestigationOperations.Submit(_protagonist, Definition.Case, submitted, Definition.Reach)
                         : InvestigationOperations.SubmitCard(_protagonist, Definition.Case, Card, Definition.Reach);
                     break;

@@ -172,11 +172,14 @@ namespace PastFuture.Domain.Persistence
     
         /// <summary>
         /// ADR-605: the protagonist hears an NPC's testimony face to face (Communication) or reads a document (Document).
-        /// Both are someone else's claim, so Reported, but with no message: they must match the investigation record.
+        /// Both are a claim from outside, so Reported, but with no message: they must match the investigation record.
         /// </summary>
         private static bool InvestigationSource(RuntimeWorldState world, KnowledgeRecord k, ClaimRecord c)
         {
-            if (c.Speaker == k.Owner || c.ParentId > 0 || c.ObservationId > 0) return false;
+            if (c.ParentId > 0 || c.ObservationId > 0) return false;
+            // ADR-642: the protagonist can read back a record it made before the loop; nothing else of one's own is reported.
+            if (c.Speaker == k.Owner)
+                return k.Owner == world.LoopState.Protagonist && k.Channel == KnowledgeChannel.Document && world.Investigation.TryGetDocument(c.Id, out _);
             // ADR-619: an assessor knows what was actually handed over or told to it.
             if (world.Investigation.TryGetSubmission(c.Id, out var submission) && submission.Recipient == k.Owner)
                 return submission.At == k.AcquiredTime && k.Channel == (submission.IsStatement ? KnowledgeChannel.Communication : KnowledgeChannel.Document);
@@ -187,7 +190,7 @@ namespace PastFuture.Domain.Persistence
             if (k.Channel == KnowledgeChannel.Communication)
                 return world.Investigation.TryGetTestimony(c.Speaker, out var testimony) && testimony.Claim == c.Id;
             if (k.Channel == KnowledgeChannel.Document)
-                foreach (var document in world.Investigation.Documents) if (document.Claim == c.Id) return true;
+                return world.Investigation.TryGetDocument(c.Id, out _);
             return false;
         }
 }

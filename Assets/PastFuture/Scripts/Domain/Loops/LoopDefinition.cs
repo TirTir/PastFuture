@@ -197,8 +197,10 @@ namespace PastFuture.Domain.Loops
             if (investigation != null)
             {
                 foreach (var document in investigation.Documents)
-                    if (!items.Add(document.Item) || Array.IndexOf(_initialActors, document.Author) < 0)
-                        throw new ArgumentException("Documents must be distinct items written by initial actors.", nameof(investigation));
+                    // Several records can be on one new item (ADR-642); the protagonist can have written its own.
+                    if ((ReferenceEquals(investigation.FindDocument(document.Item), document) && !items.Add(document.Item))
+                        || (document.Author != protagonist && Array.IndexOf(_initialActors, document.Author) < 0))
+                        throw new ArgumentException("Documents must be new items written by the protagonist or initial actors.", nameof(investigation));
                 foreach (var testimony in investigation.Testimonies)
                     if (!npcActors.Contains(testimony.Npc) || testimony.AvailableFrom <= StartTime)
                         throw new ArgumentException("Testimonies must belong to NPCs and be available after the start.", nameof(investigation));

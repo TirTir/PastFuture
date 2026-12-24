@@ -32,6 +32,8 @@ namespace PastFuture.Presentation.Player
         private KnowledgeKey _pendingKey;
         private string _pendingName;
         private bool _pendingCard;
+        private EntityId _leafedItem;
+        private int _leafedIndex;
         private bool _pendingTalk, _pendingAssessor;
 
         public bool IsInitialized => _investigation?.Definition != null;
@@ -41,6 +43,9 @@ namespace PastFuture.Presentation.Player
         public string LastNotice { get; private set; }
         public int NoticeSequence { get; private set; }
 
+        /// <summary>The last notice is the content of a document, which takes longer to read than a short answer (ADR-642).</summary>
+        public bool LastNoticeIsDocument { get; private set; }
+
         public void Initialize(InvestigationService investigation, ItemInteractionService items, ObserverKnowledgeReader reader)
         {
             _investigation = investigation ?? throw new System.ArgumentNullException(nameof(investigation));
@@ -48,7 +53,7 @@ namespace PastFuture.Presentation.Player
             _reader = reader ?? throw new System.ArgumentNullException(nameof(reader));
             _rig = GetComponent<FirstPersonPlayerRig>(); _actor = GetComponent<EntityView>();
             _camera = GetComponentInChildren<UnityEngine.Camera>(true).transform;
-            _pending = CommandId.None;
+            _pending = CommandId.None; _leafedItem = EntityId.None; _leafedIndex = 0;
         }
 
         /// <summary>True when the player is aiming at an NPC that can be asked or that judges the case (ADR-619), within the probe distance.</summary>
@@ -80,6 +85,20 @@ namespace PastFuture.Presentation.Player
             return false;
         }
 
+        /// <summary>
+        /// The record R opens next on the item: the first one, then one after another and around (ADR-642). Null for the record
+        /// card. The label names it when the item has several, else null.
+        /// </summary>
+        public DocumentDefinition NextRecord(EntityId item, out string label)
+        {
+            label = null;
+            var records = _investigation.RecordsOn(item);
+            if (records.Count == 0) return null;
+            var index = item == _leafedItem ? _leafedIndex % records.Count : 0;
+            if (records.Count > 1) label = $"{records[index].Name} ({index + 1}/{records.Count})";
+            return records[index];
+        }
+
         private void Update()
         {
             if (!IsInitialized || _rig == null) return;
@@ -92,9 +111,12 @@ namespace PastFuture.Presentation.Player
             }
             else if (_rig.ReadPressedThisFrame && TryGetReadTarget(out var item, out _, out _))
             {
-                if (!_investigation.TryGetContentKey(item, out _pendingKey)) { Show("아직 아무 기록도 없는 빈 카드입니다."); return; }
-                _pendingName = _investigation.NameOf(item); _pendingCard = _investigation.IsCard(item); _pendingTalk = false; _pendingAssessor = false;
-                Track(_investigation.Read(item));
+                var record = NextRecord(item, out var label);
+                if (record != null) _pendingKey = record.Key;
+                else if (!_investigation.TryGetContentKey(item, out _pendingKey)) { Show("아직 아무 기록도 없는 빈 카드입니다."); return; }
+                _pendingName = _investigation.NameOf(item) + (label == null ? "" : " · " + label); _pendingCard = _investigation.IsCard(item); _pendingTalk = false; _pendingAssessor = false;
+                Track(_investigation.Read(item, record?.EvidenceId));
+                if (record != null && _pending.IsValid) { _leafedIndex = item == _leafedItem ? _leafedIndex + 1 : 1; _leafedItem = item; }
             }
         }
 
@@ -141,7 +163,7 @@ namespace PastFuture.Presentation.Player
                 string learned = null;
                 foreach (var view in _reader.GetClaims(_pendingKey)) learned = _pendingCard ? RecordText(view) : view.Value;
                 var hearsay = PlayerHudReader.HearsayLabel(_investigation.HearsayName(_pendingKey));
-                Show(learned == null ? "새로 알게 된 것이 없습니다." : (_pendingTalk ? "" : _pendingName + ": ") + learned + (hearsay == null ? "" : "\n" + hearsay));
+                Show(learned == null ? "새로 알게 된 것이 없습니다." : (_pendingTalk ? "" : _pendingName + (learned.Contains("\n") ? "\n" : ": ")) + learned + (hearsay == null ? "" : "\n" + hearsay), learned != null && !_pendingTalk);
                 return;
             }
             switch (receipt.Violation)
@@ -159,7 +181,7 @@ namespace PastFuture.Presentation.Player
             return $"Day {time.Day} {time.Hour:00}:{time.Minute:00} · {view.Value}";
         }
 
-        private void Show(string notice) { LastNotice = notice; NoticeSequence++; }
+        private void Show(string notice, bool isDocument = false) { LastNotice = notice; LastNoticeIsDocument = isDocument; NoticeSequence++; }
 
         private void OnDisable() { _pending = CommandId.None; }
     }

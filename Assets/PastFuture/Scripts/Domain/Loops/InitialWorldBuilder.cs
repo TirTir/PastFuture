@@ -72,10 +72,14 @@ namespace PastFuture.Domain.Loops
             {
                 // Documents are actual items with authored content (ADR-605); their spatial state follows below.
                 foreach (var document in loopDefinition.Investigation.Documents)
-                    change.Add(EntityOperations.Register(document.Item, EntityKind.Item))
-                        .Add(ItemOperations.PlaceInWorld(document.Item))
-                        .Add(ItemOperations.DeclareMass(document.Item, document.Mass))
-                        .Add(PastFuture.Domain.Investigation.InvestigationOperations.InitializeDocument(document));
+                {
+                    // One item can carry several records (ADR-642); it is registered once.
+                    if (ReferenceEquals(loopDefinition.Investigation.FindDocument(document.Item), document))
+                        change.Add(EntityOperations.Register(document.Item, EntityKind.Item))
+                            .Add(ItemOperations.PlaceInWorld(document.Item))
+                            .Add(ItemOperations.DeclareMass(document.Item, document.Mass));
+                    change.Add(PastFuture.Domain.Investigation.InvestigationOperations.InitializeDocument(document));
+                }
             }
 
             if (loopDefinition.Commerce != null)
@@ -229,7 +233,9 @@ namespace PastFuture.Domain.Loops
                 ||(world.PlayerPose.Current!=null&&(!world.PlayerPose.Current.Pose.Equals(loop.PlayerStart)||world.PlayerPose.Current.Sequence!=0)))
                 problems.Add("Player initial pose differs from the definition.");
             var documents = loop.Investigation?.Documents ?? (IReadOnlyList<PastFuture.Domain.Investigation.DocumentDefinition>)Array.Empty<PastFuture.Domain.Investigation.DocumentDefinition>();
-            var expectedEntities = 1 + loop.InitialActors.Count + (offers ? loop.Abilities.Count : 0) + loop.FallingHazards.Count + documents.Count
+            var documentItems = new HashSet<EntityId>();
+            foreach (var document in documents) documentItems.Add(document.Item);
+            var expectedEntities = 1 + loop.InitialActors.Count + (offers ? loop.Abilities.Count : 0) + loop.FallingHazards.Count + documentItems.Count
                 + (loop.Commerce?.Products.Count ?? 0) + (loop.Devices?.Devices.Count ?? 0) + (loop.Devices?.Card != null ? 1 : 0)
                 + loop.Facilities.Count + (loop.Transit != null ? 1 : 0);
             if (world.Facilities.Facilities.Count != loop.Facilities.Count)
@@ -258,7 +264,7 @@ namespace PastFuture.Domain.Loops
                 problems.Add("Invalid initial investigation state.");
             foreach (var document in documents)
             {
-                if (!investigation.TryGetDocument(document.Item, out var record) || record.EvidenceId != document.EvidenceId
+                if (!investigation.TryGetDocument(document.Item, document.EvidenceId, out var record)
                     || !world.KnowledgeSources.TryGetClaim(record.Claim, out var claim) || claim.Key != document.Key || claim.Value != document.Text
                     || claim.Speaker != document.Author || claim.Scope != PastFuture.Domain.Knowledge.KnowledgeTemporalScope.Historical
                     || claim.OccurrenceTime != document.WrittenAt || claim.ObservationId != 0 || claim.ParentId != 0

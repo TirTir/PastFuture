@@ -31,8 +31,10 @@ namespace PastFuture.Domain.Knowledge
             if (acquiredAt < last.AssertedAt
                 || (verification == KnowledgeVerification.DirectObservation && (last.ObservationId == 0 || last.Speaker != owner || channel != KnowledgeChannel.Observation))
                 || (verification == KnowledgeVerification.Reported && !(last.ParentId > 0 ? channel == KnowledgeChannel.Communication
-                    // ADR-605: someone else's root claim heard face to face (testimony) or read (document), never one's own or observed.
-                    : last.ObservationId == 0 && last.Speaker != owner && (channel == KnowledgeChannel.Communication || channel == KnowledgeChannel.Document)))
+                    // ADR-605: someone else's root claim heard face to face (testimony) or read (document), never observed.
+                    // ADR-642: one's own only as a record from before the loop that was read back.
+                    : last.ObservationId == 0 && (channel == KnowledgeChannel.Document ? last.Speaker != owner || last.Scope == KnowledgeTemporalScope.Historical
+                        : channel == KnowledgeChannel.Communication && last.Speaker != owner)))
                 || ((verification == KnowledgeVerification.Recalled || verification == KnowledgeVerification.Afterimage || (verification == KnowledgeVerification.DeviceRecord && !fromCard)) != (channel == KnowledgeChannel.Ability))
                 || (verification == KnowledgeVerification.Recalled && (last.ObservationId > 0 || last.ParentId > 0 || last.Speaker == owner))
                 || ((verification == KnowledgeVerification.Unverified || verification == KnowledgeVerification.Afterimage || verification == KnowledgeVerification.DeviceRecord) && (last.ObservationId > 0 || last.ParentId > 0 || (last.Speaker != owner) != fromCard)))
