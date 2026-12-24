@@ -20,6 +20,10 @@ namespace PastFuture.Editor.Scenes
         public const string CentralScenePath = "Assets/PastFuture/Scenes/CentralTest.unity";
         public const string WestRoadScenePath = "Assets/PastFuture/Scenes/WestRoad.unity";
         public const string AvenueScenePath = "Assets/PastFuture/Scenes/CentralAvenue.unity";
+        public const string NorthAlleyScenePath = "Assets/PastFuture/Scenes/NorthAlley.unity";
+        public const string OldTownRoadScenePath = "Assets/PastFuture/Scenes/OldTownRoad.unity";
+        public const string OldTownScenePath = "Assets/PastFuture/Scenes/OldTown.unity";
+        public const string CoastScenePath = "Assets/PastFuture/Scenes/Coast.unity";
         public const string PanelSettingsPath = "Assets/PastFuture/Settings/UI/RuntimePanelSettings.asset";
         public const string ThemePath = "Assets/PastFuture/Settings/UI/RuntimeTheme.tss";
 
@@ -88,10 +92,14 @@ namespace PastFuture.Editor.Scenes
             BuildCentral();
             BuildWestRoad();
             BuildAvenue();
+            BuildNorthAlley();
+            BuildOldTownRoad();
+            BuildOldTown();
+            BuildCoast();
         }
 
         /// <summary>
-        /// Regenerates only the lane, the test harbor (ADR-628), the bus road with the stop of 01 (ADR-634) and the residential road and avenue (ADR-643), leaving the start room and persistent scenes as they are.
+        /// Regenerates only the lane, the test harbor (ADR-628), the bus road with the stop of 01 (ADR-634) and the residential road and avenue (ADR-643) and the four of ADR-644, leaving the start room and persistent scenes as they are.
         /// <para>Batchmode: <c>Unity -batchmode -nographics -projectPath . -executeMethod PastFuture.Editor.Scenes.StartRoomSceneBuilder.BuildStreamingEnvironments -quit</c></para>
         /// </summary>
         [UnityEditor.MenuItem("PastFuture/Scenes/Generate Lane and Harbor Scenes")]
@@ -103,6 +111,10 @@ namespace PastFuture.Editor.Scenes
             BuildCentral();
             BuildWestRoad();
             BuildAvenue();
+            BuildNorthAlley();
+            BuildOldTownRoad();
+            BuildOldTown();
+            BuildCoast();
         }
 
         private static void BuildPersistent(UnityEngine.InputSystem.InputActionAsset controls,UnityEngine.UIElements.PanelSettings settings)
@@ -226,7 +238,10 @@ namespace PastFuture.Editor.Scenes
             M1TestSceneBuilder.Box(root,"Road_Fence",new UnityEngine.Vector3(-304,0.6f,-119.3f),new UnityEngine.Vector3(20,1.2f,0.2f));
             M1TestSceneBuilder.Box(root,"Road_South",new UnityEngine.Vector3(-304,1.4f,-126.1f),new UnityEngine.Vector3(20,2.8f,0.2f));
             M1TestSceneBuilder.Box(root,"Stop_Floor",new UnityEngine.Vector3(-304,-0.1f,-111.1f),new UnityEngine.Vector3(20,0.2f,10.2f));
-            M1TestSceneBuilder.Box(root,"Stop_West",new UnityEngine.Vector3(-314.1f,1.4f,-116.1f),new UnityEngine.Vector3(0.2f,2.8f,20.2f));
+            // West wall with a 3 m opening at z -115.5..-112.5 to the old town road (ADR-644).
+            M1TestSceneBuilder.Box(root,"Stop_WestNorth",new UnityEngine.Vector3(-314.1f,1.4f,-109.25f),new UnityEngine.Vector3(0.2f,2.8f,6.5f));
+            M1TestSceneBuilder.Box(root,"Stop_WestSouth",new UnityEngine.Vector3(-314.1f,1.4f,-120.85f),new UnityEngine.Vector3(0.2f,2.8f,10.7f));
+            M1TestSceneBuilder.Box(root,"Stop_WestSill",new UnityEngine.Vector3(-314.1f,-0.1f,-114),new UnityEngine.Vector3(0.2f,0.2f,3));
             M1TestSceneBuilder.Box(root,"Stop_East",new UnityEngine.Vector3(-293.9f,1.4f,-111),new UnityEngine.Vector3(0.2f,2.8f,10));
             // Open to the avenue in the north since ADR-643.
             M1TestSceneBuilder.Box(root,"Stop_Post",new UnityEngine.Vector3(-307,1.2f,-116.5f),new UnityEngine.Vector3(0.1f,2.4f,0.1f));
@@ -244,7 +259,12 @@ namespace PastFuture.Editor.Scenes
             var root=new UnityEngine.GameObject("WestRoadEnvironment").transform;
             // 6 m wide, x -314..-3, z -11..-5. North wall z -5..-4.8 with a gap for the apartment lobby; the closed doors are only drawn.
             M1TestSceneBuilder.Box(root,"Road_Floor",new UnityEngine.Vector3(-158.7f,-0.1f,-7.9f),new UnityEngine.Vector3(311,0.2f,6.2f));
-            M1TestSceneBuilder.Box(root,"Road_North_East",new UnityEngine.Vector3(-91.1f,1.4f,-4.9f),new UnityEngine.Vector3(175.8f,2.8f,0.2f));
+            // The north alley (ADR-644) opens at x -13..-11; its first 8 m, up to z 3, belong to this scene.
+            M1TestSceneBuilder.Box(root,"Road_North_East",new UnityEngine.Vector3(-96,1.4f,-4.9f),new UnityEngine.Vector3(166,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Road_North_Corner",new UnityEngine.Vector3(-7.1f,1.4f,-4.9f),new UnityEngine.Vector3(7.8f,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Alley_Floor",new UnityEngine.Vector3(-12,-0.1f,-0.9f),new UnityEngine.Vector3(4,0.2f,7.8f));
+            M1TestSceneBuilder.Box(root,"Alley_West",new UnityEngine.Vector3(-14.1f,1.4f,-0.9f),new UnityEngine.Vector3(0.2f,2.8f,7.8f));
+            M1TestSceneBuilder.Box(root,"Alley_East",new UnityEngine.Vector3(-9.9f,1.4f,-0.9f),new UnityEngine.Vector3(0.2f,2.8f,7.8f));
             M1TestSceneBuilder.Box(root,"Road_North_West",new UnityEngine.Vector3(-247.6f,1.4f,-4.9f),new UnityEngine.Vector3(133.2f,2.8f,0.2f));
             M1TestSceneBuilder.Box(root,"Road_North_Lintel",new UnityEngine.Vector3(-180,2.45f,-4.9f),new UnityEngine.Vector3(2,0.7f,0.2f));
             M1TestSceneBuilder.Box(root,"Road_South",new UnityEngine.Vector3(-148.6f,1.4f,-11.1f),new UnityEngine.Vector3(290.8f,2.8f,0.2f));
@@ -315,6 +335,146 @@ namespace PastFuture.Editor.Scenes
             M1TestSceneBuilder.Box(root,"Avenue_Bench",new UnityEngine.Vector3(-294.4f,0.225f,-82),new UnityEngine.Vector3(0.4f,0.45f,2));
             root.gameObject.SetActive(false);
             if(!UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene,AvenueScenePath))throw new InvalidOperationException("Could not save "+AvenueScenePath+".");
+            UnityEditor.AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>The alley of 02 north of the residential road (ADR-644). Greybox; boxes match OldTownCoastContent.</summary>
+        private static void BuildNorthAlley()
+        {
+            var scene=UnityEditor.SceneManagement.EditorSceneManager.NewScene(UnityEditor.SceneManagement.NewSceneSetup.EmptyScene,UnityEditor.SceneManagement.NewSceneMode.Single);
+            var root=new UnityEngine.GameObject("NorthAlleyEnvironment").transform;
+            // The alley from z 3 north (its first 8 m are in WestRoad) and the closed house at its end.
+            M1TestSceneBuilder.Box(root,"Alley_Floor",new UnityEngine.Vector3(-12,-0.1f,49.5f),new UnityEngine.Vector3(4,0.2f,93));
+            M1TestSceneBuilder.Box(root,"Alley_West",new UnityEngine.Vector3(-14.1f,1.4f,49.6f),new UnityEngine.Vector3(0.2f,2.8f,93.2f));
+            M1TestSceneBuilder.Box(root,"Alley_East",new UnityEngine.Vector3(-9.9f,1.4f,49.6f),new UnityEngine.Vector3(0.2f,2.8f,93.2f));
+            M1TestSceneBuilder.Box(root,"Alley_End",new UnityEngine.Vector3(-12,1.4f,96.1f),new UnityEngine.Vector3(4,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"House",new UnityEngine.Vector3(-5.9f,3,90),new UnityEngine.Vector3(7.8f,6,8));
+            M1TestSceneBuilder.Box(root,"House_Door",new UnityEngine.Vector3(-10.03f,1.05f,90),new UnityEngine.Vector3(0.06f,2.1f,1.2f));
+            M1TestSceneBuilder.Box(root,"House_Step",new UnityEngine.Vector3(-10.33f,0.05f,90),new UnityEngine.Vector3(0.54f,0.1f,1.6f));
+            root.gameObject.SetActive(false);
+            if(!UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene,NorthAlleyScenePath))throw new InvalidOperationException("Could not save "+NorthAlleyScenePath+".");
+            UnityEditor.AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>The road from the stop square to the old town, with the start of the coast road (ADR-644). Greybox; boxes match OldTownCoastContent.</summary>
+        private static void BuildOldTownRoad()
+        {
+            var scene=UnityEditor.SceneManagement.EditorSceneManager.NewScene(UnityEditor.SceneManagement.NewSceneSetup.EmptyScene,UnityEditor.SceneManagement.NewSceneMode.Single);
+            var root=new UnityEngine.GameObject("OldTownRoadEnvironment").transform;
+            // 6 m wide, x -480..-314, z -117..-111; the coast road leaves it southward at x -334..-328.
+            M1TestSceneBuilder.Box(root,"Road_Floor",new UnityEngine.Vector3(-397.1f,-0.1f,-114),new UnityEngine.Vector3(165.8f,0.2f,6));
+            M1TestSceneBuilder.Box(root,"Road_North",new UnityEngine.Vector3(-397.1f,1.4f,-110.9f),new UnityEngine.Vector3(165.8f,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Road_South_West",new UnityEngine.Vector3(-407,1.4f,-117.1f),new UnityEngine.Vector3(146,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Road_South_East",new UnityEngine.Vector3(-321.1f,1.4f,-117.1f),new UnityEngine.Vector3(13.8f,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Coast_Floor",new UnityEngine.Vector3(-331,-0.1f,-121.5f),new UnityEngine.Vector3(6,0.2f,9));
+            M1TestSceneBuilder.Box(root,"Coast_West",new UnityEngine.Vector3(-334.1f,1.4f,-121.6f),new UnityEngine.Vector3(0.2f,2.8f,8.8f));
+            M1TestSceneBuilder.Box(root,"Coast_East",new UnityEngine.Vector3(-327.9f,1.4f,-121.6f),new UnityEngine.Vector3(0.2f,2.8f,8.8f));
+            M1TestSceneBuilder.Box(root,"Lamp_0",new UnityEngine.Vector3(-460,1.7f,-111.16f),new UnityEngine.Vector3(0.12f,3.4f,0.12f));
+            M1TestSceneBuilder.Box(root,"Lamp_1",new UnityEngine.Vector3(-420,1.7f,-111.16f),new UnityEngine.Vector3(0.12f,3.4f,0.12f));
+            M1TestSceneBuilder.Box(root,"Lamp_2",new UnityEngine.Vector3(-380,1.7f,-111.16f),new UnityEngine.Vector3(0.12f,3.4f,0.12f));
+            M1TestSceneBuilder.Box(root,"Lamp_3",new UnityEngine.Vector3(-340,1.7f,-111.16f),new UnityEngine.Vector3(0.12f,3.4f,0.12f));
+            root.gameObject.SetActive(false);
+            if(!UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene,OldTownRoadScenePath))throw new InvalidOperationException("Could not save "+OldTownRoadScenePath+".");
+            UnityEditor.AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>The old town (03) with the bookshop and the restaurant (ADR-644). Greybox; boxes match OldTownCoastContent.</summary>
+        private static void BuildOldTown()
+        {
+            var scene=UnityEditor.SceneManagement.EditorSceneManager.NewScene(UnityEditor.SceneManagement.NewSceneSetup.EmptyScene,UnityEditor.SceneManagement.NewSceneMode.Single);
+            var root=new UnityEngine.GameObject("OldTownEnvironment").transform;
+            // The way in (x -497..-480) and the street (x -505..-497, z -142..-92).
+            M1TestSceneBuilder.Box(root,"Entry_Floor",new UnityEngine.Vector3(-488.5f,-0.1f,-114),new UnityEngine.Vector3(17,0.2f,6));
+            M1TestSceneBuilder.Box(root,"Entry_South",new UnityEngine.Vector3(-488.4f,1.4f,-117.1f),new UnityEngine.Vector3(16.8f,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Entry_North",new UnityEngine.Vector3(-488.4f,1.4f,-110.9f),new UnityEngine.Vector3(16.8f,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Street_Floor",new UnityEngine.Vector3(-501,-0.1f,-117),new UnityEngine.Vector3(8,0.2f,50));
+            M1TestSceneBuilder.Box(root,"Street_SouthEnd",new UnityEngine.Vector3(-501,1.4f,-142.1f),new UnityEngine.Vector3(8.4f,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Street_NorthEnd",new UnityEngine.Vector3(-501,1.4f,-91.9f),new UnityEngine.Vector3(8.4f,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Street_West",new UnityEngine.Vector3(-505.1f,1.4f,-117),new UnityEngine.Vector3(0.2f,2.8f,50));
+            M1TestSceneBuilder.Box(root,"Street_East_0",new UnityEngine.Vector3(-496.9f,1.4f,-135.6f),new UnityEngine.Vector3(0.2f,2.8f,12.8f));
+            M1TestSceneBuilder.Box(root,"Street_East_1",new UnityEngine.Vector3(-496.9f,1.4f,-118.4f),new UnityEngine.Vector3(0.2f,2.8f,2.8f));
+            M1TestSceneBuilder.Box(root,"Street_East_2",new UnityEngine.Vector3(-496.9f,1.4f,-110.1f),new UnityEngine.Vector3(0.2f,2.8f,1.8f));
+            M1TestSceneBuilder.Box(root,"Street_East_3",new UnityEngine.Vector3(-496.9f,1.4f,-95.9f),new UnityEngine.Vector3(0.2f,2.8f,7.8f));
+            // Bookshop: x -497..-488, z -109..-100; the 1.2 m door in its west wall is made by the streaming host.
+            M1TestSceneBuilder.Box(root,"Bookshop_Floor",new UnityEngine.Vector3(-492.5f,-0.1f,-104.5f),new UnityEngine.Vector3(9,0.2f,9));
+            M1TestSceneBuilder.Box(root,"Bookshop_West_South",new UnityEngine.Vector3(-496.9f,1.4f,-107.05f),new UnityEngine.Vector3(0.2f,2.8f,3.9f));
+            M1TestSceneBuilder.Box(root,"Bookshop_West_North",new UnityEngine.Vector3(-496.9f,1.4f,-101.95f),new UnityEngine.Vector3(0.2f,2.8f,3.9f));
+            M1TestSceneBuilder.Box(root,"Bookshop_Lintel",new UnityEngine.Vector3(-496.9f,2.45f,-104.5f),new UnityEngine.Vector3(0.2f,0.7f,1.2f));
+            M1TestSceneBuilder.Box(root,"Bookshop_South",new UnityEngine.Vector3(-492.4f,1.4f,-109.1f),new UnityEngine.Vector3(9.2f,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Bookshop_North",new UnityEngine.Vector3(-492.4f,1.4f,-99.9f),new UnityEngine.Vector3(9.2f,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Bookshop_East",new UnityEngine.Vector3(-487.9f,1.4f,-104.5f),new UnityEngine.Vector3(0.2f,2.8f,9));
+            M1TestSceneBuilder.Box(root,"Bookshop_Upper",new UnityEngine.Vector3(-492.4f,4.4f,-104.5f),new UnityEngine.Vector3(9.2f,3.2f,9.4f));
+            M1TestSceneBuilder.Box(root,"Bookshop_Sign",new UnityEngine.Vector3(-497.15f,2.45f,-104.5f),new UnityEngine.Vector3(0.3f,0.5f,3));
+            M1TestSceneBuilder.Box(root,"Bookshop_ShelfNorth",new UnityEngine.Vector3(-492,1.05f,-100.25f),new UnityEngine.Vector3(6,2.1f,0.5f));
+            M1TestSceneBuilder.Box(root,"Bookshop_ShelfSouth",new UnityEngine.Vector3(-492,1.05f,-108.75f),new UnityEngine.Vector3(6,2.1f,0.5f));
+            M1TestSceneBuilder.Box(root,"Bookshop_Counter",new UnityEngine.Vector3(-490.1f,0.475f,-106.5f),new UnityEngine.Vector3(0.6f,0.95f,2));
+            // Restaurant: x -497..-488, z -129..-120; the 1.2 m door in its west wall is made by the streaming host.
+            M1TestSceneBuilder.Box(root,"Restaurant_Floor",new UnityEngine.Vector3(-492.5f,-0.1f,-124.5f),new UnityEngine.Vector3(9,0.2f,9));
+            M1TestSceneBuilder.Box(root,"Restaurant_West_South",new UnityEngine.Vector3(-496.9f,1.4f,-127.05f),new UnityEngine.Vector3(0.2f,2.8f,3.9f));
+            M1TestSceneBuilder.Box(root,"Restaurant_West_North",new UnityEngine.Vector3(-496.9f,1.4f,-121.95f),new UnityEngine.Vector3(0.2f,2.8f,3.9f));
+            M1TestSceneBuilder.Box(root,"Restaurant_Lintel",new UnityEngine.Vector3(-496.9f,2.45f,-124.5f),new UnityEngine.Vector3(0.2f,0.7f,1.2f));
+            M1TestSceneBuilder.Box(root,"Restaurant_South",new UnityEngine.Vector3(-492.4f,1.4f,-129.1f),new UnityEngine.Vector3(9.2f,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Restaurant_North",new UnityEngine.Vector3(-492.4f,1.4f,-119.9f),new UnityEngine.Vector3(9.2f,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Restaurant_East",new UnityEngine.Vector3(-487.9f,1.4f,-124.5f),new UnityEngine.Vector3(0.2f,2.8f,9));
+            M1TestSceneBuilder.Box(root,"Restaurant_Upper",new UnityEngine.Vector3(-492.4f,4.4f,-124.5f),new UnityEngine.Vector3(9.2f,3.2f,9.4f));
+            M1TestSceneBuilder.Box(root,"Restaurant_Sign",new UnityEngine.Vector3(-497.15f,2.45f,-124.5f),new UnityEngine.Vector3(0.3f,0.5f,3));
+            M1TestSceneBuilder.Box(root,"Restaurant_Counter",new UnityEngine.Vector3(-490.1f,0.5f,-122.05f),new UnityEngine.Vector3(0.6f,1,2.9f));
+            M1TestSceneBuilder.Box(root,"Restaurant_Table_0",new UnityEngine.Vector3(-494,0.375f,-127.5f),new UnityEngine.Vector3(1.2f,0.75f,1));
+            M1TestSceneBuilder.Box(root,"Restaurant_Table_1",new UnityEngine.Vector3(-494,0.375f,-121.5f),new UnityEngine.Vector3(1.2f,0.75f,1));
+            // Closed outsides on the west side: two homes and the newspaper office opposite the way in.
+            M1TestSceneBuilder.Box(root,"Home_1",new UnityEngine.Vector3(-508.6f,4.4f,-97),new UnityEngine.Vector3(6.8f,3.2f,8));
+            M1TestSceneBuilder.Box(root,"Home_1_Door",new UnityEngine.Vector3(-504.97f,1.05f,-97),new UnityEngine.Vector3(0.06f,2.1f,1.2f));
+            M1TestSceneBuilder.Box(root,"Home_2",new UnityEngine.Vector3(-508.6f,4.4f,-137),new UnityEngine.Vector3(6.8f,3.2f,8));
+            M1TestSceneBuilder.Box(root,"Home_2_Door",new UnityEngine.Vector3(-504.97f,1.05f,-137),new UnityEngine.Vector3(0.06f,2.1f,1.2f));
+            M1TestSceneBuilder.Box(root,"Newspaper",new UnityEngine.Vector3(-510.1f,5.9f,-114),new UnityEngine.Vector3(9.8f,6.2f,16));
+            M1TestSceneBuilder.Box(root,"Newspaper_Door",new UnityEngine.Vector3(-504.97f,1.05f,-114),new UnityEngine.Vector3(0.06f,2.1f,1.6f));
+            M1TestSceneBuilder.Box(root,"Newspaper_Sign",new UnityEngine.Vector3(-504.85f,2.45f,-114),new UnityEngine.Vector3(0.3f,0.5f,6));
+            root.gameObject.SetActive(false);
+            if(!UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene,OldTownScenePath))throw new InvalidOperationException("Could not save "+OldTownScenePath+".");
+            UnityEditor.AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>The coast (08) with the café, the promenade and the sand (ADR-644). Greybox; boxes match OldTownCoastContent.</summary>
+        private static void BuildCoast()
+        {
+            var scene=UnityEditor.SceneManagement.EditorSceneManager.NewScene(UnityEditor.SceneManagement.NewSceneSetup.EmptyScene,UnityEditor.SceneManagement.NewSceneMode.Single);
+            var root=new UnityEngine.GameObject("CoastEnvironment").transform;
+            // The coast road (x -334..-328) down to the promenade (z -245..-235) and the sand (to z -285).
+            M1TestSceneBuilder.Box(root,"Road_Floor",new UnityEngine.Vector3(-331,-0.1f,-180.5f),new UnityEngine.Vector3(6,0.2f,109));
+            M1TestSceneBuilder.Box(root,"Road_West",new UnityEngine.Vector3(-334.1f,1.4f,-180.5f),new UnityEngine.Vector3(0.2f,2.8f,109));
+            M1TestSceneBuilder.Box(root,"Road_East",new UnityEngine.Vector3(-327.9f,1.4f,-180.5f),new UnityEngine.Vector3(0.2f,2.8f,109));
+            M1TestSceneBuilder.Box(root,"Promenade_Floor",new UnityEngine.Vector3(-317.5f,-0.1f,-240),new UnityEngine.Vector3(55,0.2f,10));
+            M1TestSceneBuilder.Box(root,"Promenade_North_West",new UnityEngine.Vector3(-339.6f,1.4f,-234.9f),new UnityEngine.Vector3(11.2f,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Promenade_North_East",new UnityEngine.Vector3(-308.9f,1.4f,-234.9f),new UnityEngine.Vector3(38.2f,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Sand_Floor",new UnityEngine.Vector3(-310,-0.15f,-265),new UnityEngine.Vector3(70,0.2f,40));
+            M1TestSceneBuilder.Box(root,"Side_West",new UnityEngine.Vector3(-345.1f,1.4f,-259.9f),new UnityEngine.Vector3(0.2f,2.8f,50.2f));
+            M1TestSceneBuilder.Box(root,"Side_East",new UnityEngine.Vector3(-274.9f,1.375f,-265),new UnityEngine.Vector3(0.2f,2.85f,40));
+            M1TestSceneBuilder.Box(root,"Sand_North_East",new UnityEngine.Vector3(-277.8f,1.375f,-244.9f),new UnityEngine.Vector3(6,2.85f,0.2f));
+            // The water is only seen: an unseen wall stands at its edge.
+            M1TestSceneBuilder.Box(root,"Water",new UnityEngine.Vector3(-310,-0.275f,-352.5f),new UnityEngine.Vector3(180,0.25f,135));
+            UnityEngine.Object.DestroyImmediate(M1TestSceneBuilder.Box(root,"Shore_Blocker",new UnityEngine.Vector3(-310,2.475f,-285.1f),new UnityEngine.Vector3(70.4f,5.05f,0.2f)).GetComponent<UnityEngine.MeshRenderer>());
+            // Cafe: x -290..-281, z -245..-236; the 1.2 m door in its west wall is made by the streaming host.
+            M1TestSceneBuilder.Box(root,"Cafe_Floor",new UnityEngine.Vector3(-285.5f,-0.1f,-240.5f),new UnityEngine.Vector3(9,0.2f,9));
+            M1TestSceneBuilder.Box(root,"Cafe_West_South",new UnityEngine.Vector3(-289.9f,1.4f,-243.05f),new UnityEngine.Vector3(0.2f,2.8f,3.9f));
+            M1TestSceneBuilder.Box(root,"Cafe_West_North",new UnityEngine.Vector3(-289.9f,1.4f,-237.95f),new UnityEngine.Vector3(0.2f,2.8f,3.9f));
+            M1TestSceneBuilder.Box(root,"Cafe_Lintel",new UnityEngine.Vector3(-289.9f,2.45f,-240.5f),new UnityEngine.Vector3(0.2f,0.7f,1.2f));
+            M1TestSceneBuilder.Box(root,"Cafe_South",new UnityEngine.Vector3(-285.4f,1.4f,-245.1f),new UnityEngine.Vector3(9.2f,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Cafe_North",new UnityEngine.Vector3(-285.4f,1.4f,-235.9f),new UnityEngine.Vector3(9.2f,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Cafe_East",new UnityEngine.Vector3(-280.9f,1.4f,-240.5f),new UnityEngine.Vector3(0.2f,2.8f,9));
+            M1TestSceneBuilder.Box(root,"Cafe_Upper",new UnityEngine.Vector3(-285.4f,3.1f,-240.5f),new UnityEngine.Vector3(9.2f,0.6f,9.4f));
+            M1TestSceneBuilder.Box(root,"Cafe_Sign",new UnityEngine.Vector3(-290.15f,2.45f,-240.5f),new UnityEngine.Vector3(0.3f,0.5f,3));
+            M1TestSceneBuilder.Box(root,"Cafe_Counter",new UnityEngine.Vector3(-283.1f,0.525f,-238.05f),new UnityEngine.Vector3(0.6f,1.05f,2.9f));
+            M1TestSceneBuilder.Box(root,"Cafe_Table_0",new UnityEngine.Vector3(-287.1f,0.375f,-243.5f),new UnityEngine.Vector3(1,0.75f,1));
+            M1TestSceneBuilder.Box(root,"Cafe_Table_1",new UnityEngine.Vector3(-287.1f,0.375f,-237.5f),new UnityEngine.Vector3(1,0.75f,1));
+            // Closed outsides on the north side of the promenade: the café keeper's home and a guest house.
+            M1TestSceneBuilder.Box(root,"Home_1",new UnityEngine.Vector3(-322,3.9f,-231.4f),new UnityEngine.Vector3(8,2.2f,6.8f));
+            M1TestSceneBuilder.Box(root,"Home_1_Door",new UnityEngine.Vector3(-322,1.05f,-235.03f),new UnityEngine.Vector3(1.2f,2.1f,0.06f));
+            M1TestSceneBuilder.Box(root,"GuestHouse",new UnityEngine.Vector3(-303,4.9f,-230.4f),new UnityEngine.Vector3(12,4.2f,8.8f));
+            M1TestSceneBuilder.Box(root,"GuestHouse_Door",new UnityEngine.Vector3(-303,1.05f,-235.03f),new UnityEngine.Vector3(1.2f,2.1f,0.06f));
+            M1TestSceneBuilder.Box(root,"GuestHouse_Sign",new UnityEngine.Vector3(-303,2.45f,-235.15f),new UnityEngine.Vector3(4,0.5f,0.3f));
+            M1TestSceneBuilder.Box(root,"Promenade_Bench",new UnityEngine.Vector3(-311,0.225f,-243.4f),new UnityEngine.Vector3(2,0.45f,0.4f));
+            root.gameObject.SetActive(false);
+            if(!UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene,CoastScenePath))throw new InvalidOperationException("Could not save "+CoastScenePath+".");
             UnityEditor.AssetDatabase.SaveAssets();
         }
 

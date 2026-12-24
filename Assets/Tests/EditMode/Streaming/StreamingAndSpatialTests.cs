@@ -52,7 +52,7 @@ namespace PastFuture.Tests.EditMode.Streaming
 
         [Test]public void InitialDefinitions_SeedNineSpatialItemsWithoutInventingOtherFixturePositions()
         {
-            Assert.That(Loop.World.Items.SpatialItems.Count,Is.EqualTo(16));Assert.That(MainScenarioContent.Version.Version,Is.EqualTo(27));
+            Assert.That(Loop.World.Items.SpatialItems.Count,Is.EqualTo(16));Assert.That(MainScenarioContent.Version.Version,Is.EqualTo(28));
             Assert.That(InitialWorldBuilder.Validate(Loop.World,_session.Definition),Is.Empty);
             using var other=SessionRuntime.CreateNew(NpcRoutineTestContent.CreateSession());other.StartFirstLoop();
             Assert.That(other.ActiveLoop.World.Items.SpatialItems,Is.Empty);
@@ -166,10 +166,10 @@ namespace PastFuture.Tests.EditMode.Streaming
         public void InvalidQuaternion_CannotEnterTheWorld(float x,float y,float z,float w)
         {Assert.That(Failure(()=>new WorldRotation(x,y,z,w)),Is.InstanceOf<ArgumentException>());}
 
-        // The room, the lane and the harbor side: the residential road (ADR-643) also touches the lane and is left out here, so that
+        // The room, the lane and the harbor side: the residential road (ADR-643) and its alley (ADR-644) are near the room too and are left out here, so that
         // each test still sees one neighbour at a time.
         private static IEnumerable<RegionDefinition> Regions()
-        {foreach(var r in SliceRegions.Create())if(r.Id!=SliceRegions.WestRoad)yield return r;}
+        {foreach(var r in SliceRegions.Create())if(r.Id!=SliceRegions.WestRoad&&r.Id!=SliceRegions.NorthAlley)yield return r;}
         private static void Complete(RegionStreamingPolicy p,RegionRequest r)
         {Assert.That(p.Begin(r),Is.True);if(r.Load){Assert.That(p.Loaded(r),Is.True);Assert.That(p.Binding(r),Is.True);}Assert.That(p.Complete(r),Is.True);}
         [Test]public void RegionPolicy_PreloadsNeighborButKeepsThePlayerRegionFirstAndOneOperationAtATime()

@@ -32,6 +32,18 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/PastFuture/Scenes/CentralAvenue.unity
     guid: 4023d5070cd144d4eb89eb55f4dac060
+  - enabled: 1
+    path: Assets/PastFuture/Scenes/NorthAlley.unity
+    guid: dbe4f66ba556b40588fec52ca78d3e30
+  - enabled: 1
+    path: Assets/PastFuture/Scenes/OldTownRoad.unity
+    guid: 1244e9d2cc7064b78b6474dfab0a76e2
+  - enabled: 1
+    path: Assets/PastFuture/Scenes/OldTown.unity
+    guid: 212c74394f77a41eb8d7a65498ab0bf5
+  - enabled: 1
+    path: Assets/PastFuture/Scenes/Coast.unity
+    guid: 46716cb983b4144acafe6a54756bc800
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   m_UseUCBPForAssetBundles: 0

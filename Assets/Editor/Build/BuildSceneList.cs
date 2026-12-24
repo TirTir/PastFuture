@@ -25,7 +25,8 @@ namespace PastFuture.Editor.Build
             "Assets/PastFuture/Scenes/PersistentGameplay.unity", "Assets/PastFuture/Scenes/ResidentialLane.unity",
             "Assets/PastFuture/Scenes/HarborTest.unity", "Assets/PastFuture/Scenes/BusRoad.unity",
             "Assets/PastFuture/Scenes/CentralTest.unity", "Assets/PastFuture/Scenes/WestRoad.unity",
-            "Assets/PastFuture/Scenes/CentralAvenue.unity" };
+            "Assets/PastFuture/Scenes/CentralAvenue.unity", "Assets/PastFuture/Scenes/NorthAlley.unity",
+            "Assets/PastFuture/Scenes/OldTownRoad.unity", "Assets/PastFuture/Scenes/OldTown.unity", "Assets/PastFuture/Scenes/Coast.unity" };
 
         [UnityEditor.MenuItem("PastFuture/Build/Apply Build Scene List")]
         public static void Apply()

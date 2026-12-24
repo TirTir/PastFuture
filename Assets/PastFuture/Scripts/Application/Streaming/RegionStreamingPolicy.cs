@@ -123,7 +123,8 @@ namespace PastFuture.Application.Streaming
     /// </summary>
     public static class SliceRegions
     {
-        public const string Room="Slice.StartRoom", Lane="Slice.ResidentialLane", Harbor="Slice.HarborTest", BusRoad="Slice.BusRoad", Central="Slice.CentralTest", WestRoad="Slice.WestRoad", Avenue="Slice.CentralAvenue", PersistentScene="PersistentGameplay";
+        public const string Room="Slice.StartRoom", Lane="Slice.ResidentialLane", Harbor="Slice.HarborTest", BusRoad="Slice.BusRoad", Central="Slice.CentralTest", WestRoad="Slice.WestRoad", Avenue="Slice.CentralAvenue",
+            NorthAlley="Slice.NorthAlley", OldTownRoad="Slice.OldTownRoad", OldTown="Slice.OldTown", Coast="Slice.Coast", PersistentScene="PersistentGameplay";
         private static readonly RegionDefinition[] Regions=Create();
         /// <summary>
         /// The region whose box holds <paramref name="p"/> on the ground plane (Min inside, Max outside); outside every box,
@@ -149,9 +150,15 @@ namespace PastFuture.Application.Streaming
             new RegionDefinition(Central,"CentralTest",new WorldPosition(-314,-1,-126),new WorldPosition(-294,4,-106)),
             // ADR-643: the residential road with its buildings, and the avenue of 01 with the company and the police station.
             new RegionDefinition(WestRoad,"WestRoad",new WorldPosition(-314,-1,-11),new WorldPosition(-3,4,3)),
-            new RegionDefinition(Avenue,"CentralAvenue",new WorldPosition(-328,-1,-106),new WorldPosition(-280,4,-11))
+            new RegionDefinition(Avenue,"CentralAvenue",new WorldPosition(-328,-1,-106),new WorldPosition(-280,4,-11)),
+            // ADR-644: the alley north of the residential road; the road west of the stop square with the start of the coast road, the
+            // old town, and the coast. Boxes may not overlap, so the old town and its road are two regions.
+            new RegionDefinition(NorthAlley,"NorthAlley",new WorldPosition(-14,-1,3),new WorldPosition(-2,4,100)),
+            new RegionDefinition(OldTownRoad,"OldTownRoad",new WorldPosition(-480,-1,-126),new WorldPosition(-314,4,-111)),
+            new RegionDefinition(OldTown,"OldTown",new WorldPosition(-530,-1,-142),new WorldPosition(-480,4,-92)),
+            new RegionDefinition(Coast,"Coast",new WorldPosition(-345,-1,-300),new WorldPosition(-275,4,-126))
         };
-        /// <summary>The room's south door (ADR-603) and the lane's south door (ADR-628), the square's south opening and the pavement into 01 (ADR-634), the lane's west opening and both ends of the avenue (ADR-643).</summary>
+        /// <summary>The room's south door (ADR-603) and the lane's south door (ADR-628), the square's south opening and the pavement into 01 (ADR-634), the lane's west opening and both ends of the avenue (ADR-643), and the four of ADR-644.</summary>
         public static RegionThreshold[] Thresholds()=>new[]
         {
             new RegionThreshold(Room,Lane,new WorldPosition(0.5f,1.05f,-2.1f),new WorldPosition(1,2.1f,0.15f)),
@@ -161,7 +168,12 @@ namespace PastFuture.Application.Streaming
             // ADR-643: the lane's west opening, and both ends of the avenue (20 m wide).
             new RegionThreshold(Lane,WestRoad,new WorldPosition(-3.1f,1.05f,-8),new WorldPosition(0.15f,2.1f,2)),
             new RegionThreshold(WestRoad,Avenue,new WorldPosition(-304,1.4f,-11),new WorldPosition(20,2.8f,0.15f)),
-            new RegionThreshold(Avenue,Central,new WorldPosition(-304,1.4f,-106),new WorldPosition(20,2.8f,0.15f))
+            new RegionThreshold(Avenue,Central,new WorldPosition(-304,1.4f,-106),new WorldPosition(20,2.8f,0.15f)),
+            // ADR-644: the north alley, the stop square's west opening, the way into the old town and the coast road.
+            new RegionThreshold(WestRoad,NorthAlley,new WorldPosition(-12,1.4f,3),new WorldPosition(4,2.8f,0.15f)),
+            new RegionThreshold(Central,OldTownRoad,new WorldPosition(-314.1f,1.4f,-114),new WorldPosition(0.15f,2.8f,3)),
+            new RegionThreshold(OldTownRoad,OldTown,new WorldPosition(-480,1.4f,-114),new WorldPosition(0.15f,2.8f,6)),
+            new RegionThreshold(OldTownRoad,Coast,new WorldPosition(-331,1.4f,-126),new WorldPosition(6,2.8f,0.15f))
         };
     }
 }

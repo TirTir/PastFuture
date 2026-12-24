@@ -117,24 +117,23 @@ namespace PastFuture.Tests.EditMode.World
         {
             var city = MainCityContent.Create();
             var sites = city.Sites.Where(s => s.Id.StartsWith("Site.Test.")).ToList();
-            return new CityDefinition(city.WorldId, city.Districts, sites, city.Portals.Where(p => sites.Count(s => p.Joins(s.Id)) == 2));
+            var districts = city.Districts.Select(d => sites.Any(x => x.District == d.Id) ? d : new DistrictDefinition(d.Id, d.Number, d.Name, d.EnglishName, DistrictAuthoring.Unauthored));
+            return new CityDefinition(city.WorldId, districts, sites, city.Portals.Where(p => sites.Count(s => p.Joins(s.Id)) == 2));
         }
 
         // --- Places ----------------------------------------------------------------------------------------------------
 
         [Test]
-        public void Places_AreFormalSitesOf02And01_EachWithinOneRegion()
+        public void FormalPlaces_EachLieWithinOneRegion_AndRegionsDoNotOverlap()
         {
             var city = MainCityContent.Create();
             var regions = SliceRegions.Create().ToList();
             var formal = city.Sites.Where(s => !s.Id.StartsWith("Site.Test.")).ToList();
-            Assert.That(formal.Count, Is.EqualTo(9));
-            Assert.That(city.Sites.Count, Is.EqualTo(18));
+            Assert.That(formal.Count, Is.EqualTo(24), "nine of ADR-643 and fifteen of ADR-644");
+            Assert.That(city.Sites.Count, Is.EqualTo(33));
             foreach (var site in formal)
             {
-                var residential = site.District == MainCityContent.Residential;
-                Assert.That(residential || site.District == MainCityContent.Central, Is.True, site.Id);
-                var region = regions.Single(r => r.Id == (residential ? SliceRegions.WestRoad : SliceRegions.Avenue));
+                var region = regions.Single(r => r.Id == SliceRegions.At(new WorldPosition((site.Min.X + site.Max.X) / 2, 0, (site.Min.Z + site.Max.Z) / 2)));
                 Assert.That(site.Min.X >= region.Min.X && site.Min.Z >= region.Min.Z && site.Max.X <= region.Max.X && site.Max.Z <= region.Max.Z, Is.True, site.Id);
             }
 
@@ -171,7 +170,7 @@ namespace PastFuture.Tests.EditMode.World
 
             var before = CityWithoutTheWest();
             var walks = 0;
-            foreach (var npc in MainScenarioContent.CreateSessionDefinition().Loop.Npcs.Where(n => !People.Contains(n.Actor)))
+            foreach (var npc in MainScenarioContent.CreateSessionDefinition().Loop.Npcs.Where(n => n.Actor.Value >= 900000))
             {
                 var from = npc.InitialPosition;
                 foreach (var step in npc.Steps)
@@ -195,7 +194,7 @@ namespace PastFuture.Tests.EditMode.World
         {
             Assert.That(People, Is.EqualTo(new[] { MainScenarioCast.KangTaeseok.Entity, MainScenarioCast.LeeJunho.Entity, MainScenarioCast.KimSuyeon.Entity, MainScenarioCast.OhMinjae.Entity }));
             var loop = MainScenarioContent.CreateSessionDefinition().Loop;
-            Assert.That(loop.InitialActors.Skip(6), Is.EqualTo(People));
+            Assert.That(loop.InitialActors.Skip(6).Take(4), Is.EqualTo(People));
             Assert.That(loop.Npcs.Select(n => n.Actor).Where(People.Contains), Is.EqualTo(People));
             foreach (var npc in loop.Npcs.Where(n => People.Contains(n.Actor)))
             {

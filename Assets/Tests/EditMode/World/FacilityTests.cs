@@ -191,7 +191,7 @@ namespace PastFuture.Tests.EditMode.World
             Assert.That(EntityIdRanges.Classify(Keeper), Is.EqualTo(EntityIdRange.TestFixture));
             var definition = Loop.Definition.FindFacility(Shed);
             Assert.That(definition, Is.Not.Null);
-            Assert.That(Loop.Definition.Facilities.Count, Is.EqualTo(1));
+            Assert.That(Loop.Definition.Facilities.Count, Is.EqualTo(4), "ADR-644: and three shops");
             Assert.That(definition.Site, Is.EqualTo(MainCityContent.HarborShedSite));
             Assert.That(Loop.Definition.City.FindSite(definition.Site).District, Is.EqualTo(MainCityContent.Harbor));
             var portal = Loop.Definition.City.Portals.Single(p => p.Id == definition.Entrance.Portal);
@@ -361,18 +361,20 @@ namespace PastFuture.Tests.EditMode.World
             Assert.That(Parts, Is.EqualTo((FacilityOperatingStatus.Closed, true, false)));
         }
 
+        private static FacilityData ShedOf(FacilityStoreData data) => Array.Find(data.Facilities, f => f.Id == Shed.Value);
+
         [Test]
         public void Snapshot_RefusesALockThatDoesNotMatchItsChanges_AndAHourStateTheScheduleDidNotProduce()
         {
             StartTime();
             AdvanceTo(GameTime.At(1, 7, 55));
             var data = WorldSnapshot.Capture(Loop.World, _codecs);
-            Assert.That(data.Facilities.Facilities.Length, Is.EqualTo(1));
+            Assert.That(data.Facilities.Facilities.Length, Is.EqualTo(4));
 
             var lockData = WorldSnapshot.Capture(Loop.World, _codecs);
-            lockData.Facilities.Facilities[0].IsLocked = true;
-            lockData.Facilities.Facilities[0].IsDoorOpen = false;
-            lockData.Facilities.Facilities[0].DoorChanges = 2;
+            ShedOf(lockData.Facilities).IsLocked = true;
+            ShedOf(lockData.Facilities).IsDoorOpen = false;
+            ShedOf(lockData.Facilities).DoorChanges = 2;
             Assert.That(Failure(() => WorldSnapshot.Restore(lockData, _codecs)), Is.InstanceOf<SnapshotException>(), "locked after one unlock");
 
             var missing = WorldSnapshot.Capture(Loop.World, _codecs);
@@ -380,18 +382,18 @@ namespace PastFuture.Tests.EditMode.World
             Assert.That(Failure(() => WorldSnapshot.Restore(missing, _codecs)), Is.InstanceOf<SnapshotException>(), "a facility entity without state");
 
             var openEarly = WorldSnapshot.Capture(Loop.World, _codecs);
-            openEarly.Facilities.Facilities[0].Operating = (int)FacilityOperatingStatus.Open;
-            openEarly.Facilities.Facilities[0].OperatingChanges = 1;
-            openEarly.Facilities.Facilities[0].OperatingChangedAt = GameTime.At(1, 7, 30).Milliseconds;
+            ShedOf(openEarly.Facilities).Operating = (int)FacilityOperatingStatus.Open;
+            ShedOf(openEarly.Facilities).OperatingChanges = 1;
+            ShedOf(openEarly.Facilities).OperatingChangedAt = GameTime.At(1, 7, 30).Milliseconds;
             var world = WorldSnapshot.Restore(openEarly, _codecs); // structurally fine
             Assert.That(world.Facilities.TryGet(Shed, out var early) && early.Operating == FacilityOperatingStatus.Open, Is.True);
 
             Assert.That(_saves.Save(_session, SaveReasons.Manual).IsSaved, Is.True);
             var store = new FileSessionSaveStore(_folder, _session.Id);
             var session = SessionSnapshots.Capture(_session, _codecs);
-            session.ActiveLoop.World.Facilities.Facilities[0].Operating = (int)FacilityOperatingStatus.Open;
-            session.ActiveLoop.World.Facilities.Facilities[0].OperatingChanges = 1;
-            session.ActiveLoop.World.Facilities.Facilities[0].OperatingChangedAt = GameTime.At(1, 7, 30).Milliseconds;
+            ShedOf(session.ActiveLoop.World.Facilities).Operating = (int)FacilityOperatingStatus.Open;
+            ShedOf(session.ActiveLoop.World.Facilities).OperatingChanges = 1;
+            ShedOf(session.ActiveLoop.World.Facilities).OperatingChangedAt = GameTime.At(1, 7, 30).Milliseconds;
             Assert.That(Failure(() => SessionSnapshots.Restore(session, _definition, _codecs)), Is.Not.Null, "open before the opening ran");
             Assert.That(store, Is.Not.Null);
         }

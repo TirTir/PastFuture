@@ -17,7 +17,7 @@ namespace PastFuture.Application.Content
     /// <para>
     /// Fixed EntityIds (ContentFixed range, 2026-12-05 user decision): the protagonist is 1, the start-room objects of
     /// AB_001~009 are 101~109. Ability IDs, objects and names are GDD 5.1; the bed is not a choice. NPC_002~016 are 2~16
-    /// (2026-12-08 user decision, ADR-599, <see cref="MainScenarioCast"/>); 8, 12, 13 and 14 are actors since version 27, the others are only reserved.
+    /// (2026-12-08 user decision, ADR-599, <see cref="MainScenarioCast"/>); 8, 12, 13 and 14 are actors since version 27 and 10, 15 and 16 since version 28, the others are only reserved.
     /// Initial events: only the test accident (version 7). Formal events: none yet (EVT_001 is the lifecycle; EVT_002~010 are unauthored source rows in
     /// <see cref="MainScenarioEvents"/>, not scheduled, see <see cref="ScheduledEventDefinition"/>).
     /// </para>
@@ -37,6 +37,7 @@ namespace PastFuture.Application.Content
     /// Version 24 (ADR-633) adds the test holding cell west of the square, the arrest of a named and seen trespasser, its fine and release.
     /// Version 23 (ADR-632) adds trespass in the shed, its keeper's report and a test officer 900602 who goes to look (TestFixture).
     /// Version 22 (ADR-631) opens the shed's business account and the keeper's wallet and pays the keeper a daily wage (TestFixture).
+    /// Version 28 (ADR-644) adds the old town, the coast, the north alley, three shops and their keepers 10, 15 and 16.
     /// Version 27 (ADR-643) adds the residential road, the avenue of 01 and the days of the first formal people: 8, 12, 13 and 14.
     /// Version 26 (ADR-642) adds the protagonist's phone (110) and travel notebook (111) with the formal E_001~004.
     /// Version 21 (ADR-630) moves the shed keeper's home to the lane: NPC walks follow the city's routes at a checked pace.
@@ -60,7 +61,7 @@ namespace PastFuture.Application.Content
         public const string ScenarioId = "PastFuture.Main";
         public const string LoopDefinitionId = "Loop.Main";
 
-        public static readonly ContentVersion Version = new ContentVersion(ScenarioId, 27);
+        public static readonly ContentVersion Version = new ContentVersion(ScenarioId, 28);
 
         public static readonly EntityId Protagonist = new EntityId(1);
 
@@ -68,11 +69,11 @@ namespace PastFuture.Application.Content
             new SessionDefinition(
                 Version,
                 new LoopDefinition(LoopDefinitionId, Protagonist, AbilitySelectionPolicy.ChooseOne, CreateAbilities(), new[] { TestAccidentContent.Create(Protagonist) },
-                    new[] { TestMysteryContent.Resident, TestShopContent.Keeper, TestShopContent.Passerby, TestMysteryContent.Investigator, HarborShedContent.Keeper, HarborPoliceContent.Officer, WestCityContent.KangTaeseok, WestCityContent.LeeJunho, WestCityContent.KimSuyeon, WestCityContent.OhMinjae },
+                    new[] { TestMysteryContent.Resident, TestShopContent.Keeper, TestShopContent.Passerby, TestMysteryContent.Investigator, HarborShedContent.Keeper, HarborPoliceContent.Officer, WestCityContent.KangTaeseok, WestCityContent.LeeJunho, WestCityContent.KimSuyeon, WestCityContent.OhMinjae, OldTownCoastContent.JeongMisuk, OldTownCoastContent.ChoiEunju, OldTownCoastContent.JangHyeonwoo },
                     CreateRoutines(TestMysteryContent.CreateRoutine(), TestShopContent.CreateKeeperRoutine(), TestShopContent.CreatePasserbyRoutine(), TestMysteryContent.CreateInvestigatorRoutine(), HarborShedContent.CreateKeeperRoutine(), HarborPoliceContent.CreateOfficerRoutine()),
                     playerStart:PlayerPose.At(new WorldPosition(0,0.05f,-0.6f)), spatialItems:CreateSpatialItems(),
                     investigation:TestMysteryContent.CreateInvestigation(StartRoomRecordsContent.CreateDocuments(Protagonist)), commerce:TestShopContent.CreateCommerce(), devices:TestDeviceContent.Create(), city:MainCityContent.Create(),
-                    facilities:new[] { HarborShedContent.Create() }, npcPace:MainCityContent.NpcPace, economy:CreateEconomy(), crime:HarborPoliceContent.Create(), transit:HarborBusContent.Create()));
+                    facilities:CreateFacilities(), npcPace:MainCityContent.NpcPace, economy:CreateEconomy(), crime:HarborPoliceContent.Create(), transit:HarborBusContent.Create()));
 
         /// <summary>The shed's accounts and contract (ADR-631) the test police's fine account (ADR-633) and the test bus's fare account (ADR-634).</summary>
         public static PastFuture.Domain.Commerce.EconomyDefinition CreateEconomy()
@@ -82,11 +83,20 @@ namespace PastFuture.Application.Content
             return new PastFuture.Domain.Commerce.EconomyDefinition(accounts, shed.Contracts);
         }
 
-        /// <summary>The test NPCs' routines, then those of the formal people (ADR-643).</summary>
+        /// <summary>The test shed (ADR-629) and the three shops of 03 and 08 (ADR-644).</summary>
+        private static PastFuture.Domain.Facilities.FacilityDefinition[] CreateFacilities()
+        {
+            var all = new System.Collections.Generic.List<PastFuture.Domain.Facilities.FacilityDefinition> { HarborShedContent.Create() };
+            all.AddRange(OldTownCoastContent.CreateFacilities());
+            return all.ToArray();
+        }
+
+        /// <summary>The test NPCs' routines, then those of the formal people (ADR-643, ADR-644).</summary>
         private static PastFuture.Domain.Npcs.NpcRoutineDefinition[] CreateRoutines(params PastFuture.Domain.Npcs.NpcRoutineDefinition[] tests)
         {
             var all = new System.Collections.Generic.List<PastFuture.Domain.Npcs.NpcRoutineDefinition>(tests);
             all.AddRange(WestCityContent.CreateRoutines());
+            all.AddRange(OldTownCoastContent.CreateRoutines());
             return all.ToArray();
         }
 
