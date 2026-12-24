@@ -22,6 +22,7 @@ namespace PastFuture.Presentation.Player
         private IGameplayPauseState _pause;
         private FirstPersonPlayerRig _rig;
         private PlayerLoopControls _loops;
+        private PlayerTelekinesis _telekinesis;
         private UnityEngine.Transform _camera;
         private CommandId _pending;
         private bool _wasRiding;
@@ -39,6 +40,7 @@ namespace PastFuture.Presentation.Player
             _pause = pause;
             _rig = GetComponent<FirstPersonPlayerRig>();
             _loops = GetComponent<PlayerLoopControls>();
+            _telekinesis = GetComponent<PlayerTelekinesis>();
             _camera = GetComponentInChildren<UnityEngine.Camera>(true).transform;
             _pending = CommandId.None;
             LastReceipt = null;
@@ -55,16 +57,28 @@ namespace PastFuture.Presentation.Player
         /// <summary>E belongs to the bus: at its open door, and for the whole ride (hands wait until the arrival).</summary>
         public bool ClaimsInteract => _transit != null && (_transit.Ride != null || (IsAimingAtBus && _transit.CanReachDoor));
 
-        /// <summary>The player looks at the bus with nothing in front of it.</summary>
+        /// <summary>
+        /// The player looks at the bus with nothing in front of it. The object it holds up by telekinesis does not count: it hangs
+        /// in the line of sight, and E should reach the bus to say that it must be let go first (ADR-639).
+        /// </summary>
         public bool IsAimingAtBus
         {
             get
             {
                 if (_transit == null || Bus == null || _camera == null) return false;
                 var ray = new UnityEngine.Ray(_camera.position, _camera.forward);
-                return Bus.IsAimedAt(ray, out var distance) && distance <= ProbeDistance
-                    && !UnityEngine.Physics.Raycast(ray, distance, UnityEngine.Physics.DefaultRaycastLayers, UnityEngine.QueryTriggerInteraction.Ignore);
+                return Bus.IsAimedAt(ray, out var distance) && distance <= ProbeDistance && !IsBlocked(ray, distance);
             }
+        }
+
+        private bool IsBlocked(UnityEngine.Ray ray, float distance)
+        {
+            var lifted = _telekinesis != null ? _telekinesis.Controlled : null;
+            if (lifted == null)
+                return UnityEngine.Physics.Raycast(ray, distance, UnityEngine.Physics.DefaultRaycastLayers, UnityEngine.QueryTriggerInteraction.Ignore);
+            foreach (var hit in UnityEngine.Physics.RaycastAll(ray, distance, UnityEngine.Physics.DefaultRaycastLayers, UnityEngine.QueryTriggerInteraction.Ignore))
+                if (!hit.collider.transform.IsChildOf(lifted.transform)) return true;
+            return false;
         }
 
         private void Update()

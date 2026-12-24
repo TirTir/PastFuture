@@ -16,6 +16,7 @@ using PastFuture.Domain.Time;
 using PastFuture.Domain.Transit;
 using PastFuture.Presentation.Player;
 using PastFuture.UnityAdapters.Entities;
+using PastFuture.UnityAdapters.Items;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
@@ -202,6 +203,81 @@ namespace PastFuture.Tests.PlayMode.Scenes
 
             UnityEngine.Debug.Log("[PastFuture.Measure] bus frames " + string.Join("; ", report));
             Assert.That(worst, Is.LessThan(0.005), "each frame moves the bus as far as its time allows: " + string.Join("; ", report));
+        }
+
+        /// <summary>Stands there and looks at the item.</summary>
+        private IEnumerator LookAt(WorldPosition feet, EntityId item)
+        {
+            Rig.RestoreWorldPose(PlayerPose.At(feet));
+            yield return null;
+            var view = UnityEngine.Object.FindObjectsByType<ItemView>(UnityEngine.FindObjectsSortMode.None).Single(v => v.Entity.IsBound && v.Entity.EntityId == item);
+            var to = view.transform.position - Rig.GetComponentInChildren<UnityEngine.Camera>().transform.position;
+            Rig.RestoreWorldPose(PlayerPose.At(feet, FirstPersonLookState.WrapYaw(UnityEngine.Mathf.Atan2(to.x, to.z) * UnityEngine.Mathf.Rad2Deg),
+                -UnityEngine.Mathf.Atan2(to.y, new UnityEngine.Vector2(to.x, to.z).magnitude) * UnityEngine.Mathf.Rad2Deg));
+            yield return new UnityEngine.WaitForSeconds(0.2f);
+            Assert.That(InView(item), Is.True, "looking at the item from " + Rig.transform.position);
+        }
+
+        private bool InView(EntityId item)
+        {
+            var eye = Rig.GetComponentInChildren<UnityEngine.Camera>().transform;
+            return InteractionProbe.TryFindItem(eye.position, eye.forward, 6, out var seen, out _) && seen.Entity.EntityId == item;
+        }
+
+        // ADR-639: the object held up by telekinesis hangs between the eye and the bus, but E still means the bus.
+        [UnityTest]
+        public IEnumerator LiftedItemInFrontOfTheBus_EExplainsWhyItCannotBoard_AndKeepsTheControl()
+        {
+            var holder = new EntityId(109);
+            yield return Open();
+            yield return new UnityEngine.WaitForSeconds(2); // The chosen object hops and settles.
+            yield return LookAt(new WorldPosition(-0.55f, 0.05f, 0.6f), holder);
+            PressAndRelease(_keyboard.eKey);
+            yield return Wait(() => _root.Loop.World.Items.GetHeldItems(_root.Loop.Protagonist).Contains(holder), 3);
+            yield return null;
+            Rig.RestoreWorldPose(PlayerPose.At(new WorldPosition(-2, 0.05f, -118), 270));
+            yield return Wait(() => Status(SliceRegions.BusRoad) == RegionStatus.Active, 15);
+            PressAndRelease(_keyboard.eKey);
+            yield return Wait(() => _root.Loop.World.Items.GetHeldItems(_root.Loop.Protagonist).Count == 0, 3);
+            yield return new UnityEngine.WaitForSeconds(1);
+            yield return LookAt(new WorldPosition(-1.2f, 0.05f, -118), holder);
+            PressAndRelease(_keyboard.fKey);
+            bool Controlling() => _root.Loop.World.Activations.GetActiveBy(_root.Loop.Protagonist).Any();
+            yield return Wait(Controlling, 3);
+
+            Rig.RestoreWorldPose(PlayerPose.At(new WorldPosition(-4, 0.05f, -117.8f), 180));
+            _root.Simulation.SetTimeScale(1200);
+            yield return Wait(() => _root.Simulation.Now >= GameTime.At(1, 7, 28), 20);
+            _root.Simulation.SetTimeScale(20);
+            yield return Wait(() => _root.Loop.Transit.BoardingTrip != null && InView(holder), 20);
+            var transit = Rig.GetComponent<PlayerTransit>(); var panel = Rig.GetComponent<PlayerNotebookPanel>();
+            yield return new UnityEngine.WaitForSeconds(0.5f);
+            var eye = Rig.GetComponentInChildren<UnityEngine.Camera>().transform;
+            Assert.That(Controlling() && InView(holder), Is.True, "the lifted item is in view");
+            Assert.That(transit.Bus.IsAimedAt(new UnityEngine.Ray(eye.position, eye.forward), out var toBus), Is.True);
+            Assert.That(InteractionProbe.TryFindItem(eye.position, eye.forward, toBus, out _, out _), Is.True, "and hangs in front of the bus");
+            Assert.That(transit.ClaimsInteract, Is.True, "E means the bus");
+            PressAndRelease(_keyboard.eKey);
+            yield return Wait(() => transit.LastNotice != null, 3);
+            yield return null; yield return null;
+            Assert.That(transit.LastNotice, Is.EqualTo("염력을 놓아야 버스에 탈 수 있습니다."));
+            Assert.That(panel.HudText, Does.Contain("염력을 놓아야 버스에 탈 수 있습니다."));
+            Assert.That(Controlling(), Is.True, "still lifted");
+            Assert.That(_root.Loop.World.Items.GetHeldItems(_root.Loop.Protagonist).Count, Is.Zero, "not taken into the hand");
+            Assert.That((Ride, _root.Loop.Commerce.Balance), Is.EqualTo(((RideRecord)null, TestShopContent.OpeningMoney)));
+
+            // Let go: anything else in the way still hides the bus; without it E boards.
+            PressAndRelease(_keyboard.fKey);
+            yield return Wait(() => !Controlling() && !InView(holder), 3);
+            var box = UnityEngine.GameObject.CreatePrimitive(UnityEngine.PrimitiveType.Cube);
+            box.transform.localScale = UnityEngine.Vector3.one * 0.2f; box.transform.position = eye.position + eye.forward * 0.8f;
+            UnityEngine.Physics.SyncTransforms();
+            Assert.That(transit.ClaimsInteract, Is.False, "something else is in the way");
+            UnityEngine.Object.Destroy(box);
+            yield return new UnityEngine.WaitForFixedUpdate(); yield return null;
+            PressAndRelease(_keyboard.eKey);
+            yield return Wait(() => Ride != null, 3);
+            Assert.That(_root.Loop.Commerce.Balance, Is.EqualTo(500));
         }
 
         [UnityTest]
