@@ -700,6 +700,15 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 주인공이 작성자인 자료는 회차 전 기록뿐이며, 그 물건에서 읽어야만 안다.
 - 능력을 고르는 동안에는 읽기만 되고 줍기는 되지 않는다.
 
+## 7.60 정식 장소와 인물의 일과 (ADR-643)
+
+- 정식 장소의 ID는 `Site.Test.`로 시작하지 않는다. 장소 하나는 지역 하나 안에 들어가야 한다.
+- 문을 관리하지 않는 인물의 일과는 `NpcDailyLife`로 만든다. 시각을 손으로 계산하지 않는다.
+- NPC는 경유점 사이를 직선으로 걷고 벽을 모른다. 경유점은 벽 면이 아니라 1 m 이상 안쪽에 두고, 가구를 걸음 밖에 둔다. `WestCityPlayModeTests`가 실제 장면에서 확인한다.
+- 같은 길을 같은 시각에 걷는 인물은 몸이 겹치지 않게 집과 목적지를 정한다.
+- 길을 더하면 기존 인물의 최단 경로가 바뀌지 않는지 확인한다.
+- 원문에 없는 관계(예: 이준호가 주인공의 동료인지)는 적지 않는다.
+
 ## 8. Windows 빌드 (ADR-571)
 
 - Mac에서는 Windows **Mono** Development Build만 만든다. Windows IL2CPP는 Windows 호스트가 필요하다.
