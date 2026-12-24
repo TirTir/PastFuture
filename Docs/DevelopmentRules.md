@@ -716,6 +716,12 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 지역 상자는 서로 겹치지 않게 나눈다. ㄱ자로 이어지는 길은 지역을 나눈다.
 - 시설은 여러 개다. 검사에서 목록의 첫 번째를 창고로 가정하지 말고 ID로 찾는다.
 
+## 7.62 날마다 다른 일과 (ADR-645)
+
+- 특정한 날만 다른 인물은 `NpcDailyLife`의 `otherDays`에 그날의 머무를 곳을 모두 적는다. 단계 번호는 `StepOn(day, stay)`로 구한다.
+- 두 인물이 같은 시각에 같은 문으로 들어가지 않게 도착을 몇 분 벌린다.
+- 일과·장소의 이름에는 겉으로 보이는 활동만 쓴다. 인물의 비밀이나 정답을 데이터 이름에도 적지 않는다.
+
 ## 8. Windows 빌드 (ADR-571)
 
 - Mac에서는 Windows **Mono** Development Build만 만든다. Windows IL2CPP는 Windows 호스트가 필요하다.
