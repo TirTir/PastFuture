@@ -44,6 +44,19 @@ namespace PastFuture.Application.Transit
 
         public WorldPosition BusPosition => Definition.BusAt(_loop.Simulation.Now);
 
+        /// <summary>
+        /// Where to draw the bus in this frame: the timetable at the committed time plus the part of the next heartbeat that has
+        /// already passed (ADR-638). For views only; rules use <see cref="BusPosition"/>. Never more than one heartbeat ahead.
+        /// </summary>
+        public WorldPosition ShownBusPosition
+        {
+            get
+            {
+                var clock = _loop.Simulation.Clock;
+                return Definition.BusAt(new GameTime(clock.CommittedTime.Milliseconds + Math.Min(clock.PendingTimeBudget, GameClock.HeartbeatMilliseconds)));
+            }
+        }
+
         /// <summary>The trip whose bus stands open at a stop now, or null.</summary>
         public TransitTrip BoardingTrip
         {

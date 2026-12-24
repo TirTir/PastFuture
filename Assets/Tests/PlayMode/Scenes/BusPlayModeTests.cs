@@ -162,6 +162,48 @@ namespace PastFuture.Tests.PlayMode.Scenes
             Assert.That(transit.Bus, Is.Not.Null);
         }
 
+        // ADR-638: the world moves in heartbeats of 50 ms, but the bus and its passenger move on in every drawn frame.
+        [UnityTest]
+        public IEnumerator Ride_MovesEvenlyInEveryFrame_AtCommonFrameRates()
+        {
+            yield return Open();
+            yield return BoardAtTheHarbor();
+            yield return Wait(() => Rig.transform.position.x < -30, 25);
+            var metresPerSecond = 300.0 / 36;
+            var rate = UnityEngine.Application.targetFrameRate; var sync = UnityEngine.QualitySettings.vSyncCount;
+            var report = new List<string>(); var worst = 0.0;
+            try
+            {
+                UnityEngine.QualitySettings.vSyncCount = 0;
+                foreach (var fps in new[] { 30, 60, 144 })
+                {
+                    UnityEngine.Application.targetFrameRate = fps;
+                    for (var i = 0; i < 5; i++) yield return null;
+                    // A coroutine runs before LateUpdate, so it sees the body where the previous frame put it.
+                    var x = Rig.transform.position.x; var time = (double)UnityEngine.Time.unscaledDeltaTime; var off = 0.0; var still = 0;
+                    for (var i = 0; i < 2 * fps; i++)
+                    {
+                        yield return null;
+                        var step = x - Rig.transform.position.x;
+                        x = Rig.transform.position.x;
+                        off = Math.Max(off, Math.Abs(step - (time * metresPerSecond)));
+                        time = UnityEngine.Time.unscaledDeltaTime;
+                        if (step <= 0) still++;
+                    }
+
+                    report.Add($"{fps} fps: still {still}/{2 * fps}, off by at most {off * 1000:F1} mm");
+                    worst = Math.Max(worst, off);
+                }
+            }
+            finally
+            {
+                UnityEngine.Application.targetFrameRate = rate; UnityEngine.QualitySettings.vSyncCount = sync;
+            }
+
+            UnityEngine.Debug.Log("[PastFuture.Measure] bus frames " + string.Join("; ", report));
+            Assert.That(worst, Is.LessThan(0.005), "each frame moves the bus as far as its time allows: " + string.Join("; ", report));
+        }
+
         [UnityTest]
         public IEnumerator OnFoot_TheSquareOpensToTheStop_AndThePavementLeadsInto01()
         {

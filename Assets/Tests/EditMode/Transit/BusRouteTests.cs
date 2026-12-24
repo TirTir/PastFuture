@@ -479,6 +479,52 @@ namespace PastFuture.Tests.EditMode.Transit
             Assert.That(seen, Is.EqualTo(new[] { SliceRegions.BusRoad, SliceRegions.Central }));
         }
 
+        [Test] // ADR-638
+        public void ShownBus_MovesOnWithEveryFrame_AndStandsStillWhileTheGameIsPaused()
+        {
+            foreach (var fps in new[] { 30, 60, 144 })
+            {
+                var run = Start();
+                AdvanceTo(run, GameTime.At(1, 7, 34));
+                run.Loop.Simulation.SetTimeScale(20);
+                var transit = run.Loop.Transit;
+                var x = transit.ShownBusPosition.X;
+                Assert.That(x, Is.EqualTo(transit.BusPosition.X), "no time has passed since the heartbeat");
+                for (var i = 0; i < fps; i++)
+                {
+                    run.Loop.Simulation.Tick(1.0 / fps);
+                    var shown = transit.ShownBusPosition.X;
+                    Assert.That(x - shown, Is.EqualTo(300.0 / 36 / fps).Within(0.001), $"{fps} fps, frame {i}");
+                    Assert.That(transit.BusPosition.X - shown, Is.InRange(0, 0.42), "less than a heartbeat ahead of the world");
+                    x = shown;
+                }
+
+                run.Loop.Simulation.Tick(0.02);
+                x = transit.ShownBusPosition.X;
+                using (run.Loop.Simulation.Clock.Pause("test"))
+                {
+                    run.Loop.Simulation.Tick(0.5);
+                    Assert.That(transit.ShownBusPosition.X, Is.EqualTo(x), "paused");
+                }
+            }
+        }
+
+        [Test] // ADR-638
+        public void ShownBus_IsAtTheStopWhenTheWorldArrives_AndNeverRunsPastAHeartbeat()
+        {
+            var run = Start();
+            AdvanceTo(run, GameTime.At(1, 7, 44) + GameDuration.FromSeconds(59));
+            var transit = run.Loop.Transit;
+            run.Loop.Simulation.Tick(0.999);
+            Assert.That(transit.ShownBusPosition.X, Is.EqualTo(Line.Second.Bus.X).Within(0.001), "about to arrive");
+            run.Loop.Simulation.Tick(0.001);
+            Assert.That(transit.ShownBusPosition, Is.EqualTo(Line.Second.Bus));
+
+            AdvanceTo(run, GameTime.At(1, 7, 50));
+            run.Loop.Simulation.Clock.AccumulateRealTime(30);
+            Assert.That(transit.ShownBusPosition, Is.EqualTo(Line.BusAt(GameTime.At(1, 7, 50) + GameDuration.FromSeconds(1))), "a backlog is not drawn as if it had been processed");
+        }
+
         [Test]
         public void Definitions_RejectAnImpossibleTimetable_AndALoopThatCannotHoldTheBus()
         {

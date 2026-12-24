@@ -5,21 +5,17 @@ namespace PastFuture.UnityAdapters.Transit
 {
     /// <summary>
     /// Greybox of the test bus (ADR-634): floor, roof, posts and low side panels, so a passenger can see out. It shows where the
-    /// timetable puts the bus and never changes anything. The world moves in heartbeats of one game second (50 ms at 20x), so the
-    /// view glides from one to the next. It has no colliders: nothing collides with the bus in this step.
+    /// timetable puts the bus and never changes anything. The world moves in heartbeats of one game second (50 ms at 20x), but the
+    /// view asks for the place at this very frame, so it moves on in every frame (ADR-638). It has no colliders:
+    /// nothing collides with the bus in this step.
     /// </summary>
     [UnityEngine.DisallowMultipleComponent]
     public sealed class BusView : UnityEngine.MonoBehaviour
     {
-        /// <summary>A longer step than this is a load or a fast-forward, not a drive: the view goes there at once.</summary>
-        private const float JumpMetres = 5f;
-
         private static readonly int BaseColor = UnityEngine.Shader.PropertyToID("_BaseColor");
         private static readonly UnityEngine.Color Paint = new UnityEngine.Color(0.2f, 0.45f, 0.6f), Seats = new UnityEngine.Color(0.35f, 0.3f, 0.28f);
 
         private TransitService _transit;
-        private UnityEngine.Vector3 _from, _to;
-        private float _elapsed, _interval;
         private int _frame = -1;
 
         public void Initialize(TransitService transit)
@@ -41,8 +37,7 @@ namespace PastFuture.UnityAdapters.Transit
 
             foreach (var x in new[] { -2.4f, 2.4f })
                 Part("Bench", new UnityEngine.Vector3(x, 0.45f, -0.6f), new UnityEngine.Vector3(0.5f, 0.6f, 1f), Seats);
-            _from = _to = Vector(transit.BusPosition);
-            transform.position = _to;
+            transform.position = Vector(transit.ShownBusPosition);
         }
 
         /// <summary>Moves the view on; once a frame, whoever asks first (the passenger's body or the view itself).</summary>
@@ -50,17 +45,7 @@ namespace PastFuture.UnityAdapters.Transit
         {
             if (_transit == null || _frame == UnityEngine.Time.frameCount) return;
             _frame = UnityEngine.Time.frameCount;
-            _elapsed += UnityEngine.Time.deltaTime;
-            var now = Vector(_transit.BusPosition);
-            if (now != _to)
-            {
-                _interval = UnityEngine.Mathf.Clamp(_elapsed, 0.01f, 0.25f);
-                _from = UnityEngine.Vector3.Distance(now, transform.position) > JumpMetres ? now : transform.position;
-                _to = now;
-                _elapsed = 0;
-            }
-
-            transform.position = _interval <= 0 ? _to : UnityEngine.Vector3.Lerp(_from, _to, _elapsed / _interval);
+            transform.position = Vector(_transit.ShownBusPosition);
         }
 
         /// <summary>Whether a line of sight meets the bus body, and how far away.</summary>
