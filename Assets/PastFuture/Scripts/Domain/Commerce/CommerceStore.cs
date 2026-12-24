@@ -219,6 +219,8 @@ namespace PastFuture.Domain.Commerce
         private readonly List<LedgerTransaction> _transactions = new List<LedgerTransaction>();
         private readonly Dictionary<string, LedgerTransaction> _byKey = new Dictionary<string, LedgerTransaction>(StringComparer.Ordinal);
         private readonly List<WorkShift> _shifts = new List<WorkShift>();
+        // Each contract's latest shift, by index into _shifts. Derived from _shifts, never saved (ADR-640).
+        private readonly Dictionary<string, int> _latestShift = new Dictionary<string, int>(StringComparer.Ordinal);
         private readonly List<PayrollObligation> _obligations = new List<PayrollObligation>();
         internal CommerceStore() { }
 
@@ -252,9 +254,8 @@ namespace PastFuture.Domain.Commerce
         /// <summary>The contract's shift still under way, or null.</summary>
         public WorkShift OpenShift(string contract)
         {
-            for (var i = _shifts.Count - 1; i >= 0; i--)
-                if (_shifts[i].Contract == contract) return _shifts[i].IsOpen ? _shifts[i] : null;
-            return null;
+            var index = IndexOfOpenShift(contract);
+            return index < 0 ? null : _shifts[index];
         }
 
         public bool HasWorkedOn(string contract, int day)
@@ -287,14 +288,25 @@ namespace PastFuture.Domain.Commerce
             _byKey.Remove(last.Key);
         }
 
-        internal void AppendShift(WorkShift shift) => _shifts.Add(shift);
-        internal void RemoveLastShift() => _shifts.RemoveAt(_shifts.Count - 1);
-        internal int IndexOfOpenShift(string contract)
+        internal void AppendShift(WorkShift shift)
         {
-            var open = OpenShift(contract);
-            return open == null ? -1 : _shifts.LastIndexOf(open);
+            _shifts.Add(shift);
+            _latestShift[shift.Contract] = _shifts.Count - 1;
         }
 
+        internal void RemoveLastShift()
+        {
+            var contract = _shifts[_shifts.Count - 1].Contract;
+            _shifts.RemoveAt(_shifts.Count - 1);
+            var previous = _shifts.FindLastIndex(shift => shift.Contract == contract);
+            if (previous < 0) _latestShift.Remove(contract);
+            else _latestShift[contract] = previous;
+        }
+
+        internal int IndexOfOpenShift(string contract) =>
+            contract != null && _latestShift.TryGetValue(contract, out var index) && _shifts[index].IsOpen ? index : -1;
+
+        /// <summary>Replaces a shift with another of the same contract.</summary>
         internal void ReplaceShift(int index, WorkShift shift) => _shifts[index] = shift;
         internal void AppendObligation(PayrollObligation obligation) => _obligations.Add(obligation);
         internal void RemoveLastObligation() => _obligations.RemoveAt(_obligations.Count - 1);

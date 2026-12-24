@@ -90,7 +90,7 @@ namespace PastFuture.Tests.PlayMode.Persistence
             var oldRig = _rig;
             PressAndRelease(_keyboard.f8Key);
             yield return WaitFrames(() => _root.Session != session, 10);
-            yield return WaitFrames(() => FindRig() != null && FindRig() != oldRig, 30);
+            yield return WaitForReloadedRig(oldRig);
             _rig = FindRig();
             yield return null;
 
@@ -121,7 +121,7 @@ namespace PastFuture.Tests.PlayMode.Persistence
             var oldRig = _rig;
             PressAndRelease(_keyboard.f8Key);
             yield return WaitFrames(() => _root.Session != session, 10);
-            yield return WaitFrames(() => FindRig() != null && FindRig() != oldRig, 30);
+            yield return WaitForReloadedRig(oldRig);
 
             Assert.That(_root.EntityPresentations.TryGetPresentation(Box, out presentation), Is.True);
             var position = ((EntityView)presentation).transform.position;
@@ -176,6 +176,20 @@ namespace PastFuture.Tests.PlayMode.Persistence
         {
             var rigs = UnityEngine.Object.FindObjectsByType<FirstPersonPlayerRig>(UnityEngine.FindObjectsSortMode.None);
             return rigs.Length == 1 ? rigs[0] : null;
+        }
+
+        /// <summary>
+        /// Waits for the reloaded scene's rig in real time, not frames: scene loading is asynchronous and batchmode frames
+        /// can be far shorter than it (ADR-640). Fails when it never appears, so no test goes on with the old scene.
+        /// </summary>
+        private static IEnumerator WaitForReloadedRig(FirstPersonPlayerRig oldRig)
+        {
+            var limit = UnityEngine.Time.realtimeSinceStartupAsDouble + 20;
+            while (FindRig() == null || FindRig() == oldRig)
+            {
+                Assert.That(UnityEngine.Time.realtimeSinceStartupAsDouble, Is.LessThan(limit), "The scene was not reloaded within 20 s.");
+                yield return null;
+            }
         }
 
         /// <summary>Waits until <paramref name="done"/> or at most <paramref name="maxFrames"/> frames; the caller asserts.</summary>

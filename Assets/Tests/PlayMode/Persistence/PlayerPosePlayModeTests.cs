@@ -167,12 +167,13 @@ namespace PastFuture.Tests.PlayMode.Persistence
             yield return Open();_rig.RestoreWorldPose(PlayerPose.At(new WorldPosition(-1,0.05f,-1),65,-20));
             yield return new UnityEngine.WaitForSeconds(0.1f);_root.Loop.PlayerPoses.PrepareSave();var saved=_root.World.PlayerPose.Current.Pose;
             var service=_root.Loop.PlayerPoses;var binding=_rig.GetComponent<EntityView>().Binding;
-            var stale=new PlayerPoseObservation(service.Context,binding,service.IssueSequence(),PlayerPose.At(new WorldPosition(99,0,99)));
             _boundPose=null;UnityEngine.SceneManagement.SceneManager.sceneLoaded+=ObserveBoundPose;
 #if UNITY_EDITOR
             yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(Room,new UnityEngine.SceneManagement.LoadSceneParameters(UnityEngine.SceneManagement.LoadSceneMode.Single));
 #endif
             Assert.That(_boundPose,Is.Not.Null);AssertPose(_boundPose,saved);
+            // Made now, so only its binding is old: during the load the game clock may pass a second, which is refused first (ADR-640).
+            var stale=new PlayerPoseObservation(service.Context,binding,service.IssueSequence(),PlayerPose.At(new WorldPosition(99,0,99)));
             Assert.That(service.Observe(stale,_root.EntityPresentations).Rejection,Is.EqualTo(PastFuture.Application.Commands.CommandRejection.StaleBinding));
             RefreshRig();
         }

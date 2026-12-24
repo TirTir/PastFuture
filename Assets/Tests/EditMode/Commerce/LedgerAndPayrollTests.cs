@@ -246,6 +246,51 @@ namespace PastFuture.Tests.EditMode.Commerce
             Assert.That(Money(again).Shifts.Select(s => (s.Day, s.Start, s.IsOpen)), Is.EqualTo(Money(straight).Shifts.Select(s => (s.Day, s.Start, s.IsOpen))));
         }
 
+        [Test]
+        public void OpenShift_OfEveryContract_IsItsLatestShift_ThroughRefusedChanges_AndLoading()
+        {
+            // The store finds it by index (ADR-640); a plain search of the shifts must agree.
+            WorkShift Search(CommerceStore money, string contract)
+            {
+                var latest = money.Shifts.LastOrDefault(s => s.Contract == contract);
+                return latest != null && latest.IsOpen ? latest : null;
+            }
+
+            const int workers = 5;
+            var contracts = Enumerable.Range(0, workers).Select(City.LoadCity.Contract).Concat(new[] { Contract }).ToArray();
+            void Same(SessionRuntime of, string when)
+            {
+                foreach (var contract in contracts)
+                    Assert.That(Money(of).OpenShift(contract), Is.SameAs(Search(Money(of), contract)), $"{contract} {when}");
+            }
+
+            var session = Start(City.LoadCity.Create(workers, 2));
+            Same(session, "before work");
+            AdvanceTo(session, GameTime.At(1, 12, 0));
+            Same(session, "at work");
+            Assert.That(contracts.Count(c => Money(session).OpenShift(c) != null), Is.EqualTo(contracts.Length));
+
+            var refused = CommerceOperations.Transfer("T", "Test", LedgerKind.Payroll, "Nowhere", Wallet, 1);
+            Assert.That(Commit(session, CommerceOperations.EndShift(contracts[1]), refused).IsCommitted, Is.False);
+            Same(session, "after a refused end");
+            Assert.That(Money(session).OpenShift(contracts[1]), Is.Not.Null);
+
+            AdvanceTo(session, GameTime.At(1, 21, 0));
+            Same(session, "after work");
+            var count = Money(session).Shifts.Count;
+            Assert.That(Commit(session, CommerceOperations.BeginShift(contracts[1], 1, session.ActiveLoop.Simulation.Now), refused).IsCommitted, Is.False);
+            Same(session, "after a refused start");
+            Assert.That((Money(session).Shifts.Count, Money(session).OpenShift(contracts[1])), Is.EqualTo((count, (WorkShift)null)));
+
+            AdvanceTo(session, GameTime.At(2, 12, 0));
+            ToSafePoint(session);
+            Same(session, "on Day 2");
+            var loaded = SaveAndLoad(session);
+            Same(loaded, "after loading");
+            Assert.That(contracts.Select(c => Money(loaded).OpenShift(c)?.Day), Is.All.EqualTo(2));
+            Assert.That(Money(loaded).OpenShift(null), Is.Null);
+        }
+
         private SessionRuntime SaveAndLoad(SessionRuntime session)
         {
             var store = new FileSessionSaveStore(Path.Combine(_folder, Guid.NewGuid().ToString("N")), session.Id);
