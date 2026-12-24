@@ -687,6 +687,12 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 화면 측정은 Player 창을 앞에 두고, `unfocusedFrames`가 0인 실행만 쓴다. 다른 무거운 실행과 동시에 재지 않는다.
 - M6 시스템(돈·범죄·교통·NPC·저장)을 바꾸면 `CityIntegrationTests`를 함께 본다. 하루의 사건을 늘리면 이 검사의 하루에도 넣는다.
 
+## 7.58 정식 콘텐츠 표와 장면을 기다리는 검사 (ADR-640, ADR-641)
+
+- 정식 증거·미스터리·엔딩의 원문 행은 `MainScenarioCase`에 있고 `Docs/Handover.md`의 표와 같아야 한다. 정답이 들어 있으므로 `internal`을 유지한다. 원문에 없는 내용은 이 표에 넣지 않는다.
+- PlayMode 검사는 장면 로딩을 프레임 수로 기다리지 않는다. 실제 시간으로 기다리고, 시간이 다 되면 그 자리에서 실패한다. 로딩 전후의 게임 시각이 같다고 가정하지 않는다.
+- `CommerceStore`의 근무 목록을 바꿀 때는 계약별 색인을 함께 맞춘다.
+
 ## 8. Windows 빌드 (ADR-571)
 
 - Mac에서는 Windows **Mono** Development Build만 만든다. Windows IL2CPP는 Windows 호스트가 필요하다.
