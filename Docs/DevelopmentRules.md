@@ -172,7 +172,7 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 예외(ADR-605): 정식 정의 `MainScenarioContent`의 테스트 미스터리(`TestMysteryContent`, 주민 900501·쪽지 900511)는 정식 ID와 섞이지 않도록 일부러 TestFixture 범위를 쓴다. 정식 미스터리 콘텐츠로 바꿀 때 이 개체들을 제거하거나 ContentFixed로 옮기고 콘텐츠 버전을 올린다. 다른 TestFixture ID를 정식 정의에 넣지 않는다.
 - 동적 ID는 회차 안에서만 유일하다. 회차를 넘는 기록은 `LoopEntityRef`를 쓴다.
 - EditMode 단위 테스트의 작은 ID(10, 20 등)는 ContentFixed 범위로 해석된다. 실제 콘텐츠 ID와 섞이지 않도록 테스트 안에서만 쓴다.
-- 정해진 콘텐츠 고정 ID (2026-12-05, ADR-581·582): 주인공 1, 시작 방 선택 물건 AB_001~009 = 101~109 (`MainScenarioContent`). 그 밖의 ContentFixed 값은 아직 예약하지 않았다. 콘텐츠 ID 문자열(AB_xxx 등)과 고정 EntityId의 대응은 콘텐츠 정의 한 곳에만 둔다.
+- 정해진 콘텐츠 고정 ID (2026-12-05, ADR-581·582): 주인공 1, 시작 방 선택 물건 AB_001~009 = 101~109 (`MainScenarioContent`), 시작 방의 휴대폰 110·낡은 수첩 111(ADR-642). 그 밖의 ContentFixed 값은 아직 예약하지 않았다. 콘텐츠 ID 문자열(AB_xxx 등)과 고정 EntityId의 대응은 콘텐츠 정의 한 곳에만 둔다.
 - 테스트 방 플레이어는 TestFixture 900001이다(`M1TestSceneBuilder.PlayerEntityId`, `DevelopmentContent.TestRoomPlayer`). 둘을 바꿀 때 같이 바꾼다.
 
 ## 7.8 게임 시간 (ADR-578)
@@ -692,6 +692,13 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 정식 증거·미스터리·엔딩의 원문 행은 `MainScenarioCase`에 있고 `Docs/Handover.md`의 표와 같아야 한다. 정답이 들어 있으므로 `internal`을 유지한다. 원문에 없는 내용은 이 표에 넣지 않는다.
 - PlayMode 검사는 장면 로딩을 프레임 수로 기다리지 않는다. 실제 시간으로 기다리고, 시간이 다 되면 그 자리에서 실패한다. 로딩 전후의 게임 시각이 같다고 가정하지 않는다.
 - `CommerceStore`의 근무 목록을 바꿀 때는 계약별 색인을 함께 맞춘다.
+
+## 7.59 물건 하나의 여러 기록과 정식 증거 문장 (ADR-642)
+
+- 정식 증거의 본문은 사용자가 확정한 문장만 쓴다. 시작 방의 것은 `StartRoomRecordsContent`에 있고, 주인공이 알 수 없는 내용(정답)을 넣지 않는다.
+- 한 물건에 기록이 여러 개면 증거 ID로 고른다. 이름·질량을 같게 하고 제출할 수 없게 한다. 저장된 자료는 물건이 아니라 물건과 증거 ID로 찾는다.
+- 주인공이 작성자인 자료는 회차 전 기록뿐이며, 그 물건에서 읽어야만 안다.
+- 능력을 고르는 동안에는 읽기만 되고 줍기는 되지 않는다.
 
 ## 8. Windows 빌드 (ADR-571)
 
