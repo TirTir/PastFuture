@@ -13,7 +13,8 @@ namespace PastFuture.Application.Content
     /// are provisional sizes. Step 3 (ADR-629) adds the test shed east of the square, a facility with one door. Site boxes are logical places, independent of Scene and Region.
     /// Step 8 (ADR-634) adds a bus stop south of the square, a road and pavement west and a small stop square in 01 Central.
     /// The first formal places (ADR-643), a residential road west of the lane and the avenue of 01, are in <see cref="WestCityContent"/>;
-    /// the old town (03), the coast (08) and the north of 02 (ADR-644) are in <see cref="OldTownCoastContent"/>. The other four districts are names only (Unauthored).
+    /// the old town (03), the coast (08) and the north of 02 (ADR-644) are in <see cref="OldTownCoastContent"/>;
+    /// the medical (04) and estate (06) districts (ADR-645) are in <see cref="MedicalEstateContent"/>. The other two districts are names only (Unauthored).
     /// </para>
     /// </summary>
     public static class MainCityContent
@@ -57,14 +58,14 @@ namespace PastFuture.Application.Content
                 Connected(Central, 1, "중심 시가지", "Central District"),
                 Connected(Residential, 2, "주거지역", "Residential District"),
                 Connected(OldTown, 3, "구시가지", "Old Town"),
-                District(Medical, 4, "의료 구역", "Medical District"),
+                Connected(Medical, 4, "의료 구역", "Medical District"),
                 Connected(Harbor, 5, "항구", "Harbor District"),
-                District(BaekrimEstate, 6, "백림 가문 거주지역", "Baekrim Estate"),
+                Connected(BaekrimEstate, 6, "백림 가문 거주지역", "Baekrim Estate"),
                 District(NorthernMountains, 7, "북쪽 산악 지역", "Northern Mountains"),
                 Connected(Seaside, 8, "해안 지역", "Seaside"),
                 District(Outskirts, 9, "도시 외곽", "Outskirts"),
             },
-            With(With(OldTownCoastContent.CreateSites(Residential, OldTown, Seaside), WestCityContent.CreateSites(Residential, Central)),
+            With(With(MedicalEstateContent.CreateSites(Medical, BaekrimEstate), With(OldTownCoastContent.CreateSites(Residential, OldTown, Seaside), WestCityContent.CreateSites(Residential, Central))),
                 // Room z from -2.2 (inside) to 2.2; the lane ends at -2.2 (outside), the same split as SliceRegions.At.
                 new SiteDefinition(StartRoomSite, Residential, new WorldPosition(-2.7f, -1, -2.2f), new WorldPosition(2.7f, 4, 2.2f)),
                 new SiteDefinition(ResidentialLaneSite, Residential, new WorldPosition(-3, -1, -36), new WorldPosition(3, 4, -2.2f)),
@@ -80,7 +81,7 @@ namespace PastFuture.Application.Content
                 new SiteDefinition(HarborStopSite, Harbor, HarborBusContent.StopMin, HarborBusContent.StopMax),
                 new SiteDefinition(HarborBusRoadSite, Harbor, HarborBusContent.RoadMin, HarborBusContent.RoadMax),
                 new SiteDefinition(CentralStopSite, Central, HarborBusContent.CentralMin, HarborBusContent.CentralMax)),
-            With(With(OldTownCoastContent.CreatePortals(), WestCityContent.CreatePortals()),
+            With(With(MedicalEstateContent.CreatePortals(), With(OldTownCoastContent.CreatePortals(), WestCityContent.CreatePortals())),
                 new SitePortal(RoomDoor, StartRoomSite, ResidentialLaneSite, RoomDoorPosition),
                 new SitePortal(LaneSouthDoor, ResidentialLaneSite, HarborRoadSite, LaneSouthDoorPosition),
                 new SitePortal(SquareEntrance, HarborRoadSite, HarborSquareSite, SquareEntrancePosition),

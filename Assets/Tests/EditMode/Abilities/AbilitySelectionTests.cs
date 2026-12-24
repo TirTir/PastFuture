@@ -67,7 +67,7 @@ namespace PastFuture.Tests.EditMode.Abilities
             }
 
             // ADR-605: plus the test-mystery resident, investigator and documents (TestFixture ids), which are not choices either.
-            Assert.That(_loop.World.Entities.Count, Is.EqualTo(40), "The protagonist, the four people of ADR-643, the three keepers and three shops of ADR-644, nine objects, the phone and travel notebook (ADR-642), five test-mystery, three test-shop, six test-device, two test-shed (keeper, facility), one test-police (officer) and one test-bus fixtures; the bed is not a choice.");
+            Assert.That(_loop.World.Entities.Count, Is.EqualTo(42), "The protagonist, the two people of ADR-645, the four people of ADR-643, the three keepers and three shops of ADR-644, nine objects, the phone and travel notebook (ADR-642), five test-mystery, three test-shop, six test-device, two test-shed (keeper, facility), one test-police (officer) and one test-bus fixtures; the bed is not a choice.");
             Assert.That(store.Options.Any(o => EntityIdRanges.Classify(o.SelectionItem) == EntityIdRange.TestFixture), Is.False);
             Assert.That(store.Selected.IsValid, Is.False);
         }
@@ -159,7 +159,7 @@ namespace PastFuture.Tests.EditMode.Abilities
 
             var byStranger = _loop.Abilities.Select(stranger, Monitor);
             var notAnObject = _loop.Abilities.Select(Player, new EntityId(110));
-            var byNobody = _loop.Abilities.Select(new EntityId(3), Monitor);
+            var byNobody = _loop.Abilities.Select(new EntityId(4), Monitor); // NPC_004 is never an actor
             var byAnItem = _loop.Abilities.Select(Paper, Monitor);
 
             Assert.That(byNobody.Rejection, Is.EqualTo(CommandRejection.UnknownActor), "Unknown actors are refused at submission.");

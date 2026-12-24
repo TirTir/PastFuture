@@ -129,8 +129,8 @@ namespace PastFuture.Tests.EditMode.World
             var city = MainCityContent.Create();
             var regions = SliceRegions.Create().ToList();
             var formal = city.Sites.Where(s => !s.Id.StartsWith("Site.Test.")).ToList();
-            Assert.That(formal.Count, Is.EqualTo(24), "nine of ADR-643 and fifteen of ADR-644");
-            Assert.That(city.Sites.Count, Is.EqualTo(33));
+            Assert.That(formal.Count, Is.EqualTo(33), "nine of ADR-643, fifteen of ADR-644 and nine of ADR-645");
+            Assert.That(city.Sites.Count, Is.EqualTo(42));
             foreach (var site in formal)
             {
                 var region = regions.Single(r => r.Id == SliceRegions.At(new WorldPosition((site.Min.X + site.Max.X) / 2, 0, (site.Min.Z + site.Max.Z) / 2)));
@@ -314,7 +314,7 @@ namespace PastFuture.Tests.EditMode.World
 
             var life = Life(2, Stay(WestCityContent.OhOuting, 10 * 60, 11 * 60), Stay(WestCityContent.KangPost, 13 * 60, 14 * 60));
             var routine = life.Generate(city, pace);
-            Assert.That((life.StepsPerDay, life.StepOn(2, 1), routine.Steps.Count), Is.EqualTo((3, 4, 6)));
+            Assert.That((life.StaysOn(2).Count, life.StepOn(2, 1), routine.Steps.Count), Is.EqualTo((2, 4, 6)));
             Assert.That(routine.Steps.Select(s => s.Activity), Is.EqualTo(new[] { "Stay", "Stay", "Home", "Stay", "Stay", "Home" }));
             Assert.That(routine.Steps[1].NotBefore + routine.Steps[1].TravelTime, Is.EqualTo(GameTime.At(1, 13, 0)));
             Assert.That(routine.Steps[2].NotBefore, Is.EqualTo(GameTime.At(1, 14, 0)));

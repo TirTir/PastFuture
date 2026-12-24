@@ -44,6 +44,15 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/PastFuture/Scenes/Coast.unity
     guid: 46716cb983b4144acafe6a54756bc800
+  - enabled: 1
+    path: Assets/PastFuture/Scenes/EstateRoad.unity
+    guid: 329490c79336141d5aaedd8bce2c44fc
+  - enabled: 1
+    path: Assets/PastFuture/Scenes/Medical.unity
+    guid: 20802d8ba9b2e406db03963a35c067b9
+  - enabled: 1
+    path: Assets/PastFuture/Scenes/Estate.unity
+    guid: cd5d770ccb2aa464c8f56e03ff3b2535
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   m_UseUCBPForAssetBundles: 0

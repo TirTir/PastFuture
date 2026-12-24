@@ -27,7 +27,7 @@ namespace PastFuture.Domain.Npcs
 
     /// <summary>
     /// The life of an NPC who keeps no door (ADR-643; <see cref="NpcWorkLife"/> is for those who do): a home and the stays of
-    /// each day, in order. <see cref="Generate"/> turns it into an ordinary <see cref="NpcRoutineDefinition"/>. Walks take the
+    /// an ordinary day, in order, with other stays for single days that differ (ADR-645). <see cref="Generate"/> turns it into an ordinary <see cref="NpcRoutineDefinition"/>. Walks take the
     /// time the city's routes and the pace give and set out early enough to arrive on time, so nothing new is saved and the
     /// same life always gives the same routine.
     /// <para>
@@ -39,14 +39,26 @@ namespace PastFuture.Domain.Npcs
     {
         private const long MinuteMs = GameTime.MillisecondsPerMinute;
         private readonly List<NpcStay> _stays;
+        private readonly SortedDictionary<int, List<NpcStay>> _otherDays = new SortedDictionary<int, List<NpcStay>>();
 
-        public NpcDailyLife(string id, EntityId actor, string homeActivity, WorldPosition home, int firstDay, int lastDay, IEnumerable<NpcStay> stays)
+        public NpcDailyLife(string id, EntityId actor, string homeActivity, WorldPosition home, int firstDay, int lastDay, IEnumerable<NpcStay> stays,
+            IReadOnlyDictionary<int, NpcStay[]> otherDays = null)
         {
             if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(homeActivity)) throw new ArgumentException("A life needs an id and activity names.");
             if (!actor.IsValid) throw new ArgumentException("A life needs an actor.", nameof(actor));
             if (firstDay < 1 || lastDay < firstDay) throw new ArgumentException("Days must be ordered from Day 1.");
             _stays = new List<NpcStay>(stays ?? throw new ArgumentNullException(nameof(stays)));
             if (_stays.Count == 0 || _stays.Contains(null)) throw new ArgumentException("A day needs at least one stay.", nameof(stays));
+            if (otherDays != null)
+            {
+                foreach (var other in otherDays)
+                {
+                    if (other.Key < firstDay || other.Key > lastDay) throw new ArgumentException("Another day must be one of the life's days.", nameof(otherDays));
+                    if (other.Value == null || other.Value.Length == 0 || Array.IndexOf(other.Value, null) >= 0) throw new ArgumentException("A day needs at least one stay.", nameof(otherDays));
+                    _otherDays.Add(other.Key, new List<NpcStay>(other.Value));
+                }
+            }
+
             Id = id;
             Actor = actor;
             HomeActivity = homeActivity;
@@ -61,11 +73,17 @@ namespace PastFuture.Domain.Npcs
         public WorldPosition Home { get; }
         public int FirstDay { get; }
         public int LastDay { get; }
-        public IReadOnlyList<NpcStay> Stays => _stays;
-        public int StepsPerDay => _stays.Count + 1;
 
-        /// <summary>Step index of stay <paramref name="stay"/> on <paramref name="day"/>; the stay count gives the way home.</summary>
-        public int StepOn(int day, int stay) => ((day - FirstDay) * StepsPerDay) + stay;
+        /// <summary>The stays of <paramref name="day"/>: its own when it differs, else the ordinary ones.</summary>
+        public IReadOnlyList<NpcStay> StaysOn(int day) => _otherDays.TryGetValue(day, out var other) ? other : _stays;
+
+        /// <summary>Step index of stay <paramref name="stay"/> on <paramref name="day"/>; the day's stay count gives the way home.</summary>
+        public int StepOn(int day, int stay)
+        {
+            var step = stay;
+            for (var before = FirstDay; before < day; before++) step += StaysOn(before).Count + 1;
+            return step;
+        }
 
         /// <summary>Throws when a walk has no route, would start before the loop, or does not fit between two stays.</summary>
         public NpcRoutineDefinition Generate(CityDefinition city, NpcWalkingPace pace)
@@ -76,24 +94,26 @@ namespace PastFuture.Domain.Npcs
             for (var day = FirstDay; day <= LastDay; day++)
             {
                 var from = Home;
-                for (var i = 0; i < _stays.Count; i++)
+                var stays = StaysOn(day);
+                for (var i = 0; i < stays.Count; i++)
                 {
-                    var stay = _stays[i];
+                    var stay = stays[i];
                     var walk = Walk(city, pace, from, stay.Place);
                     var leaves = Departure(day, stay, walk);
-                    if (i > 0 && leaves < At(day, _stays[i - 1].LeaveMinute)) throw new ArgumentException($"There is no time to walk to {stay.Activity}.");
+                    if (i > 0 && leaves < At(day, stays[i - 1].LeaveMinute)) throw new ArgumentException($"There is no time to walk to {stay.Activity}.");
                     steps.Add(new NpcRoutineStep(stay.Activity, leaves, stay.Place, walk,
                         new GameDuration((stay.LeaveMinute - stay.ArriveMinute - 1) * MinuteMs)));
                     from = stay.Place;
                 }
 
                 var toHome = Walk(city, pace, from, Home);
-                var leavesLast = At(day, _stays[_stays.Count - 1].LeaveMinute);
+                var leavesLast = At(day, stays[stays.Count - 1].LeaveMinute);
                 var home = leavesLast + toHome;
                 var rest = 36L * 60 * MinuteMs;
                 if (day < LastDay)
                 {
-                    rest = Departure(day + 1, _stays[0], Walk(city, pace, Home, _stays[0].Place)).Milliseconds - home.Milliseconds - MinuteMs;
+                    var next = StaysOn(day + 1)[0];
+                    rest = Departure(day + 1, next, Walk(city, pace, Home, next.Place)).Milliseconds - home.Milliseconds - MinuteMs;
                     if (rest <= 0) throw new ArgumentException("The night is too short for the walks.");
                 }
 

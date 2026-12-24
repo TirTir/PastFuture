@@ -547,7 +547,7 @@ namespace PastFuture.Tests.EditMode.Transit
             Assert.That(Failure(() => Loop(Line, money, null)), Is.TypeOf<ArgumentException>(), "no city");
             var full = MainCityContent.Create();
             var noWay = new CityDefinition(full.WorldId, full.Districts, full.Sites, full.Portals.Where(p => p.Id != MainCityContent.RoadCentralEdge
-                && p.Id != WestCityContent.AvenueStopEast && p.Id != WestCityContent.AvenueStopWest)); // ADR-643: the avenue is a second way back
+                && p.Id != WestCityContent.AvenueStopEast && p.Id != WestCityContent.AvenueStopWest && p.Id != OldTownCoastContent.StopWest)); // ADR-643: the avenue is a second way back
             Assert.That(Failure(() => Loop(Line, money, noWay)), Is.TypeOf<ArgumentException>(), "a stop nobody could walk back from");
         }
     }

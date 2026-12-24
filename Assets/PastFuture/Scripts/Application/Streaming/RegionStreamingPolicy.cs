@@ -124,7 +124,8 @@ namespace PastFuture.Application.Streaming
     public static class SliceRegions
     {
         public const string Room="Slice.StartRoom", Lane="Slice.ResidentialLane", Harbor="Slice.HarborTest", BusRoad="Slice.BusRoad", Central="Slice.CentralTest", WestRoad="Slice.WestRoad", Avenue="Slice.CentralAvenue",
-            NorthAlley="Slice.NorthAlley", OldTownRoad="Slice.OldTownRoad", OldTown="Slice.OldTown", Coast="Slice.Coast", PersistentScene="PersistentGameplay";
+            NorthAlley="Slice.NorthAlley", OldTownRoad="Slice.OldTownRoad", OldTown="Slice.OldTown", Coast="Slice.Coast",
+            EstateRoad="Slice.EstateRoad", Medical="Slice.Medical", Estate="Slice.Estate", PersistentScene="PersistentGameplay";
         private static readonly RegionDefinition[] Regions=Create();
         /// <summary>
         /// The region whose box holds <paramref name="p"/> on the ground plane (Min inside, Max outside); outside every box,
@@ -156,9 +157,13 @@ namespace PastFuture.Application.Streaming
             new RegionDefinition(NorthAlley,"NorthAlley",new WorldPosition(-14,-1,3),new WorldPosition(-2,4,100)),
             new RegionDefinition(OldTownRoad,"OldTownRoad",new WorldPosition(-480,-1,-126),new WorldPosition(-314,4,-111)),
             new RegionDefinition(OldTown,"OldTown",new WorldPosition(-530,-1,-142),new WorldPosition(-480,4,-92)),
-            new RegionDefinition(Coast,"Coast",new WorldPosition(-345,-1,-300),new WorldPosition(-275,4,-126))
+            new RegionDefinition(Coast,"Coast",new WorldPosition(-345,-1,-300),new WorldPosition(-275,4,-126)),
+            // ADR-645: the road west of the residential road, the medical district north of it and the estate district at its end.
+            new RegionDefinition(EstateRoad,"EstateRoad",new WorldPosition(-480,-1,-11),new WorldPosition(-314,4,3)),
+            new RegionDefinition(Medical,"Medical",new WorldPosition(-346,-1,3),new WorldPosition(-303,4,72)),
+            new RegionDefinition(Estate,"Estate",new WorldPosition(-530,-1,-92),new WorldPosition(-480,4,30))
         };
-        /// <summary>The room's south door (ADR-603) and the lane's south door (ADR-628), the square's south opening and the pavement into 01 (ADR-634), the lane's west opening and both ends of the avenue (ADR-643), and the four of ADR-644.</summary>
+        /// <summary>The room's south door (ADR-603) and the lane's south door (ADR-628), the square's south opening and the pavement into 01 (ADR-634), the lane's west opening and both ends of the avenue (ADR-643), the four of ADR-644 and the four of ADR-645.</summary>
         public static RegionThreshold[] Thresholds()=>new[]
         {
             new RegionThreshold(Room,Lane,new WorldPosition(0.5f,1.05f,-2.1f),new WorldPosition(1,2.1f,0.15f)),
@@ -173,7 +178,12 @@ namespace PastFuture.Application.Streaming
             new RegionThreshold(WestRoad,NorthAlley,new WorldPosition(-12,1.4f,3),new WorldPosition(4,2.8f,0.15f)),
             new RegionThreshold(Central,OldTownRoad,new WorldPosition(-314.1f,1.4f,-114),new WorldPosition(0.15f,2.8f,3)),
             new RegionThreshold(OldTownRoad,OldTown,new WorldPosition(-480,1.4f,-114),new WorldPosition(0.15f,2.8f,6)),
-            new RegionThreshold(OldTownRoad,Coast,new WorldPosition(-331,1.4f,-126),new WorldPosition(6,2.8f,0.15f))
+            new RegionThreshold(OldTownRoad,Coast,new WorldPosition(-331,1.4f,-126),new WorldPosition(6,2.8f,0.15f)),
+            // ADR-645: both ends of the road, the medical street and the old town's north opening.
+            new RegionThreshold(WestRoad,EstateRoad,new WorldPosition(-314.1f,1.4f,-8),new WorldPosition(0.15f,2.8f,6)),
+            new RegionThreshold(EstateRoad,Medical,new WorldPosition(-322,1.4f,3),new WorldPosition(8,2.8f,0.15f)),
+            new RegionThreshold(EstateRoad,Estate,new WorldPosition(-480,1.4f,-8),new WorldPosition(0.15f,2.8f,6)),
+            new RegionThreshold(OldTown,Estate,new WorldPosition(-501,1.4f,-91.9f),new WorldPosition(3,2.8f,0.15f))
         };
     }
 }
