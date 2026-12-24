@@ -674,6 +674,7 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 ## 7.56 교통: 버스 (ADR-634)
 
 - 버스의 위치는 시각표와 게임 시각에서 계산한다(`TransitDefinition.BusAt`). 위치를 저장하거나 MonoBehaviour가 정하지 않는다. 지연·도로 통제처럼 시각표와 달라지는 상태가 생기면 새 ADR로 상태와 저장을 정한다.
+- 화면의 버스는 `TransitService.ShownBusPosition`으로 매 프레임 그린다(ADR-638). 이 값은 최대 1 heartbeat 앞서므로 규칙에는 쓰지 않는다.
 - 탑승은 한 change다: 요금 거래(`Fare:Ride{n}`), 탑승 기록(`RideRecord`), 좌석으로 옮기기. 요금이 모자라면 아무것도 바뀌지 않는다.
 - 탑승 중에는 세계가 승객을 옮긴다(`PlayerPoseOperations.Carry`). 몸의 관측은 시선만 바꾼다. 도착은 정확한 도착 시각에 `Relocate`로 정류장에 세운다. rig는 버스 view를 따라가기만 한다.
 - 플레이어를 옮기는 새 규칙을 만들면 이동 횟수(`Relocations`)를 `TransitSnapshots.Validate`의 합(구금 + 승하차)에 더한다.
