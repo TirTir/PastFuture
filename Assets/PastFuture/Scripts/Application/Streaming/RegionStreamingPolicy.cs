@@ -125,7 +125,8 @@ namespace PastFuture.Application.Streaming
     {
         public const string Room="Slice.StartRoom", Lane="Slice.ResidentialLane", Harbor="Slice.HarborTest", BusRoad="Slice.BusRoad", Central="Slice.CentralTest", WestRoad="Slice.WestRoad", Avenue="Slice.CentralAvenue",
             NorthAlley="Slice.NorthAlley", OldTownRoad="Slice.OldTownRoad", OldTown="Slice.OldTown", Coast="Slice.Coast",
-            EstateRoad="Slice.EstateRoad", Medical="Slice.Medical", Estate="Slice.Estate", PersistentScene="PersistentGameplay";
+            EstateRoad="Slice.EstateRoad", Medical="Slice.Medical", Estate="Slice.Estate",
+            HarborEast="Slice.HarborEast", MountainRoad="Slice.MountainRoad", Mountain="Slice.Mountain", OutskirtsRoad="Slice.OutskirtsRoad", Outskirts="Slice.Outskirts", PersistentScene="PersistentGameplay";
         private static readonly RegionDefinition[] Regions=Create();
         /// <summary>
         /// The region whose box holds <paramref name="p"/> on the ground plane (Min inside, Max outside); outside every box,
@@ -160,10 +161,16 @@ namespace PastFuture.Application.Streaming
             new RegionDefinition(Coast,"Coast",new WorldPosition(-345,-1,-300),new WorldPosition(-275,4,-126)),
             // ADR-645: the road west of the residential road, the medical district north of it and the estate district at its end.
             new RegionDefinition(EstateRoad,"EstateRoad",new WorldPosition(-480,-1,-11),new WorldPosition(-314,4,3)),
-            new RegionDefinition(Medical,"Medical",new WorldPosition(-346,-1,3),new WorldPosition(-303,4,72)),
-            new RegionDefinition(Estate,"Estate",new WorldPosition(-530,-1,-92),new WorldPosition(-480,4,30))
+            new RegionDefinition(Medical,"Medical",new WorldPosition(-346,-1,3),new WorldPosition(-303,4,70)),
+            new RegionDefinition(Estate,"Estate",new WorldPosition(-530,-1,-92),new WorldPosition(-480,4,30)),
+            // ADR-646: the street east of the harbor stop, the road north of the medical street with the mountains, and the road west of the old town with the outskirts.
+            new RegionDefinition(HarborEast,"HarborEast",new WorldPosition(10,-1,-146),new WorldPosition(66,4,-116)),
+            new RegionDefinition(MountainRoad,"MountainRoad",new WorldPosition(-330,-1,70),new WorldPosition(-314,4,200)),
+            new RegionDefinition(Mountain,"Mountain",new WorldPosition(-350,-1,200),new WorldPosition(-260,4,300)),
+            new RegionDefinition(OutskirtsRoad,"OutskirtsRoad",new WorldPosition(-670,-1,-135),new WorldPosition(-530,4,-121)),
+            new RegionDefinition(Outskirts,"Outskirts",new WorldPosition(-740,-1,-150),new WorldPosition(-670,4,-105))
         };
-        /// <summary>The room's south door (ADR-603) and the lane's south door (ADR-628), the square's south opening and the pavement into 01 (ADR-634), the lane's west opening and both ends of the avenue (ADR-643), the four of ADR-644 and the four of ADR-645.</summary>
+        /// <summary>The room's south door (ADR-603) and the lane's south door (ADR-628), the square's south opening and the pavement into 01 (ADR-634), the lane's west opening and both ends of the avenue (ADR-643), the four of ADR-644, the four of ADR-645 and the five of ADR-646.</summary>
         public static RegionThreshold[] Thresholds()=>new[]
         {
             new RegionThreshold(Room,Lane,new WorldPosition(0.5f,1.05f,-2.1f),new WorldPosition(1,2.1f,0.15f)),
@@ -183,7 +190,13 @@ namespace PastFuture.Application.Streaming
             new RegionThreshold(WestRoad,EstateRoad,new WorldPosition(-314.1f,1.4f,-8),new WorldPosition(0.15f,2.8f,6)),
             new RegionThreshold(EstateRoad,Medical,new WorldPosition(-322,1.4f,3),new WorldPosition(8,2.8f,0.15f)),
             new RegionThreshold(EstateRoad,Estate,new WorldPosition(-480,1.4f,-8),new WorldPosition(0.15f,2.8f,6)),
-            new RegionThreshold(OldTown,Estate,new WorldPosition(-501,1.4f,-91.9f),new WorldPosition(3,2.8f,0.15f))
+            new RegionThreshold(OldTown,Estate,new WorldPosition(-501,1.4f,-91.9f),new WorldPosition(3,2.8f,0.15f)),
+            // ADR-646: the harbor stop's east opening, both ends of the mountain road and both ends of the outskirts road.
+            new RegionThreshold(BusRoad,HarborEast,new WorldPosition(10.1f,1.4f,-117.7f),new WorldPosition(0.15f,2.8f,3)),
+            new RegionThreshold(Medical,MountainRoad,new WorldPosition(-322,1.4f,70.1f),new WorldPosition(8,2.8f,0.15f)),
+            new RegionThreshold(MountainRoad,Mountain,new WorldPosition(-322,1.4f,200),new WorldPosition(8,2.8f,0.15f)),
+            new RegionThreshold(OldTown,OutskirtsRoad,new WorldPosition(-530,1.4f,-128),new WorldPosition(0.15f,2.8f,6)),
+            new RegionThreshold(OutskirtsRoad,Outskirts,new WorldPosition(-670,1.4f,-128),new WorldPosition(0.15f,2.8f,6))
         };
     }
 }

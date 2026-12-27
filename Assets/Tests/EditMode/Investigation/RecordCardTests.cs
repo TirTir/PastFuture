@@ -557,7 +557,8 @@ namespace PastFuture.Tests.EditMode.Investigation
             MoveTo(AtInvestigator);
             Execute(Loop.Investigation.Submit(Card));
             SwitchBreaker();
-            RunTo(GameTime.At(1, 7, 40));
+            // 07:39, not 07:40: that minute NPC_011 sets out (ADR-646), and a decision made at the clock's stop waits for the next heartbeat.
+            RunTo(GameTime.At(1, 7, 39));
             MoveTo(AtRecorder);
             Assert.That(Failure(() => SessionSnapshots.Restore(Snapshot(), _session.Definition, _codec).Dispose()), Is.Null);
             var data = Snapshot();

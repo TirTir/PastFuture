@@ -27,6 +27,11 @@ namespace PastFuture.Editor.Scenes
         public const string EstateRoadScenePath = "Assets/PastFuture/Scenes/EstateRoad.unity";
         public const string MedicalScenePath = "Assets/PastFuture/Scenes/Medical.unity";
         public const string EstateScenePath = "Assets/PastFuture/Scenes/Estate.unity";
+        public const string HarborEastScenePath = "Assets/PastFuture/Scenes/HarborEast.unity";
+        public const string MountainRoadScenePath = "Assets/PastFuture/Scenes/MountainRoad.unity";
+        public const string MountainScenePath = "Assets/PastFuture/Scenes/Mountain.unity";
+        public const string OutskirtsRoadScenePath = "Assets/PastFuture/Scenes/OutskirtsRoad.unity";
+        public const string OutskirtsScenePath = "Assets/PastFuture/Scenes/Outskirts.unity";
         public const string PanelSettingsPath = "Assets/PastFuture/Settings/UI/RuntimePanelSettings.asset";
         public const string ThemePath = "Assets/PastFuture/Settings/UI/RuntimeTheme.tss";
 
@@ -102,10 +107,15 @@ namespace PastFuture.Editor.Scenes
             BuildEstateRoad();
             BuildMedical();
             BuildEstate();
+            BuildHarborEast();
+            BuildMountainRoad();
+            BuildMountain();
+            BuildOutskirtsRoad();
+            BuildOutskirts();
         }
 
         /// <summary>
-        /// Regenerates only the lane, the test harbor (ADR-628), the bus road with the stop of 01 (ADR-634) and the residential road and avenue (ADR-643) the four of ADR-644 and the three of ADR-645, leaving the start room and persistent scenes as they are.
+        /// Regenerates only the lane, the test harbor (ADR-628), the bus road with the stop of 01 (ADR-634) and the residential road and avenue (ADR-643) the four of ADR-644 the three of ADR-645 and the five of ADR-646, leaving the start room and persistent scenes as they are.
         /// <para>Batchmode: <c>Unity -batchmode -nographics -projectPath . -executeMethod PastFuture.Editor.Scenes.StartRoomSceneBuilder.BuildStreamingEnvironments -quit</c></para>
         /// </summary>
         [UnityEditor.MenuItem("PastFuture/Scenes/Generate Lane and Harbor Scenes")]
@@ -124,6 +134,11 @@ namespace PastFuture.Editor.Scenes
             BuildEstateRoad();
             BuildMedical();
             BuildEstate();
+            BuildHarborEast();
+            BuildMountainRoad();
+            BuildMountain();
+            BuildOutskirtsRoad();
+            BuildOutskirts();
         }
 
         private static void BuildPersistent(UnityEngine.InputSystem.InputActionAsset controls,UnityEngine.UIElements.PanelSettings settings)
@@ -226,7 +241,8 @@ namespace PastFuture.Editor.Scenes
             M1TestSceneBuilder.Box(root,"Road_Floor",new UnityEngine.Vector3(-142,-0.15f,-122.65f),new UnityEngine.Vector3(304,0.2f,6.7f));
             M1TestSceneBuilder.Box(root,"Road_Fence",new UnityEngine.Vector3(-142,0.6f,-119.3f),new UnityEngine.Vector3(304,1.2f,0.2f));
             M1TestSceneBuilder.Box(root,"Road_South",new UnityEngine.Vector3(-142,1.4f,-126.1f),new UnityEngine.Vector3(304,2.8f,0.2f));
-            M1TestSceneBuilder.Box(root,"Road_East",new UnityEngine.Vector3(10.1f,1.4f,-121.1f),new UnityEngine.Vector3(0.2f,2.8f,9.8f));
+            // The east end is open on the pavement only (z -119.2..-116.2, ADR-646).
+            M1TestSceneBuilder.Box(root,"Road_East",new UnityEngine.Vector3(10.1f,1.4f,-122.6f),new UnityEngine.Vector3(0.2f,2.8f,6.8f));
             // The square's own south wall closes the pavement from x -10.2 to 10.2.
             M1TestSceneBuilder.Box(root,"Pavement_North",new UnityEngine.Vector3(-152.1f,1.4f,-116.1f),new UnityEngine.Vector3(283.8f,2.8f,0.2f));
             M1TestSceneBuilder.Box(root,"Stop_Post",new UnityEngine.Vector3(-7,1.2f,-116.5f),new UnityEngine.Vector3(0.1f,2.4f,0.1f));
@@ -402,7 +418,12 @@ namespace PastFuture.Editor.Scenes
             M1TestSceneBuilder.Box(root,"Street_NorthEnd_West",new UnityEngine.Vector3(-503.85f,1.4f,-91.9f),new UnityEngine.Vector3(2.7f,2.8f,0.2f));
             M1TestSceneBuilder.Box(root,"Street_NorthEnd_East",new UnityEngine.Vector3(-498.15f,1.4f,-91.9f),new UnityEngine.Vector3(2.7f,2.8f,0.2f));
             M1TestSceneBuilder.Box(root,"Street_NorthSill",new UnityEngine.Vector3(-501,-0.1f,-91.9f),new UnityEngine.Vector3(3,0.2f,0.2f));
-            M1TestSceneBuilder.Box(root,"Street_West",new UnityEngine.Vector3(-505.1f,1.4f,-117),new UnityEngine.Vector3(0.2f,2.8f,50));
+            // West wall with a 6 m opening at z -131..-125, between the newspaper office and a home, to the outskirts (ADR-646).
+            M1TestSceneBuilder.Box(root,"Street_West_South",new UnityEngine.Vector3(-505.1f,1.4f,-136.5f),new UnityEngine.Vector3(0.2f,2.8f,11));
+            M1TestSceneBuilder.Box(root,"Street_West_North",new UnityEngine.Vector3(-505.1f,1.4f,-108.5f),new UnityEngine.Vector3(0.2f,2.8f,33));
+            M1TestSceneBuilder.Box(root,"West_Floor",new UnityEngine.Vector3(-517.5f,-0.1f,-128),new UnityEngine.Vector3(25,0.2f,6));
+            M1TestSceneBuilder.Box(root,"West_South",new UnityEngine.Vector3(-517.6f,1.4f,-131.1f),new UnityEngine.Vector3(24.8f,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"West_North",new UnityEngine.Vector3(-517.6f,1.4f,-124.9f),new UnityEngine.Vector3(24.8f,2.8f,0.2f));
             M1TestSceneBuilder.Box(root,"Street_East_0",new UnityEngine.Vector3(-496.9f,1.4f,-135.6f),new UnityEngine.Vector3(0.2f,2.8f,12.8f));
             M1TestSceneBuilder.Box(root,"Street_East_1",new UnityEngine.Vector3(-496.9f,1.4f,-118.4f),new UnityEngine.Vector3(0.2f,2.8f,2.8f));
             M1TestSceneBuilder.Box(root,"Street_East_2",new UnityEngine.Vector3(-496.9f,1.4f,-110.1f),new UnityEngine.Vector3(0.2f,2.8f,1.8f));
@@ -519,7 +540,7 @@ namespace PastFuture.Editor.Scenes
             var root=new UnityEngine.GameObject("MedicalEnvironment").transform;
             // The street (x -326..-318, z 3..70).
             M1TestSceneBuilder.Box(root,"Street_Floor",new UnityEngine.Vector3(-322,-0.1f,36.5f),new UnityEngine.Vector3(8,0.2f,67));
-            M1TestSceneBuilder.Box(root,"Street_End",new UnityEngine.Vector3(-322,1.4f,70.1f),new UnityEngine.Vector3(8.4f,2.8f,0.2f));
+            // The north end is open to the mountain road (ADR-646).
             M1TestSceneBuilder.Box(root,"Street_West",new UnityEngine.Vector3(-326.1f,1.4f,36.5f),new UnityEngine.Vector3(0.2f,2.8f,67));
             M1TestSceneBuilder.Box(root,"Street_East_South",new UnityEngine.Vector3(-317.9f,1.4f,8),new UnityEngine.Vector3(0.2f,2.8f,10));
             M1TestSceneBuilder.Box(root,"Street_East_North",new UnityEngine.Vector3(-317.9f,1.4f,48.5f),new UnityEngine.Vector3(0.2f,2.8f,43));
@@ -585,6 +606,148 @@ namespace PastFuture.Editor.Scenes
             M1TestSceneBuilder.Box(root,"Home_2_Door",new UnityEngine.Vector3(-504.97f,1.05f,-80),new UnityEngine.Vector3(0.06f,2.1f,1.2f));
             root.gameObject.SetActive(false);
             if(!UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene,EstateScenePath))throw new InvalidOperationException("Could not save "+EstateScenePath+".");
+            UnityEditor.AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>The street east of the harbor stop with the shipping company (ADR-646). Greybox; boxes match OuterCityContent.</summary>
+        private static void BuildHarborEast()
+        {
+            var scene=UnityEditor.SceneManagement.EditorSceneManager.NewScene(UnityEditor.SceneManagement.NewSceneSetup.EmptyScene,UnityEditor.SceneManagement.NewSceneMode.Single);
+            var root=new UnityEngine.GameObject("HarborEastEnvironment").transform;
+            // The street (x 10..62, z -126..-116), open only to the pavement of the harbor stop; the carriageway stays walled off in the bus road scene.
+            M1TestSceneBuilder.Box(root,"Street_Floor",new UnityEngine.Vector3(36,-0.1f,-121),new UnityEngine.Vector3(52,0.2f,10));
+            M1TestSceneBuilder.Box(root,"Street_North",new UnityEngine.Vector3(36.1f,1.4f,-116.1f),new UnityEngine.Vector3(52.2f,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Street_South_West",new UnityEngine.Vector3(21.5f,1.4f,-126.1f),new UnityEngine.Vector3(23,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Street_South_East",new UnityEngine.Vector3(54.6f,1.4f,-126.1f),new UnityEngine.Vector3(15.2f,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Quay_Rail",new UnityEngine.Vector3(62.1f,0.6f,-121.1f),new UnityEngine.Vector3(0.2f,1.2f,9.8f));
+            M1TestSceneBuilder.Box(root,"Quay_Water",new UnityEngine.Vector3(64.1f,-0.5f,-121),new UnityEngine.Vector3(3.8f,0.2f,10));
+            UnityEngine.Object.DestroyImmediate(M1TestSceneBuilder.Box(root,"Quay_Blocker",new UnityEngine.Vector3(62.1f,2.5f,-121),new UnityEngine.Vector3(0.2f,5,10)).GetComponent<UnityEngine.MeshRenderer>());
+            // Shipping company: x 33..47, z -140..-126, with an open 2 m entrance from the street.
+            M1TestSceneBuilder.Box(root,"Shipping_Floor",new UnityEngine.Vector3(40,-0.1f,-133),new UnityEngine.Vector3(14,0.2f,14));
+            M1TestSceneBuilder.Box(root,"Shipping_North_West",new UnityEngine.Vector3(36,1.4f,-126.1f),new UnityEngine.Vector3(6,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Shipping_North_East",new UnityEngine.Vector3(44,1.4f,-126.1f),new UnityEngine.Vector3(6,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Shipping_Lintel",new UnityEngine.Vector3(40,2.55f,-126.1f),new UnityEngine.Vector3(2,0.5f,0.2f));
+            M1TestSceneBuilder.Box(root,"Shipping_West",new UnityEngine.Vector3(33.1f,1.4f,-133),new UnityEngine.Vector3(0.2f,2.8f,13.6f));
+            M1TestSceneBuilder.Box(root,"Shipping_East",new UnityEngine.Vector3(46.9f,1.4f,-133),new UnityEngine.Vector3(0.2f,2.8f,13.6f));
+            M1TestSceneBuilder.Box(root,"Shipping_South",new UnityEngine.Vector3(40,1.4f,-139.9f),new UnityEngine.Vector3(14,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Shipping_Upper",new UnityEngine.Vector3(40,5.9f,-133),new UnityEngine.Vector3(14,6.2f,14));
+            M1TestSceneBuilder.Box(root,"Shipping_Sign",new UnityEngine.Vector3(40,2.55f,-125.85f),new UnityEngine.Vector3(4,0.4f,0.3f));
+            M1TestSceneBuilder.Box(root,"Shipping_Desk",new UnityEngine.Vector3(40,0.375f,-137),new UnityEngine.Vector3(2,0.75f,0.8f));
+            M1TestSceneBuilder.Box(root,"Shipping_Table",new UnityEngine.Vector3(35.5f,0.375f,-131),new UnityEngine.Vector3(2,0.75f,4));
+            // The closed warehouse of the company; the test shed of ADR-629 is another place.
+            M1TestSceneBuilder.Box(root,"Warehouse",new UnityEngine.Vector3(22,3,-134.1f),new UnityEngine.Vector3(16,6,15.8f));
+            M1TestSceneBuilder.Box(root,"Warehouse_Door",new UnityEngine.Vector3(22,1.3f,-126),new UnityEngine.Vector3(4,2.6f,0.06f));
+            M1TestSceneBuilder.Box(root,"Lamp_0",new UnityEngine.Vector3(25,1.7f,-116.3f),new UnityEngine.Vector3(0.12f,3.4f,0.12f));
+            M1TestSceneBuilder.Box(root,"Lamp_1",new UnityEngine.Vector3(50,1.7f,-116.3f),new UnityEngine.Vector3(0.12f,3.4f,0.12f));
+            root.gameObject.SetActive(false);
+            if(!UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene,HarborEastScenePath))throw new InvalidOperationException("Could not save "+HarborEastScenePath+".");
+            UnityEditor.AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>The road from the medical street to the mountains (ADR-646). Greybox; boxes match OuterCityContent.</summary>
+        private static void BuildMountainRoad()
+        {
+            var scene=UnityEditor.SceneManagement.EditorSceneManager.NewScene(UnityEditor.SceneManagement.NewSceneSetup.EmptyScene,UnityEditor.SceneManagement.NewSceneMode.Single);
+            var root=new UnityEngine.GameObject("MountainRoadEnvironment").transform;
+            // The road (x -326..-318, z 70..200), flat: walks do not change height. Rock rises on both sides.
+            M1TestSceneBuilder.Box(root,"Road_Floor",new UnityEngine.Vector3(-322,-0.1f,135),new UnityEngine.Vector3(8,0.2f,130));
+            M1TestSceneBuilder.Box(root,"Road_West",new UnityEngine.Vector3(-326.1f,1.4f,135.1f),new UnityEngine.Vector3(0.2f,2.8f,129.8f));
+            M1TestSceneBuilder.Box(root,"Road_East",new UnityEngine.Vector3(-317.9f,1.4f,135.1f),new UnityEngine.Vector3(0.2f,2.8f,129.8f));
+            M1TestSceneBuilder.Box(root,"Rock_West_0",new UnityEngine.Vector3(-328.1f,2,90),new UnityEngine.Vector3(3.8f,4,20));
+            M1TestSceneBuilder.Box(root,"Rock_West_1",new UnityEngine.Vector3(-328.1f,3,120),new UnityEngine.Vector3(3.8f,6,20));
+            M1TestSceneBuilder.Box(root,"Rock_West_2",new UnityEngine.Vector3(-328.1f,2.5f,155),new UnityEngine.Vector3(3.8f,5,20));
+            M1TestSceneBuilder.Box(root,"Rock_West_3",new UnityEngine.Vector3(-328.1f,4,185),new UnityEngine.Vector3(3.8f,8,20));
+            M1TestSceneBuilder.Box(root,"Rock_East_0",new UnityEngine.Vector3(-315.9f,2.5f,102),new UnityEngine.Vector3(3.8f,5,20));
+            M1TestSceneBuilder.Box(root,"Rock_East_1",new UnityEngine.Vector3(-315.9f,3.5f,138),new UnityEngine.Vector3(3.8f,7,20));
+            M1TestSceneBuilder.Box(root,"Rock_East_2",new UnityEngine.Vector3(-315.9f,3,170),new UnityEngine.Vector3(3.8f,6,20));
+            M1TestSceneBuilder.Box(root,"Lamp_0",new UnityEngine.Vector3(-325.8f,1.7f,100),new UnityEngine.Vector3(0.12f,3.4f,0.12f));
+            M1TestSceneBuilder.Box(root,"Lamp_1",new UnityEngine.Vector3(-325.8f,1.7f,150),new UnityEngine.Vector3(0.12f,3.4f,0.12f));
+            root.gameObject.SetActive(false);
+            if(!UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene,MountainRoadScenePath))throw new InvalidOperationException("Could not save "+MountainRoadScenePath+".");
+            UnityEditor.AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>The mountains (07) with the closed lodge and facility (ADR-646). Greybox; boxes match OuterCityContent.</summary>
+        private static void BuildMountain()
+        {
+            var scene=UnityEditor.SceneManagement.EditorSceneManager.NewScene(UnityEditor.SceneManagement.NewSceneSetup.EmptyScene,UnityEditor.SceneManagement.NewSceneMode.Single);
+            var root=new UnityEngine.GameObject("MountainEnvironment").transform;
+            // The grounds (x -345..-265, z 200..252), open to the road at x -326..-318; both buildings stand on the north edge.
+            M1TestSceneBuilder.Box(root,"Grounds_Floor",new UnityEngine.Vector3(-305,-0.1f,226),new UnityEngine.Vector3(80,0.2f,52));
+            M1TestSceneBuilder.Box(root,"Grounds_South_West",new UnityEngine.Vector3(-335.6f,1.4f,200.1f),new UnityEngine.Vector3(19.2f,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Grounds_South_East",new UnityEngine.Vector3(-291.4f,1.4f,200.1f),new UnityEngine.Vector3(53.2f,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Grounds_West",new UnityEngine.Vector3(-345.1f,1.4f,226.2f),new UnityEngine.Vector3(0.2f,2.8f,52));
+            M1TestSceneBuilder.Box(root,"Grounds_East",new UnityEngine.Vector3(-264.9f,1.4f,226.2f),new UnityEngine.Vector3(0.2f,2.8f,52));
+            M1TestSceneBuilder.Box(root,"Grounds_North_West",new UnityEngine.Vector3(-343.5f,1.4f,252.1f),new UnityEngine.Vector3(3,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Grounds_North_Middle",new UnityEngine.Vector3(-316,1.4f,252.1f),new UnityEngine.Vector3(24,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Grounds_North_East",new UnityEngine.Vector3(-279.5f,1.4f,252.1f),new UnityEngine.Vector3(29,2.8f,0.2f));
+            // The closed lodge and the closed, shut-down facility.
+            M1TestSceneBuilder.Box(root,"Lodge",new UnityEngine.Vector3(-299,2.25f,256),new UnityEngine.Vector3(10,4.5f,8));
+            M1TestSceneBuilder.Box(root,"Lodge_Roof",new UnityEngine.Vector3(-299,4.9f,256.3f),new UnityEngine.Vector3(11.2f,0.8f,8.6f));
+            M1TestSceneBuilder.Box(root,"Lodge_Door",new UnityEngine.Vector3(-299,1.05f,252),new UnityEngine.Vector3(1.2f,2.1f,0.06f));
+            M1TestSceneBuilder.Box(root,"Facility",new UnityEngine.Vector3(-335,3.5f,263),new UnityEngine.Vector3(14,7,22));
+            M1TestSceneBuilder.Box(root,"Facility_Door",new UnityEngine.Vector3(-335,1.05f,252),new UnityEngine.Vector3(1.6f,2.1f,0.06f));
+            M1TestSceneBuilder.Box(root,"Facility_Sign",new UnityEngine.Vector3(-335,2.55f,251.85f),new UnityEngine.Vector3(4,0.4f,0.3f));
+            // Slopes behind the grounds, trunks off the walks.
+            M1TestSceneBuilder.Box(root,"Slope_0",new UnityEngine.Vector3(-315.5f,3,271),new UnityEngine.Vector3(21,6,18));
+            M1TestSceneBuilder.Box(root,"Slope_1",new UnityEngine.Vector3(-277,4,273.5f),new UnityEngine.Vector3(30,8,23));
+            M1TestSceneBuilder.Box(root,"Slope_2",new UnityEngine.Vector3(-305,7,291.5f),new UnityEngine.Vector3(86,14,13));
+            M1TestSceneBuilder.Box(root,"Tree_0",new UnityEngine.Vector3(-310,3,215),new UnityEngine.Vector3(0.5f,6,0.5f));
+            M1TestSceneBuilder.Box(root,"Tree_1",new UnityEngine.Vector3(-290,3,210),new UnityEngine.Vector3(0.5f,6,0.5f));
+            M1TestSceneBuilder.Box(root,"Tree_2",new UnityEngine.Vector3(-340,3,235),new UnityEngine.Vector3(0.5f,6,0.5f));
+            M1TestSceneBuilder.Box(root,"Tree_3",new UnityEngine.Vector3(-270,3,245),new UnityEngine.Vector3(0.5f,6,0.5f));
+            M1TestSceneBuilder.Box(root,"Tree_4",new UnityEngine.Vector3(-274,3,216),new UnityEngine.Vector3(0.5f,6,0.5f));
+            M1TestSceneBuilder.Box(root,"Tree_5",new UnityEngine.Vector3(-284,3,212),new UnityEngine.Vector3(0.5f,6,0.5f));
+            M1TestSceneBuilder.Box(root,"Tree_6",new UnityEngine.Vector3(-318,3,240),new UnityEngine.Vector3(0.5f,6,0.5f));
+            M1TestSceneBuilder.Box(root,"Tree_7",new UnityEngine.Vector3(-341,3,206),new UnityEngine.Vector3(0.5f,6,0.5f));
+            M1TestSceneBuilder.Box(root,"Tree_8",new UnityEngine.Vector3(-268,3,206),new UnityEngine.Vector3(0.5f,6,0.5f));
+            root.gameObject.SetActive(false);
+            if(!UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene,MountainScenePath))throw new InvalidOperationException("Could not save "+MountainScenePath+".");
+            UnityEditor.AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>The road from the old town to the outskirts (ADR-646). Greybox; boxes match OuterCityContent.</summary>
+        private static void BuildOutskirtsRoad()
+        {
+            var scene=UnityEditor.SceneManagement.EditorSceneManager.NewScene(UnityEditor.SceneManagement.NewSceneSetup.EmptyScene,UnityEditor.SceneManagement.NewSceneMode.Single);
+            var root=new UnityEngine.GameObject("OutskirtsRoadEnvironment").transform;
+            // 6 m wide, x -670..-530, z -131..-125.
+            M1TestSceneBuilder.Box(root,"Road_Floor",new UnityEngine.Vector3(-600,-0.1f,-128),new UnityEngine.Vector3(140,0.2f,6));
+            M1TestSceneBuilder.Box(root,"Road_South",new UnityEngine.Vector3(-600,1.4f,-131.1f),new UnityEngine.Vector3(140,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Road_North",new UnityEngine.Vector3(-600,1.4f,-124.9f),new UnityEngine.Vector3(140,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Lamp_0",new UnityEngine.Vector3(-560,1.7f,-130.92f),new UnityEngine.Vector3(0.12f,3.4f,0.12f));
+            M1TestSceneBuilder.Box(root,"Lamp_1",new UnityEngine.Vector3(-600,1.7f,-130.92f),new UnityEngine.Vector3(0.12f,3.4f,0.12f));
+            M1TestSceneBuilder.Box(root,"Lamp_2",new UnityEngine.Vector3(-640,1.7f,-130.92f),new UnityEngine.Vector3(0.12f,3.4f,0.12f));
+            root.gameObject.SetActive(false);
+            if(!UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene,OutskirtsRoadScenePath))throw new InvalidOperationException("Could not save "+OutskirtsRoadScenePath+".");
+            UnityEditor.AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>The outskirts (09) with a closed house and the closed station (ADR-646). Greybox; boxes match OuterCityContent.</summary>
+        private static void BuildOutskirts()
+        {
+            var scene=UnityEditor.SceneManagement.EditorSceneManager.NewScene(UnityEditor.SceneManagement.NewSceneSetup.EmptyScene,UnityEditor.SceneManagement.NewSceneMode.Single);
+            var root=new UnityEngine.GameObject("OutskirtsEnvironment").transform;
+            // The street (x -732..-670, z -134..-122), open to the road at z -131..-125.
+            M1TestSceneBuilder.Box(root,"Street_Floor",new UnityEngine.Vector3(-701,-0.1f,-128),new UnityEngine.Vector3(62,0.2f,12));
+            M1TestSceneBuilder.Box(root,"Street_East_South",new UnityEngine.Vector3(-669.9f,1.4f,-132.6f),new UnityEngine.Vector3(0.2f,2.8f,3.2f));
+            M1TestSceneBuilder.Box(root,"Street_East_North",new UnityEngine.Vector3(-669.9f,1.4f,-123.4f),new UnityEngine.Vector3(0.2f,2.8f,3.2f));
+            M1TestSceneBuilder.Box(root,"Street_West",new UnityEngine.Vector3(-732.1f,1.4f,-128),new UnityEngine.Vector3(0.2f,2.8f,12.4f));
+            M1TestSceneBuilder.Box(root,"Street_South_West",new UnityEngine.Vector3(-731,1.4f,-134.1f),new UnityEngine.Vector3(2,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Street_South_East",new UnityEngine.Vector3(-686,1.4f,-134.1f),new UnityEngine.Vector3(32,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Street_North_West",new UnityEngine.Vector3(-713,1.4f,-121.9f),new UnityEngine.Vector3(38,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Street_North_East",new UnityEngine.Vector3(-677,1.4f,-121.9f),new UnityEngine.Vector3(14,2.8f,0.2f));
+            // A closed house and the closed railway station.
+            M1TestSceneBuilder.Box(root,"Home_1",new UnityEngine.Vector3(-689,2.8f,-118),new UnityEngine.Vector3(10,5.6f,8));
+            M1TestSceneBuilder.Box(root,"Home_1_Door",new UnityEngine.Vector3(-689,1.05f,-122),new UnityEngine.Vector3(1.2f,2.1f,0.06f));
+            M1TestSceneBuilder.Box(root,"Station",new UnityEngine.Vector3(-716,3.5f,-140),new UnityEngine.Vector3(28,7,12));
+            M1TestSceneBuilder.Box(root,"Station_Door",new UnityEngine.Vector3(-716,1.2f,-134),new UnityEngine.Vector3(3,2.4f,0.06f));
+            M1TestSceneBuilder.Box(root,"Station_Sign",new UnityEngine.Vector3(-716,2.9f,-133.85f),new UnityEngine.Vector3(10,0.6f,0.3f));
+            M1TestSceneBuilder.Box(root,"Station_Rail",new UnityEngine.Vector3(-705,0,-148),new UnityEngine.Vector3(68,0.2f,2));
+            M1TestSceneBuilder.Box(root,"Lamp_0",new UnityEngine.Vector3(-680,1.7f,-122.2f),new UnityEngine.Vector3(0.12f,3.4f,0.12f));
+            M1TestSceneBuilder.Box(root,"Lamp_1",new UnityEngine.Vector3(-725,1.7f,-122.2f),new UnityEngine.Vector3(0.12f,3.4f,0.12f));
+            root.gameObject.SetActive(false);
+            if(!UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene,OutskirtsScenePath))throw new InvalidOperationException("Could not save "+OutskirtsScenePath+".");
             UnityEditor.AssetDatabase.SaveAssets();
         }
 

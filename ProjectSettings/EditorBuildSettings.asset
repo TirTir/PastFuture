@@ -53,6 +53,21 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/PastFuture/Scenes/Estate.unity
     guid: cd5d770ccb2aa464c8f56e03ff3b2535
+  - enabled: 1
+    path: Assets/PastFuture/Scenes/HarborEast.unity
+    guid: 13bba175617a8466bb3c391890b487d8
+  - enabled: 1
+    path: Assets/PastFuture/Scenes/MountainRoad.unity
+    guid: 24491fc08cfe545eea91667fb23eb485
+  - enabled: 1
+    path: Assets/PastFuture/Scenes/Mountain.unity
+    guid: 85345c53aa6c14fbfb7ed1c552b29495
+  - enabled: 1
+    path: Assets/PastFuture/Scenes/OutskirtsRoad.unity
+    guid: 6e2bfb2c4cb54476794475007da540c8
+  - enabled: 1
+    path: Assets/PastFuture/Scenes/Outskirts.unity
+    guid: 6b032488a4d344eb0ab12dfecb241c5e
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   m_UseUCBPForAssetBundles: 0

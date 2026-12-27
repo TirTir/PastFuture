@@ -314,9 +314,12 @@ namespace PastFuture.Tests.PlayMode.Scenes
             yield return Open();
             yield return BoardAtTheHarbor();
             yield return Wait(() => Rig.transform.position.x < -40, 25);
+            // The bus drives on after the save, so the pose is taken in the frame of the save itself.
+            var probe = Rig.gameObject.AddComponent<PastFuture.Tests.PlayMode.Persistence.SavedFramePoseProbe>(); probe.Root = _root; probe.Rig = Rig;
+            Assert.That(_root.LastSave, Is.Null, "the probe must not take an earlier save");
             PressAndRelease(_keyboard.f5Key);
-            yield return Wait(() => _root.LastSave != null && _root.LastSave.IsSaved);
-            var saved = _root.World.PlayerPose.Current.Pose.Position; var session = _root.Session; var rig = Rig;
+            yield return Wait(() => _root.LastSave != null && _root.LastSave.IsSaved && probe.Pose != null);
+            var saved = probe.Pose.Position; var session = _root.Session; var rig = Rig;
             yield return new UnityEngine.WaitForSeconds(2);
             PressAndRelease(_keyboard.f8Key);
             yield return Wait(() => _root.Session != session && Host.Ready && Rig != null && Rig != rig, 15);

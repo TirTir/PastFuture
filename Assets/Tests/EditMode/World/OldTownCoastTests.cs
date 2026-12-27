@@ -150,12 +150,12 @@ namespace PastFuture.Tests.EditMode.World
         public void EveryoneBeforeThisStep_KeepsTheirRoutes()
         {
             var city = MainCityContent.Create();
-            bool New(string id) => id.StartsWith("Site.OldTown.") || id.StartsWith("Site.Seaside.") || id.StartsWith("Site.Residential.NorthAlley.") || id.StartsWith("Site.Medical.") || id.StartsWith("Site.Estate.");
+            bool New(string id) => id.StartsWith("Site.OldTown.") || id.StartsWith("Site.Seaside.") || id.StartsWith("Site.Residential.NorthAlley.") || id.StartsWith("Site.Medical.") || id.StartsWith("Site.Estate.") || id.StartsWith("Site.Mountain.") || id.StartsWith("Site.Outskirts.") || id == OuterCityContent.QuayStreetSite || id == OuterCityContent.ShippingSite;
             var sites = city.Sites.Where(s => !New(s.Id)).ToList();
             Assert.That(sites.Count, Is.EqualTo(18));
             var districts = city.Districts.Select(d => sites.Any(s => s.District == d.Id) ? d : new DistrictDefinition(d.Id, d.Number, d.Name, d.EnglishName, DistrictAuthoring.Unauthored));
             var before = new CityDefinition(city.WorldId, districts, sites, city.Portals.Where(p => sites.Count(s => p.Joins(s.Id)) == 2));
-            var old = MainScenarioContent.CreateSessionDefinition().Loop.Npcs.Where(n => !People.Contains(n.Actor) && n.Actor != MedicalEstateContent.BaekJeongheon && n.Actor != MedicalEstateContent.BaekSeojin).ToList();
+            var old = MainScenarioContent.CreateSessionDefinition().Loop.Npcs.Where(n => !People.Contains(n.Actor) && n.Actor != MedicalEstateContent.BaekJeongheon && n.Actor != MedicalEstateContent.BaekSeojin && n.Actor != OuterCityContent.BaekTaesan && n.Actor != OuterCityContent.BaekDohyeon).ToList();
             Assert.That(old.Count, Is.EqualTo(10));
             foreach (var npc in old)
             {

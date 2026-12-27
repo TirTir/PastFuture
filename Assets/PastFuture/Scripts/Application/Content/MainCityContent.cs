@@ -14,7 +14,8 @@ namespace PastFuture.Application.Content
     /// Step 8 (ADR-634) adds a bus stop south of the square, a road and pavement west and a small stop square in 01 Central.
     /// The first formal places (ADR-643), a residential road west of the lane and the avenue of 01, are in <see cref="WestCityContent"/>;
     /// the old town (03), the coast (08) and the north of 02 (ADR-644) are in <see cref="OldTownCoastContent"/>;
-    /// the medical (04) and estate (06) districts (ADR-645) are in <see cref="MedicalEstateContent"/>. The other two districts are names only (Unauthored).
+    /// the medical (04) and estate (06) districts (ADR-645) are in <see cref="MedicalEstateContent"/>;
+    /// the east of 05, the mountains (07) and the outskirts (09) (ADR-646) are in <see cref="OuterCityContent"/>. Every district has places now.
     /// </para>
     /// </summary>
     public static class MainCityContent
@@ -61,11 +62,11 @@ namespace PastFuture.Application.Content
                 Connected(Medical, 4, "의료 구역", "Medical District"),
                 Connected(Harbor, 5, "항구", "Harbor District"),
                 Connected(BaekrimEstate, 6, "백림 가문 거주지역", "Baekrim Estate"),
-                District(NorthernMountains, 7, "북쪽 산악 지역", "Northern Mountains"),
+                Connected(NorthernMountains, 7, "북쪽 산악 지역", "Northern Mountains"),
                 Connected(Seaside, 8, "해안 지역", "Seaside"),
-                District(Outskirts, 9, "도시 외곽", "Outskirts"),
+                Connected(Outskirts, 9, "도시 외곽", "Outskirts"),
             },
-            With(With(MedicalEstateContent.CreateSites(Medical, BaekrimEstate), With(OldTownCoastContent.CreateSites(Residential, OldTown, Seaside), WestCityContent.CreateSites(Residential, Central))),
+            With(With(OuterCityContent.CreateSites(Harbor, BaekrimEstate, NorthernMountains, Outskirts), With(MedicalEstateContent.CreateSites(Medical, BaekrimEstate), With(OldTownCoastContent.CreateSites(Residential, OldTown, Seaside), WestCityContent.CreateSites(Residential, Central)))),
                 // Room z from -2.2 (inside) to 2.2; the lane ends at -2.2 (outside), the same split as SliceRegions.At.
                 new SiteDefinition(StartRoomSite, Residential, new WorldPosition(-2.7f, -1, -2.2f), new WorldPosition(2.7f, 4, 2.2f)),
                 new SiteDefinition(ResidentialLaneSite, Residential, new WorldPosition(-3, -1, -36), new WorldPosition(3, 4, -2.2f)),
@@ -81,7 +82,7 @@ namespace PastFuture.Application.Content
                 new SiteDefinition(HarborStopSite, Harbor, HarborBusContent.StopMin, HarborBusContent.StopMax),
                 new SiteDefinition(HarborBusRoadSite, Harbor, HarborBusContent.RoadMin, HarborBusContent.RoadMax),
                 new SiteDefinition(CentralStopSite, Central, HarborBusContent.CentralMin, HarborBusContent.CentralMax)),
-            With(With(MedicalEstateContent.CreatePortals(), With(OldTownCoastContent.CreatePortals(), WestCityContent.CreatePortals())),
+            With(With(OuterCityContent.CreatePortals(), With(MedicalEstateContent.CreatePortals(), With(OldTownCoastContent.CreatePortals(), WestCityContent.CreatePortals()))),
                 new SitePortal(RoomDoor, StartRoomSite, ResidentialLaneSite, RoomDoorPosition),
                 new SitePortal(LaneSouthDoor, ResidentialLaneSite, HarborRoadSite, LaneSouthDoorPosition),
                 new SitePortal(SquareEntrance, HarborRoadSite, HarborSquareSite, SquareEntrancePosition),
@@ -98,9 +99,6 @@ namespace PastFuture.Application.Content
             more.CopyTo(all, first.Length);
             return all;
         }
-
-        private static DistrictDefinition District(DistrictId id, int number, string name, string englishName) =>
-            new DistrictDefinition(id, number, name, englishName, DistrictAuthoring.Unauthored);
 
         private static DistrictDefinition Connected(DistrictId id, int number, string name, string englishName) =>
             new DistrictDefinition(id, number, name, englishName, DistrictAuthoring.Connected);

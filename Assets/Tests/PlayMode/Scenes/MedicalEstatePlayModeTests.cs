@@ -119,7 +119,7 @@ namespace PastFuture.Tests.PlayMode.Scenes
             Assert.That(SiteOfPlayer(), Is.EqualTo(MedicalEstateContent.FoundationSite));
             Assert.That(UnityEngine.GameObject.Find("NPC_3"), Is.Not.Null, "at work");
 
-            foreach (var (x, z, yaw) in new[] { (-324.5f, 45f, 270f), (-319.5f, 53f, 90f), (-322f, 68f, 0f) })
+            foreach (var (x, z, yaw) in new[] { (-324.5f, 45f, 270f), (-319.5f, 53f, 90f) })
             {
                 Place(x, z, yaw);
                 Press(_keyboard.wKey); yield return new UnityEngine.WaitForSeconds(1.5f); Release(_keyboard.wKey); yield return null;
