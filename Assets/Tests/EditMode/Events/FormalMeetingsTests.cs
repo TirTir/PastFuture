@@ -124,9 +124,9 @@ namespace PastFuture.Tests.EditMode.Events
 
         private static void Kill(LoopRuntime loop, EntityId actor) => Execute(loop, loop.Termination.DebugKill(actor));
 
-        /// <summary>Everything anybody knows of these events, as "owner key speaker verification".</summary>
+        /// <summary>Everything anybody knows of these four events, as "owner key speaker verification". EVT_006 and 008 are ADR-648's.</summary>
         private static List<string> Known(LoopRuntime loop) => loop.Definition.InitialActors.Concat(new[] { Player })
-            .SelectMany(actor => loop.Knowledge.ForActor(actor).Reader.GetAll().Where(v => v.Key.Value.StartsWith("Main.Facility.") || v.Key.Value.StartsWith("Main.Event."))
+            .SelectMany(actor => loop.Knowledge.ForActor(actor).Reader.GetAll().Where(v => v.Key.Value.StartsWith("Main.Facility.") || v.Key.Value == "Main.Event.EVT_005" || v.Key.Value == "Main.Event.EVT_007")
                 .Select(v => $"{actor.Value} {v.Key.Value.Substring(5)} {v.Speaker.Value} {v.Verification}")).OrderBy(x => x, StringComparer.Ordinal).ToList();
 
         private static readonly string[] AtTheStart = { "7 Facility.DisclosurePrepared 7 Unverified", "7 Facility.RecordsDiffer 7 Unverified" };
@@ -147,12 +147,12 @@ namespace PastFuture.Tests.EditMode.Events
             Assert.That(Reporter.Value, Is.EqualTo(301));
             Assert.That(EntityIdRanges.Classify(Reporter), Is.EqualTo(EntityIdRange.ContentFixed));
             Assert.That(MainScenarioCast.TryFind(Reporter, out _), Is.False, "the reporter is nobody of GDD 4");
-            Assert.That(loop.InitialActors.Skip(17), Is.EqualTo(People));
+            Assert.That(loop.InitialActors.Skip(17).Take(2), Is.EqualTo(People));
             Assert.That(loop.Appointments.Select(a => (a.Id, a.Sender, a.Recipient, a.OpensAt)), Is.EqualTo(new[]
             {
                 ("EVT_003", Han, Kang, GameTime.At(1, 11, 0)), ("EVT_004", Han, Reporter, GameTime.At(1, 14, 0)),
             }));
-            Assert.That(loop.InitialEvents.Where(e => e.EventType != "Test.Accident").Select(e => (e.EventType, e.Time)), Is.EquivalentTo(new[]
+            Assert.That(loop.InitialEvents.Where(e => e.EventType == "EVT_005" || e.EventType == "EVT_007").Select(e => (e.EventType, e.Time)), Is.EquivalentTo(new[]
             {
                 ("EVT_005", GameTime.At(1, 17, 0)), ("EVT_007", GameTime.At(2, 8, 0)),
             }));
@@ -160,8 +160,7 @@ namespace PastFuture.Tests.EditMode.Events
             Assert.That(loop.InitialEvents.Single(e => e.EventType == "EVT_007").Conditions.Participants.Select(p => p.Actor), Is.EqualTo(new[] { Jeongheon, Seojin, Dohyeon }));
             foreach (var row in MainScenarioEvents.All())
                 Assert.That(row.Authoring == FormalEventAuthoring.Authored, Is.EqualTo(loop.Appointments.Any(a => a.Id == row.Id) || loop.InitialEvents.Any(e => e.EventType == row.Id)), row.Id);
-            foreach (var later in new[] { MainScenarioCast.YoonHaewon, MainScenarioCast.ParkJinsu })
-                Assert.That(loop.InitialActors, Has.None.EqualTo(later.Entity), later.ContentId + " comes in 4-2 or 4-3");
+            Assert.That(loop.InitialActors, Has.None.EqualTo(MainScenarioCast.ParkJinsu.Entity), "comes in 4-3");
         }
 
         [Test]
@@ -286,8 +285,7 @@ namespace PastFuture.Tests.EditMode.Events
             Assert.That(Known(loop), Is.EqualTo(AtTheEnd));
             Assert.That(Event(loop, "EVT_007").Outcome, Is.EqualTo(ScheduledEventOutcome.Executed));
             Assert.That(Event(loop, "EVT_007").LastEvaluation.Time, Is.EqualTo(GameTime.At(2, 8, 0)));
-            Assert.That(loop.World.Causality.Nodes.Count(n => n.Kind == "EventHeld"), Is.EqualTo(2));
-            Assert.That(loop.World.Causality.Nodes.Any(n => n.SourceKey.Contains("EVT_006")), Is.False, "his going is not recorded as an event yet");
+            Assert.That(loop.World.Causality.Nodes.Count(n => n.Kind == "EventHeld" && (n.SourceKey.StartsWith("EVT_005") || n.SourceKey.StartsWith("EVT_007"))), Is.EqualTo(2));
         }
 
         [Test]

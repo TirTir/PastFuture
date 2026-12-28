@@ -41,6 +41,12 @@ namespace PastFuture.Domain.Scheduling
         /// Unavailable without a recorded pose; an Error when the role is bound to anyone but the protagonist.
         /// </summary>
         ProtagonistWithin = 5,
+
+        /// <summary>
+        /// No call reaches the participant (ADR-648): dead, incapacitated, or the named event, in which it cut itself off, has
+        /// happened. Derived, never saved. About the world only: a caller learns no more than that nobody answered.
+        /// </summary>
+        ParticipantUnreachable = 6,
     }
 
     /// <summary>A role of an event bound to one actor (16-4 Bindings). Immutable.</summary>
@@ -62,7 +68,7 @@ namespace PastFuture.Domain.Scheduling
     /// <summary>One authored condition (16-4 Preconditions/CancelConditions, ADR-599 subset). Pure read. Immutable.</summary>
     public sealed class EventConditionDefinition
     {
-        private EventConditionDefinition(string id, EventConditionKind kind, string role, WorldPosition position, float radius)
+        private EventConditionDefinition(string id, EventConditionKind kind, string role, WorldPosition position, float radius, string eventType = null)
         {
             if (string.IsNullOrWhiteSpace(id)) throw new ArgumentException("Condition id must not be empty.", nameof(id));
             if (string.IsNullOrWhiteSpace(role)) throw new ArgumentException("Condition role must not be empty.", nameof(role));
@@ -73,7 +79,9 @@ namespace PastFuture.Domain.Scheduling
             Kind = kind;
             Role = role;
             Position = position;
+            if ((kind == EventConditionKind.ParticipantUnreachable) != !string.IsNullOrEmpty(eventType)) throw new ArgumentException("Only an unreachable participant names an event.", nameof(eventType));
             Radius = radius;
+            EventType = eventType;
         }
 
         public string Id { get; }
@@ -85,6 +93,9 @@ namespace PastFuture.Domain.Scheduling
 
         public float Radius { get; }
 
+        /// <summary>The event of <see cref="EventConditionKind.ParticipantUnreachable"/>, scheduled once by the initial world; null otherwise.</summary>
+        public string EventType { get; }
+
         public static EventConditionDefinition Alive(string id, string role) => new EventConditionDefinition(id, EventConditionKind.ParticipantAlive, role, default, 0f);
         public static EventConditionDefinition Dead(string id, string role) => new EventConditionDefinition(id, EventConditionKind.ParticipantDead, role, default, 0f);
         public static EventConditionDefinition Capable(string id, string role) => new EventConditionDefinition(id, EventConditionKind.ParticipantCapable, role, default, 0f);
@@ -92,6 +103,9 @@ namespace PastFuture.Domain.Scheduling
             new EventConditionDefinition(id, EventConditionKind.ParticipantWithin, role, position, radius);
         public static EventConditionDefinition ProtagonistWithin(string id, string role, WorldPosition position, float radius) =>
             new EventConditionDefinition(id, EventConditionKind.ProtagonistWithin, role, position, radius);
+
+        public static EventConditionDefinition Unreachable(string id, string role, string eventType) =>
+            new EventConditionDefinition(id, EventConditionKind.ParticipantUnreachable, role, default, 0f, eventType);
 
         /// <summary>Reads the world at <paramref name="time"/>; changes nothing.</summary>
         public EventConditionCheck Evaluate(RuntimeWorldState world, IReadOnlyList<EventParticipant> participants, GameTime time)
@@ -117,6 +131,12 @@ namespace PastFuture.Domain.Scheduling
                 case EventConditionKind.ParticipantCapable:
                     if (dead) return Check(actor, false, "Dead");
                     return world.Health.IsIncapacitated(actor) ? Check(actor, false, "Incapacitated") : Check(actor, true, "Capable");
+                case EventConditionKind.ParticipantUnreachable:
+                    if (dead) return Check(actor, true, "Dead");
+                    if (world.Health.IsIncapacitated(actor)) return Check(actor, true, "Incapacitated");
+                    var cutOff = world.Schedule.TryGetByOccurrence(EventType, ScheduledEventDefinition.InitialOccurrence, out var gone)
+                        && gone.Outcome == ScheduledEventOutcome.Executed;
+                    return Check(actor, cutOff, cutOff ? "CutOff" : "Reachable");
                 case EventConditionKind.ParticipantWithin:
                     if (!world.Npcs.TryGet(actor, out var npc))
                         return new EventConditionCheck(Id, EventConditionResult.Unavailable, "NoLogicalPosition", actor);
@@ -167,7 +187,8 @@ namespace PastFuture.Domain.Scheduling
             GameDuration window,
             GameDuration retryInterval,
             bool testTraceOnlyEffect = false,
-            EventMemory memory = null)
+            EventMemory memory = null,
+            EventMessage message = null)
         {
             _participants = Copy(participants, nameof(participants));
             _preconditions = Copy(preconditions, nameof(preconditions));
@@ -189,9 +210,12 @@ namespace PastFuture.Domain.Scheduling
             if (retryInterval.Milliseconds <= 0) throw new ArgumentOutOfRangeException(nameof(retryInterval), retryInterval, "Retries need a positive interval.");
             Window = window;
             RetryInterval = retryInterval;
-            if (testTraceOnlyEffect && memory != null) throw new ArgumentException("An event has one effect.", nameof(memory));
+            if ((testTraceOnlyEffect ? 1 : 0) + (memory != null ? 1 : 0) + (message != null ? 1 : 0) > 1) throw new ArgumentException("An event has one effect.", nameof(memory));
+            if (memory?.Role != null && !roles.Contains(memory.Role)) throw new ArgumentException("The memory names an unknown role.", nameof(memory));
+            if (message != null && (!roles.Contains(message.SenderRole) || !roles.Contains(message.RecipientRole))) throw new ArgumentException("The message names an unknown role.", nameof(message));
             TestTraceOnlyEffect = testTraceOnlyEffect;
             Memory = memory;
+            Message = message;
         }
 
         public IReadOnlyList<EventParticipant> Participants => _participants;
@@ -216,6 +240,15 @@ namespace PastFuture.Domain.Scheduling
         /// </summary>
         public EventMemory Memory { get; }
 
+        /// <summary>The effect of a formal event that is news from one participant to another (ADR-648), or null.</summary>
+        public EventMessage Message { get; }
+
+        public EntityId ActorOf(string role)
+        {
+            foreach (var participant in _participants) if (participant.Role == role) return participant.Actor;
+            return EntityId.None;
+        }
+
         private IEnumerable<EventConditionDefinition> Concat()
         {
             foreach (var c in _preconditions) yield return c;
@@ -233,15 +266,42 @@ namespace PastFuture.Domain.Scheduling
     /// <summary>What the participants of an event remember of it (ADR-647). Immutable.</summary>
     public sealed class EventMemory
     {
-        public EventMemory(KnowledgeKey key, string value)
+        /// <param name="role">The only participant who remembers it (ADR-648), e.g. who called in vain; null for all of them.</param>
+        public EventMemory(KnowledgeKey key, string value, string role = null)
         {
-            if (!key.IsValid || string.IsNullOrEmpty(value)) throw new ArgumentException("A memory needs a key and a value.");
+            if (!key.IsValid || string.IsNullOrEmpty(value) || role == string.Empty) throw new ArgumentException("A memory needs a key and a value.");
+            Role = role;
             Key = key;
             Value = value;
         }
 
         public KnowledgeKey Key { get; }
         public string Value { get; }
+        public string Role { get; }
+    }
+
+    /// <summary>
+    /// What one participant writes to another when the event happens (ADR-648). The sender states it from its own situation; the
+    /// recipient knows it only after it has arrived and been read. Immutable.
+    /// </summary>
+    public sealed class EventMessage
+    {
+        public EventMessage(string senderRole, string recipientRole, KnowledgeKey key, string value, GameDuration delay)
+        {
+            if (string.IsNullOrEmpty(senderRole) || string.IsNullOrEmpty(recipientRole) || senderRole == recipientRole || !key.IsValid
+                || string.IsNullOrEmpty(value) || delay.Milliseconds <= 0) throw new ArgumentException("A message needs two people, words and time to arrive.");
+            SenderRole = senderRole;
+            RecipientRole = recipientRole;
+            Key = key;
+            Value = value;
+            Delay = delay;
+        }
+
+        public string SenderRole { get; }
+        public string RecipientRole { get; }
+        public KnowledgeKey Key { get; }
+        public string Value { get; }
+        public GameDuration Delay { get; }
     }
 
     /// <summary>One condition read during an evaluation. Immutable and saved with the event (ADR-599).</summary>

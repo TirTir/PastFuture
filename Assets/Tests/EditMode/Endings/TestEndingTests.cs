@@ -147,7 +147,8 @@ namespace PastFuture.Tests.EditMode.Endings
 
         [Test] public void Content_SchedulesOneGatedTestAccidentAtTheRuleTime_NotTheFormalEvt010()
         {
-            var accident = Loop.Definition.InitialEvents.Single(e => !e.EventType.StartsWith("EVT_")); // EVT_005 and EVT_007 are ADR-647
+            // EVT_005 to 008 and the calls between them are ADR-647 and ADR-648.
+            var accident = Loop.Definition.InitialEvents.Single(e => !e.EventType.StartsWith("EVT_") && !e.EventType.StartsWith("Main.Call."));
             Assert.That((accident.EventType, accident.Time), Is.EqualTo((TestAccidentService.EventType, LoopDefinition.ScheduledAccidentTime)));
             Assert.That(accident.Time, Is.EqualTo(Accident));
             Assert.That(accident.Conditions.Participants.Single().Actor, Is.EqualTo(Player));

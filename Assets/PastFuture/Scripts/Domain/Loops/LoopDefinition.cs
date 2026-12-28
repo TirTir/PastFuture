@@ -198,6 +198,16 @@ namespace PastFuture.Domain.Loops
                     foreach (var participant in initial.Conditions.Participants)
                         if (!IsActor(participant.Actor))
                             throw new ArgumentException($"Participant {participant} of {initial} is not an actor of the loop.", nameof(initialEvents));
+                    var message = initial.Conditions.Message;
+                    if (message != null && (!npcActors.Contains(initial.Conditions.ActorOf(message.SenderRole)) || !npcActors.Contains(initial.Conditions.ActorOf(message.RecipientRole))))
+                        throw new ArgumentException($"The message of {initial} must be between NPCs.", nameof(initialEvents));
+                    foreach (var condition in initial.Conditions.Preconditions) CheckNamedEvent(condition);
+                    foreach (var condition in initial.Conditions.CancelConditions) CheckNamedEvent(condition);
+                    void CheckNamedEvent(EventConditionDefinition condition)
+                    {
+                        if (condition.EventType != null && !Array.Exists(_initialEvents, e => e.EventType == condition.EventType && e.OccurrenceIdentity == ScheduledEventDefinition.InitialOccurrence))
+                            throw new ArgumentException($"Condition {condition} of {initial} names an event that is not in the loop.", nameof(initialEvents));
+                    }
                 }
             }
 

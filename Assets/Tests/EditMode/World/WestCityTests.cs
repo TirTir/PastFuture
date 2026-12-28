@@ -129,8 +129,8 @@ namespace PastFuture.Tests.EditMode.World
             var city = MainCityContent.Create();
             var regions = SliceRegions.Create().ToList();
             var formal = city.Sites.Where(s => !s.Id.StartsWith("Site.Test.")).ToList();
-            Assert.That(formal.Count, Is.EqualTo(45), "three of ADR-647, nine of ADR-643, fifteen of ADR-644, nine of ADR-645 and nine of ADR-646");
-            Assert.That(city.Sites.Count, Is.EqualTo(54));
+            Assert.That(formal.Count, Is.EqualTo(46), "one of ADR-648, three of ADR-647, nine of ADR-643, fifteen of ADR-644, nine of ADR-645 and nine of ADR-646");
+            Assert.That(city.Sites.Count, Is.EqualTo(55));
             foreach (var site in formal)
             {
                 var region = regions.Single(r => r.Id == SliceRegions.At(new WorldPosition((site.Min.X + site.Max.X) / 2, 0, (site.Min.Z + site.Max.Z) / 2)));

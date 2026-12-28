@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using PastFuture.Application.Simulation;
 using PastFuture.Domain.Causality;
+using PastFuture.Domain.Communication;
 using PastFuture.Domain.Entities;
 using PastFuture.Domain.Knowledge;
 using PastFuture.Domain.Scheduling;
@@ -13,7 +14,8 @@ namespace PastFuture.Application.Events
     /// <summary>
     /// Registers the condition gates of a loop's gated initial events (ADR-599) and, for test fixtures that ask for it,
     /// a handler whose only effect is the causal fact that the event was held. Formal events can also leave their participants the
-    /// memory of it (<see cref="EventMemory"/>, ADR-647). Created by <c>LoopRuntime</c> so that the
+    /// memory of it (<see cref="EventMemory"/>, ADR-647) or be a message between two of them, which the recipient reads once it has
+    /// arrived and it is able to (<see cref="EventMessage"/>, ADR-648). Created by <c>LoopRuntime</c> so that the
     /// prediction sandbox runs the same rules (DevelopmentRules 7.15).
     /// <para>
     /// Evaluation order (Handover 16-4 subset): read every condition; any Error → Faulted; any satisfied cancel
@@ -34,15 +36,20 @@ namespace PastFuture.Application.Events
             IReadOnlyDictionary<string, IGatedEventFinishEffect> finishEffects = null)
         {
             if (simulation == null) throw new ArgumentNullException(nameof(simulation));
+            var mail = new List<(EntityId Sender, EntityId Recipient)>();
             foreach (var definition in definitions ?? Array.Empty<ScheduledEventDefinition>())
             {
                 if (definition?.Conditions == null) continue;
                 IGatedEventFinishEffect finish = null;
                 finishEffects?.TryGetValue(definition.EventType, out finish);
                 simulation.RegisterEventGate(definition.EventType, new Gate(definition.Conditions, finish));
-                if (definition.Conditions.TestTraceOnlyEffect || definition.Conditions.Memory != null)
+                if (definition.Conditions.TestTraceOnlyEffect || definition.Conditions.Memory != null || definition.Conditions.Message != null)
                     simulation.RegisterEventHandler(definition.EventType, new HeldHandler(definition.Conditions));
+                var message = definition.Conditions.Message;
+                if (message != null) mail.Add((definition.Conditions.ActorOf(message.SenderRole), definition.Conditions.ActorOf(message.RecipientRole)));
             }
+
+            if (mail.Count > 0) simulation.RegisterStateReactionWork(new MailReading(mail));
         }
 
         /// <summary>The trace occurrence of one outcome of one event occurrence.</summary>
@@ -175,10 +182,47 @@ namespace PastFuture.Application.Events
                 context.Change.Add(CausalTraceOperations.Record(Occurrence(context.Event, "held"), TraceRule, "EventHeld",
                     participants[0].Actor, related, SourceKey(context.Event), context.ExecutionSequence,
                     Parents(context.World, waitedFor, context.Now, context.ExecutionSequence)));
+                var message = _policy.Message;
+                if (message != null)
+                    context.Change.Add(CommunicationOperations.SendNews(_policy.ActorOf(message.SenderRole), _policy.ActorOf(message.RecipientRole),
+                        message.Key, message.Value, message.Delay, Occurrence(context.Event, "held")));
                 if (_policy.Memory == null) return;
                 var actors = new List<EntityId>();
-                foreach (var participant in participants) actors.Add(participant.Actor);
+                foreach (var participant in participants) if (_policy.Memory.Role == null || participant.Role == _policy.Memory.Role) actors.Add(participant.Actor);
                 context.Change.Add(ClaimOperations.RememberEvent(actors, _policy.Memory.Key, _policy.Memory.Value, Occurrence(context.Event, "held")));
+            }
+        }
+
+        /// <summary>The recipient of an event's message reads what has arrived from that sender, when alive and able (ADR-648).</summary>
+        private sealed class MailReading : IStateReactionWork
+        {
+            private readonly List<(EntityId Sender, EntityId Recipient)> _mail;
+
+            public MailReading(List<(EntityId Sender, EntityId Recipient)> mail) => _mail = mail;
+
+            public string Name => "Events.MailReading";
+
+            public bool HasWork(RuntimeWorldState world, GameTime time) => Unread(world).Count > 0;
+
+            public void React(StateReactionContext context)
+            {
+                var change = context.BeginChange();
+                foreach (var (reader, message) in Unread(context.World)) change.Add(CommunicationOperations.Read(reader, message));
+                var result = context.Commit(change.Build());
+                if (!result.IsCommitted) throw new InvalidOperationException($"Mail reading failed: {result}.");
+            }
+
+            private List<(EntityId Reader, long Message)> Unread(RuntimeWorldState world)
+            {
+                var unread = new List<(EntityId, long)>();
+                foreach (var (sender, recipient) in _mail)
+                {
+                    if (world.Health.IsDead(recipient) || world.Health.IsIncapacitated(recipient)) continue;
+                    foreach (var message in world.Communication.ForObserver(recipient).Messages)
+                        if (message.Sender == sender && message.Status == MessageStatus.Delivered) unread.Add((recipient, message.Id));
+                }
+
+                return unread;
             }
         }
     }

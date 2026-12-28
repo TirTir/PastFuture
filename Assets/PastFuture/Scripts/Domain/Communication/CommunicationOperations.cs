@@ -11,6 +11,13 @@ namespace PastFuture.Domain.Communication
     public static class CommunicationOperations
     {
         public static WorldOperation Send(EntityId sender, EntityId recipient, long claim, GameDuration delay, long replyToMessageId = 0) => new SendOperation(sender, recipient, claim, delay, replyToMessageId);
+
+        /// <summary>
+        /// The sender notes something about its own situation now (<see cref="ClaimOperations.RememberEvent"/>) and sends exactly
+        /// that, as one change (ADR-648).
+        /// </summary>
+        public static WorldOperation SendNews(EntityId sender, EntityId recipient, KnowledgeKey key, string value, GameDuration delay, string occurrence) =>
+            new SendNewsOperation(sender, recipient, key, value, delay, occurrence);
         public static WorldOperation Deliver(long message) => new DeliverOperation(message);
         public static WorldOperation Read(EntityId reader, long message) => new ReadOperation(reader, message);
 
@@ -38,6 +45,21 @@ namespace PastFuture.Domain.Communication
                 context.RecordUndo(() => world.Communication.Remove(id));
                 context.Emit(WorldEventType.MessageSent, _sender, _recipient);
                 return WorldRuleViolation.None;
+            }
+        }
+
+        private sealed class SendNewsOperation : WorldOperation
+        {
+            private readonly EntityId _sender, _recipient;
+            private readonly WorldOperation _remember;
+            private readonly GameDuration _delay;
+            public SendNewsOperation(EntityId sender, EntityId recipient, KnowledgeKey key, string value, GameDuration delay, string occurrence)
+            { _sender = sender; _recipient = recipient; _delay = delay; _remember = ClaimOperations.RememberEvent(new[] { sender }, key, value, occurrence); }
+            internal override WorldRuleViolation Apply(RuntimeWorldState world, WorldOperationContext context)
+            {
+                var claim = world.KnowledgeSources.NextClaimId;
+                var violation = _remember.Apply(world, context);
+                return violation != WorldRuleViolation.None ? violation : Send(_sender, _recipient, claim, _delay).Apply(world, context);
             }
         }
 

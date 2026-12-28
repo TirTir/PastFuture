@@ -147,10 +147,10 @@ namespace PastFuture.Tests.EditMode.World
             var city = MainCityContent.Create();
             bool New(string id) => id.StartsWith("Site.Medical.") || id.StartsWith("Site.Estate.") || id.StartsWith("Site.Mountain.") || id.StartsWith("Site.Outskirts.") || id == OuterCityContent.QuayStreetSite || id == OuterCityContent.ShippingSite;
             var sites = city.Sites.Where(s => !New(s.Id)).ToList();
-            Assert.That(sites.Count, Is.EqualTo(35), "two of them of ADR-647");
+            Assert.That(sites.Count, Is.EqualTo(36), "two of them of ADR-647, one of ADR-648");
             var districts = city.Districts.Select(d => sites.Any(s => s.District == d.Id) ? d : new DistrictDefinition(d.Id, d.Number, d.Name, d.EnglishName, DistrictAuthoring.Unauthored));
             var before = new CityDefinition(city.WorldId, districts, sites, city.Portals.Where(p => sites.Count(s => p.Joins(s.Id)) == 2));
-            var others = MainScenarioContent.CreateSessionDefinition().Loop.Npcs.Where(n => !People.Contains(n.Actor) && n.Actor != OuterCityContent.BaekTaesan && n.Actor != FormalMeetingsContent.HanJaewook && n.Actor != FormalMeetingsContent.Reporter && n.Actor != OuterCityContent.BaekDohyeon).ToList();
+            var others = MainScenarioContent.CreateSessionDefinition().Loop.Npcs.Where(n => !People.Contains(n.Actor) && n.Actor != OuterCityContent.BaekTaesan && n.Actor != FormalMeetingsContent.HanJaewook && n.Actor != FormalMeetingsContent.Reporter && n.Actor != FormalContactsContent.YoonHaewon && n.Actor != OuterCityContent.BaekDohyeon).ToList();
             Assert.That(others.Count, Is.EqualTo(13));
             foreach (var npc in others)
             {
@@ -173,7 +173,7 @@ namespace PastFuture.Tests.EditMode.World
             Assert.That(People, Is.EqualTo(new[] { MainScenarioCast.BaekJeongheon.Entity, MainScenarioCast.BaekSeojin.Entity }));
             var loop = MainScenarioContent.CreateSessionDefinition().Loop;
             Assert.That(loop.InitialActors.Skip(13).Take(2), Is.EqualTo(People));
-            foreach (var later in new[] { MainScenarioCast.YoonHaewon, MainScenarioCast.ParkJinsu })
+            foreach (var later in new[] { MainScenarioCast.ParkJinsu })
                 Assert.That(loop.InitialActors, Has.None.EqualTo(later.Entity), later.ContentId);
             var npcs = loop.Npcs.Where(n => People.Contains(n.Actor)).ToList();
             Assert.That(npcs.Count, Is.EqualTo(2));

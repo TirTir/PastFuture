@@ -67,7 +67,7 @@ namespace PastFuture.Tests.EditMode.Abilities
             }
 
             // ADR-605: plus the test-mystery resident, investigator and documents (TestFixture ids), which are not choices either.
-            Assert.That(_loop.World.Entities.Count, Is.EqualTo(46), "The protagonist, the two people of ADR-647, the two people of ADR-646, the two people of ADR-645, the four people of ADR-643, the three keepers and three shops of ADR-644, nine objects, the phone and travel notebook (ADR-642), five test-mystery, three test-shop, six test-device, two test-shed (keeper, facility), one test-police (officer) and one test-bus fixtures; the bed is not a choice.");
+            Assert.That(_loop.World.Entities.Count, Is.EqualTo(47), "The protagonist, the person of ADR-648, the two people of ADR-647, the two people of ADR-646, the two people of ADR-645, the four people of ADR-643, the three keepers and three shops of ADR-644, nine objects, the phone and travel notebook (ADR-642), five test-mystery, three test-shop, six test-device, two test-shed (keeper, facility), one test-police (officer) and one test-bus fixtures; the bed is not a choice.");
             Assert.That(store.Options.Any(o => EntityIdRanges.Classify(o.SelectionItem) == EntityIdRange.TestFixture), Is.False);
             Assert.That(store.Selected.IsValid, Is.False);
         }
@@ -154,8 +154,8 @@ namespace PastFuture.Tests.EditMode.Abilities
         [Test]
         public void Choice_IsOnlyForTheSelector_AndOnlyAnOfferedObject()
         {
-            var stranger = new EntityId(2);
-            Assert.That(_loop.Simulation.Commit(_loop.Simulation.BeginChange().Add(EntityOperations.Register(stranger, EntityKind.Actor)).Build()).IsCommitted, Is.True);
+            var stranger = new EntityId(2); // NPC_002, an actor of this loop since ADR-648
+            Assert.That(_loop.Definition.InitialActors, Has.Member(stranger));
 
             var byStranger = _loop.Abilities.Select(stranger, Monitor);
             var notAnObject = _loop.Abilities.Select(Player, new EntityId(110));

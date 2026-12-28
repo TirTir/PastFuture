@@ -17,8 +17,8 @@ namespace PastFuture.Application.Content
     /// <para>
     /// Fixed EntityIds (ContentFixed range, 2026-12-05 user decision): the protagonist is 1, the start-room objects of
     /// AB_001~009 are 101~109. Ability IDs, objects and names are GDD 5.1; the bed is not a choice. NPC_002~016 are 2~16
-    /// (2026-12-08 user decision, ADR-599, <see cref="MainScenarioCast"/>); 8, 12, 13 and 14 are actors since version 27 10, 15 and 16 since version 28, 3 and 6 since version 29, 5 and 11 since version 30, 7 since version 31 with the reporter 301, the others are only reserved.
-    /// Initial events: the test accident (version 7), EVT_005 and EVT_007; EVT_003 and EVT_004 are appointments (EVT_001 is the lifecycle; the other rows are unauthored in
+    /// (2026-12-08 user decision, ADR-599, <see cref="MainScenarioCast"/>); 8, 12, 13 and 14 are actors since version 27 10, 15 and 16 since version 28, 3 and 6 since version 29, 5 and 11 since version 30, 7 since version 31 with the reporter 301, 2 since version 32, the others are only reserved.
+    /// Initial events: the test accident (version 7), EVT_005~008 with four calls; EVT_003 and EVT_004 are appointments (EVT_001 is the lifecycle; the other rows are unauthored in
     /// <see cref="MainScenarioEvents"/>, not scheduled, see <see cref="ScheduledEventDefinition"/>).
     /// </para>
     /// <para>
@@ -37,6 +37,7 @@ namespace PastFuture.Application.Content
     /// Version 24 (ADR-633) adds the test holding cell west of the square, the arrest of a named and seen trespasser, its fine and release.
     /// Version 23 (ADR-632) adds trespass in the shed, its keeper's report and a test officer 900602 who goes to look (TestFixture).
     /// Version 22 (ADR-631) opens the shed's business account and the keeper's wallet and pays the keeper a daily wage (TestFixture).
+    /// Version 32 (ADR-648) adds 2, EVT_006 and EVT_008 and calls that are not answered.
     /// Version 31 (ADR-647) adds the first formal events, EVT_003, 004, 005 and 007, and the days of 7 and a reporter.
     /// Version 30 (ADR-646) adds the street east of the harbor stop, the mountains, the outskirts and the days of 5 and 11.
     /// Version 29 (ADR-645) adds the medical and estate districts, the road to them and the days of 3 and 6.
@@ -64,7 +65,7 @@ namespace PastFuture.Application.Content
         public const string ScenarioId = "PastFuture.Main";
         public const string LoopDefinitionId = "Loop.Main";
 
-        public static readonly ContentVersion Version = new ContentVersion(ScenarioId, 31);
+        public static readonly ContentVersion Version = new ContentVersion(ScenarioId, 32);
 
         public static readonly EntityId Protagonist = new EntityId(1);
 
@@ -72,18 +73,19 @@ namespace PastFuture.Application.Content
             new SessionDefinition(
                 Version,
                 new LoopDefinition(LoopDefinitionId, Protagonist, AbilitySelectionPolicy.ChooseOne, CreateAbilities(), CreateInitialEvents(),
-                    new[] { TestMysteryContent.Resident, TestShopContent.Keeper, TestShopContent.Passerby, TestMysteryContent.Investigator, HarborShedContent.Keeper, HarborPoliceContent.Officer, WestCityContent.KangTaeseok, WestCityContent.LeeJunho, WestCityContent.KimSuyeon, WestCityContent.OhMinjae, OldTownCoastContent.JeongMisuk, OldTownCoastContent.ChoiEunju, OldTownCoastContent.JangHyeonwoo, MedicalEstateContent.BaekJeongheon, MedicalEstateContent.BaekSeojin, OuterCityContent.BaekTaesan, OuterCityContent.BaekDohyeon, FormalMeetingsContent.HanJaewook, FormalMeetingsContent.Reporter },
+                    new[] { TestMysteryContent.Resident, TestShopContent.Keeper, TestShopContent.Passerby, TestMysteryContent.Investigator, HarborShedContent.Keeper, HarborPoliceContent.Officer, WestCityContent.KangTaeseok, WestCityContent.LeeJunho, WestCityContent.KimSuyeon, WestCityContent.OhMinjae, OldTownCoastContent.JeongMisuk, OldTownCoastContent.ChoiEunju, OldTownCoastContent.JangHyeonwoo, MedicalEstateContent.BaekJeongheon, MedicalEstateContent.BaekSeojin, OuterCityContent.BaekTaesan, OuterCityContent.BaekDohyeon, FormalMeetingsContent.HanJaewook, FormalMeetingsContent.Reporter, FormalContactsContent.YoonHaewon },
                     CreateRoutines(TestMysteryContent.CreateRoutine(), TestShopContent.CreateKeeperRoutine(), TestShopContent.CreatePasserbyRoutine(), TestMysteryContent.CreateInvestigatorRoutine(), HarborShedContent.CreateKeeperRoutine(), HarborPoliceContent.CreateOfficerRoutine()),
                     playerStart:PlayerPose.At(new WorldPosition(0,0.05f,-0.6f)), spatialItems:CreateSpatialItems(),
                     investigation:TestMysteryContent.CreateInvestigation(StartRoomRecordsContent.CreateDocuments(Protagonist)), commerce:TestShopContent.CreateCommerce(), devices:TestDeviceContent.Create(), city:MainCityContent.Create(),
                     facilities:CreateFacilities(), npcPace:MainCityContent.NpcPace, economy:CreateEconomy(), crime:HarborPoliceContent.Create(), transit:HarborBusContent.Create(),
                     appointments:FormalMeetingsContent.CreateAppointments(), initialClaims:FormalMeetingsContent.CreateInitialClaims()));
 
-        /// <summary>The test accident (ADR-607) and the formal events that are authored as events (ADR-647).</summary>
+        /// <summary>The test accident (ADR-607) and the formal events that are authored as events (ADR-647, ADR-648).</summary>
         private static ScheduledEventDefinition[] CreateInitialEvents()
         {
             var all = new System.Collections.Generic.List<ScheduledEventDefinition> { TestAccidentContent.Create(Protagonist) };
             all.AddRange(FormalMeetingsContent.CreateEvents());
+            all.AddRange(FormalContactsContent.CreateEvents());
             return all.ToArray();
         }
 
@@ -112,6 +114,7 @@ namespace PastFuture.Application.Content
             all.AddRange(MedicalEstateContent.CreateRoutines());
             all.AddRange(OuterCityContent.CreateRoutines());
             all.AddRange(FormalMeetingsContent.CreateRoutines());
+            all.AddRange(FormalContactsContent.CreateRoutines());
             return all.ToArray();
         }
 

@@ -61,6 +61,7 @@
     <Compile Include="../../../Assets/Tests/EditMode/Investigation/InvestigationBoardTests.cs" Link="InvestigationBoardTests.cs" />
     <Compile Include="../../../Assets/Tests/EditMode/Loops/VerticalSliceTests.cs" Link="VerticalSliceTests.cs" />
     <Compile Include="../../../Assets/Tests/EditMode/Events/FormalMeetingsTests.cs" Link="FormalMeetingsTests.cs" />
+    <Compile Include="../../../Assets/Tests/EditMode/Events/FormalContactsTests.cs" Link="FormalContactsTests.cs" />
     <Compile Include="../../../Assets/Tests/EditMode/World/CityLocationTests.cs" Link="CityLocationTests.cs" />
     <Compile Include="../../../Assets/Tests/EditMode/World/WalkingRouteTests.cs" Link="WalkingRouteTests.cs" />
     <ProjectReference Include="../PastFuture.Domain.Headless/PastFuture.Domain.Headless.csproj" />
