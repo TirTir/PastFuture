@@ -722,6 +722,13 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 두 인물이 같은 시각에 같은 문으로 들어가지 않게 도착을 몇 분 벌린다.
 - 일과·장소의 이름에는 겉으로 보이는 활동만 쓴다. 인물의 비밀이나 정답을 데이터 이름에도 적지 않는다.
 
+## 7.63 정식 사건의 연락과 숨은 인물 (ADR-648)
+
+- 인물이 다른 인물에게 보내는 소식은 `EventMessage`로 만든다. 받는 사람은 읽은 뒤에만 안다. 주인공에게 보내는 메시지는 만들지 않는다.
+- 받지 않은 전화는 메시지로 만들지 않는다. `EventMemory`의 역할로 건 사람에게만 기억을 남긴다.
+- 연락이 닿는지는 `EventConditionDefinition.Unreachable`로 계산한다. 따로 저장하거나 표시하지 않는다.
+- 숨은 인물은 투시(10 m, 두께 0.5 m)로도 보이지 않는 자리에 둔다. 닫힌 건물이라도 벽이 얇으면 윤곽이 보인다. 실제 장면에서 PlayMode로 확인한다.
+
 ## 8. Windows 빌드 (ADR-571)
 
 - Mac에서는 Windows **Mono** Development Build만 만든다. Windows IL2CPP는 Windows 호스트가 필요하다.
