@@ -18,7 +18,7 @@ namespace PastFuture.Domain.Investigation
         public DocumentDefinition(string evidenceId, string name, EntityId item, ItemMass mass, EntityId author, KnowledgeKey key, string text, long writtenAt,
             string itemName = null, bool canBeSubmitted = true)
         {
-            if (string.IsNullOrEmpty(evidenceId) || string.IsNullOrEmpty(name) || !item.IsValid || !author.IsValid || item == author
+            if (string.IsNullOrEmpty(evidenceId) || string.IsNullOrEmpty(name) || !item.IsValid || item == author
                 || !key.IsValid || string.IsNullOrEmpty(text) || writtenAt > 0)
                 throw new ArgumentException("Invalid document definition.");
             EvidenceId = evidenceId; Name = name; Item = item; Mass = mass; Author = author; Key = key; Text = text; WrittenAt = writtenAt;
@@ -33,7 +33,12 @@ namespace PastFuture.Domain.Investigation
         public string ItemName { get; }
         public EntityId Item { get; }
         public ItemMass Mass { get; }
+
+        /// <summary>Who wrote it; None when nobody knows (ADR-650).</summary>
         public EntityId Author { get; }
+
+        /// <summary>The speaker of its claim: the writer, or the document itself when that is not known.</summary>
+        public EntityId Source => Author.IsValid ? Author : Item;
         public KnowledgeKey Key { get; }
         public string Text { get; }
 
@@ -205,7 +210,7 @@ namespace PastFuture.Domain.Investigation
             {
                 // The assessor gives no testimony of its own, and the case must be provable with the authored documents (ADR-619).
                 var authors = new HashSet<EntityId>();
-                foreach (var d in docs) if (@case.Contradicts(d.Item)) authors.Add(d.Author);
+                foreach (var d in docs) if (@case.Contradicts(d.Item)) authors.Add(d.Source);
                 foreach (var item in @case.Contradicting) if (!docs.Exists(d => d.Item == item && d.CanBeSubmitted)) throw new ArgumentException("A case names an unknown document.");
                 foreach (var key in @case.ContradictingRecords) if (!keys.Add(key)) throw new ArgumentException("A record needs its own key.");
                 if (!talks.Exists(t => t.Npc == @case.Witness && !t.IsHearsay) || npcs.Contains(@case.Assessor) || !keys.Add(@case.VerdictKey) || authors.Count < @case.RequiredSources)

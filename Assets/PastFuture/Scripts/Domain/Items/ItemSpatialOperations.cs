@@ -24,7 +24,7 @@ namespace PastFuture.Domain.Items
             internal override WorldRuleViolation Apply(RuntimeWorldState w, WorldOperationContext c)
             {
                 w.Items.TryGetSpatial(_item,out var previous);
-                if(_pose==null || !w.Items.TryGetPlacement(_item,out var placement) || w.FallingHazards.TryGet(_item,out _))return WorldRuleViolation.InvalidItemSpatial;
+                if(_pose==null || !w.Items.TryGetPlacement(_item,out var placement) || placement.Kind==ItemPlacementKind.Destroyed || w.FallingHazards.TryGet(_item,out _))return WorldRuleViolation.InvalidItemSpatial;
                 if(_initialize)
                 {
                     if(previous!=null || c.Time!=GameTime.Start || placement.Kind!=ItemPlacementKind.InWorld)return WorldRuleViolation.InvalidItemSpatial;

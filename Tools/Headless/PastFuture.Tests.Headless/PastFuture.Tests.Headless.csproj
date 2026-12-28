@@ -63,6 +63,7 @@
     <Compile Include="../../../Assets/Tests/EditMode/Events/FormalMeetingsTests.cs" Link="FormalMeetingsTests.cs" />
     <Compile Include="../../../Assets/Tests/EditMode/Events/FormalContactsTests.cs" Link="FormalContactsTests.cs" />
     <Compile Include="../../../Assets/Tests/EditMode/Events/FormalAccidentTests.cs" Link="FormalAccidentTests.cs" />
+    <Compile Include="../../../Assets/Tests/EditMode/Events/FormalRecordsTests.cs" Link="FormalRecordsTests.cs" />
     <Compile Include="../../../Assets/Tests/EditMode/Endings/TestAccidentLoop.cs" Link="TestAccidentLoop.cs" />
     <Compile Include="../../../Assets/Tests/EditMode/World/CityLocationTests.cs" Link="CityLocationTests.cs" />
     <Compile Include="../../../Assets/Tests/EditMode/World/WalkingRouteTests.cs" Link="WalkingRouteTests.cs" />

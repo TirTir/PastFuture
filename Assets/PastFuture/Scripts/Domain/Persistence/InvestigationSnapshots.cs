@@ -123,7 +123,7 @@ namespace PastFuture.Domain.Persistence
             {
                 if (!world.Entities.TryGetKind(d.Item, out var kind) || kind != EntityKind.Item || !claims.Add(d.Claim)
                     || !world.KnowledgeSources.TryGetClaim(d.Claim, out var claim) || claim.Scope != KnowledgeTemporalScope.Historical
-                    || claim.ObservationId != 0 || claim.ParentId != 0 || !world.Entities.TryGetKind(claim.Speaker, out var speaker) || speaker != EntityKind.Actor)
+                    || claim.ObservationId != 0 || claim.ParentId != 0 || (claim.Speaker != d.Item && (!world.Entities.TryGetKind(claim.Speaker, out var speaker) || speaker != EntityKind.Actor)))
                     errors.Add($"Document {d.Item} has no matching item or historical claim.");
             }
             foreach (var t in store.Testimonies)
@@ -175,6 +175,10 @@ namespace PastFuture.Domain.Persistence
                 if (world.Items.TryGetPlacement(item, out var kept) && kept.Kind == ItemPlacementKind.SubmittedTo && !submitted.Contains(item))
                     errors.Add($"{item} was handed over without a submission.");
         }
+
+        /// <summary>The claim of a document whose writer nobody knows: the document itself is its source (ADR-650).</summary>
+        internal static bool IsUnsigned(RuntimeWorldState world, ClaimRecord claim) =>
+            world.Investigation.TryGetDocument(claim.Id, out var document) && document.Item == claim.Speaker;
 
         private static bool AliveAt(RuntimeWorldState world, EntityId actor, GameTime time) =>
             !world.Health.TryGetDeath(actor, out var death) || death.Time >= time;

@@ -13,6 +13,9 @@ namespace PastFuture.Domain.Items
 
         /// <summary>Handed over to an actor who keeps it (ADR-619). Not in the world and not in anyone's hand.</summary>
         SubmittedTo = 3,
+
+        /// <summary>It no longer exists in this loop (ADR-650). Nobody has it, and it never comes back before the next loop.</summary>
+        Destroyed = 4,
     }
 
     /// <summary>
@@ -28,6 +31,8 @@ namespace PastFuture.Domain.Items
         }
 
         public static ItemPlacement InWorld => new ItemPlacement(ItemPlacementKind.InWorld, EntityId.None);
+
+        public static ItemPlacement Destroyed => new ItemPlacement(ItemPlacementKind.Destroyed, EntityId.None);
 
         public ItemPlacementKind Kind { get; }
 
@@ -60,6 +65,6 @@ namespace PastFuture.Domain.Items
 
         public override int GetHashCode() => ((int)Kind * 397) ^ Holder.GetHashCode();
 
-        public override string ToString() => Kind == ItemPlacementKind.InWorld ? "InWorld" : $"{Kind}({Holder})";
+        public override string ToString() => Holder.IsValid ? $"{Kind}({Holder})" : Kind.ToString();
     }
 }

@@ -64,6 +64,7 @@ namespace PastFuture.Application.Items
         public CommandSubmission Observe(ItemSpatialObservation o,IEntityPresentationRegistry registry)
         {
             var rejection=Validate(o,registry,false);
+            if(rejection==CommandRejection.None&&o.Placement.Kind==ItemPlacementKind.Destroyed)rejection=CommandRejection.InvalidPayload;
             if(rejection==CommandRejection.None&&o.Sequence<=_received[o.Source.EntityId])rejection=CommandRejection.InvalidPayload;
             if(rejection!=CommandRejection.None)return new CommandSubmission(CommandSubmissionStatus.Rejected,CommandId.None,rejection);
             var item=o.Source.EntityId;
@@ -103,7 +104,8 @@ namespace PastFuture.Application.Items
                 var commands=new List<CommandId>();
                 foreach(var p in new List<Provider>(_providers.Values))
                 {
-                    if(!p.Registry.IsCurrent(p.Binding)){Unregister(p.Binding,p.Registry);continue;}
+                    // The view of a destroyed item is removed at the next step (ADR-650); it has no place to record any more.
+                    if(!p.Registry.IsCurrent(p.Binding)||Placement(p.Binding.EntityId).Kind==ItemPlacementKind.Destroyed){Unregister(p.Binding,p.Registry);continue;}
                     var result=Observe(new ItemSpatialObservation(Context,p.Binding,IssueSequence(p.Binding.EntityId),Placement(p.Binding.EntityId),p.Capture()),p.Registry);
                     if(!result.IsAccepted)throw new SnapshotException("Item checkpoint rejected: "+result);
                     commands.Add(result.Id);

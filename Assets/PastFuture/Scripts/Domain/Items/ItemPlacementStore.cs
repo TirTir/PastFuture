@@ -68,6 +68,18 @@ namespace PastFuture.Domain.Items
             return held;
         }
 
+        /// <summary>What no longer exists in this loop (ADR-650), sorted by ID.</summary>
+        public IReadOnlyList<EntityId> DestroyedItems
+        {
+            get
+            {
+                var gone = new List<EntityId>();
+                foreach (var pair in _placements) if (pair.Value.Kind == ItemPlacementKind.Destroyed) gone.Add(pair.Key);
+                gone.Sort();
+                return gone.AsReadOnly();
+            }
+        }
+
         internal int CountHeldBy(EntityId actor)
         {
             var count = 0;

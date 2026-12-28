@@ -98,7 +98,7 @@ namespace PastFuture.Domain.Persistence
             }
             foreach (var c in sources.Claims)
             {
-                if (c.Id >= sources.NextClaimId || (!Actor(c.Speaker) && !DeviceSnapshots.IsCopy(world, c)) || c.AssertedAt > world.LastCommitTime) errors.Add($"Invalid claim {c.Id}.");
+                if (c.Id >= sources.NextClaimId || (!Actor(c.Speaker) && !DeviceSnapshots.IsCopy(world, c) && !InvestigationSnapshots.IsUnsigned(world, c)) || c.AssertedAt > world.LastCommitTime) errors.Add($"Invalid claim {c.Id}.");
                 if (!sources.TryGetClaim(c.RootId, out var root) || root.ParentId != 0 || root.RootId != root.Id) errors.Add($"Missing root of claim {c.Id}.");
                 if (c.ObservationId > 0 && (!sources.TryGetObservation(c.ObservationId, out var o) || !Matches(o, c))) errors.Add($"Invalid observation source of claim {c.Id}.");
                 if (c.ParentId > 0)

@@ -12,8 +12,8 @@ namespace PastFuture.Application.Content
     /// <para>
     /// GDD 9.2 gives 백정헌 a Day 1 and a Day 2; Day 3~7 are provisional. The source does not say where the two meet on Day 1 at
     /// 17:00 or in which district 백서진 lives. What happens there (EVT_005,
-    /// EVT_007) is in <see cref="FormalMeetingsContent"/> (ADR-647). Activities are named by what anybody could see. The hospital, the archive, the mansion and the homes are
-    /// closed outsides.
+    /// EVT_007) is in <see cref="FormalMeetingsContent"/> (ADR-647). Activities are named by what anybody could see. The hospital, the mansion and the homes are
+    /// closed outsides; one room of the archive is open and he goes there on Day 2 (ADR-650, <see cref="FormalRecordsContent"/>).
     /// </para>
     /// </summary>
     public static class MedicalEstateContent
@@ -36,6 +36,7 @@ namespace PastFuture.Application.Content
             Site(MedicalEntrySite, medical, -326, -5, -318, 3),
             Site(MedicalStreetSite, medical, -326, 3, -318, 70),
             Site(FoundationSite, medical, -318, 13, -304, 27),
+            FormalRecordsContent.CreateSite(medical),
             Site(RoadSite, estate, -480, -11, -314, -5),
             Site(EntrySite, estate, -497, -11, -480, -5),
             Site(StreetSite, estate, -505, -92, -497, 22),
@@ -51,6 +52,7 @@ namespace PastFuture.Application.Content
             Portal(MedicalFork, RoadSite, MedicalEntrySite, -322, -6.5f),
             Portal(MedicalMiddle, MedicalEntrySite, MedicalStreetSite, -322, 3),
             Portal(FoundationDoor, MedicalStreetSite, FoundationSite, -319, 20),
+            FormalRecordsContent.CreatePortal(),
             Portal(EstateEntrance, RoadSite, EntrySite, -480, -8),
             Portal(StreetCorner, EntrySite, StreetSite, -497, -8),
             Portal(WildlifeDoor, StreetSite, WildlifeSite, -498, -40),
@@ -68,7 +70,12 @@ namespace PastFuture.Application.Content
                 {
                     // Home at 17:00 on Day 1; at home until 09:00 on Day 2.
                     [1] = new[] { new NpcStay("Foundation.Work", FoundationPost, Minute(9, 0), Minute(16, 4)) },
-                    [2] = new[] { new NpcStay("Foundation.Work", FoundationPost, Minute(9, 56), Minute(18, 0)) },
+                    [2] = new[]
+                    {
+                        new NpcStay("Foundation.Work", FoundationPost, Minute(9, 56), Minute(15, 45)),
+                        new NpcStay("Archive.Visit", FormalRecordsContent.ArchivePost, Minute(15, 57), Minute(16, 5)),
+                        new NpcStay("Foundation.Work", FoundationPost, Minute(16, 17), Minute(18, 0)),
+                    },
                 }),
             new NpcDailyLife("Life.BaekSeojin", BaekSeojin, "Home", SeojinHome, 1, 7,
                 new[] { new NpcStay("Wildlife.Work", WildlifePost, Minute(9, 0), Minute(18, 0)) },

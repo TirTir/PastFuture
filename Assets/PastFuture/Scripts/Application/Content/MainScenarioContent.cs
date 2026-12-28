@@ -18,7 +18,7 @@ namespace PastFuture.Application.Content
     /// Fixed EntityIds (ContentFixed range, 2026-12-05 user decision): the protagonist is 1, the start-room objects of
     /// AB_001~009 are 101~109. Ability IDs, objects and names are GDD 5.1; the bed is not a choice. NPC_002~016 are 2~16
     /// (2026-12-08 user decision, ADR-599, <see cref="MainScenarioCast"/>); 8, 12, 13 and 14 are actors since version 27 10, 15 and 16 since version 28, 3 and 6 since version 29, 5 and 11 since version 30, 7 since version 31 with the reporter 301, 2 since version 32, the others are only reserved.
-    /// Initial events: EVT_005~008 with four calls, the departure of a car and EVT_010; EVT_003 and EVT_004 are appointments (EVT_001 is the lifecycle; the other rows are unauthored in
+    /// Initial events: EVT_005~009 with four calls, the departure of a car and EVT_010; EVT_003 and EVT_004 are appointments (EVT_001 is the lifecycle; the other rows are unauthored in
     /// <see cref="MainScenarioEvents"/>, not scheduled, see <see cref="ScheduledEventDefinition"/>).
     /// </para>
     /// <para>
@@ -37,6 +37,7 @@ namespace PastFuture.Application.Content
     /// Version 24 (ADR-633) adds the test holding cell west of the square, the arrest of a named and seen trespasser, its fine and release.
     /// Version 23 (ADR-632) adds trespass in the shed, its keeper's report and a test officer 900602 who goes to look (TestFixture).
     /// Version 22 (ADR-631) opens the shed's business account and the keeper's wallet and pays the keeper a daily wage (TestFixture).
+    /// Version 34 (ADR-650) opens a room of the archive with E_010, puts E_023 (112, 113) in the foundation and adds EVT_009, which destroys E_010.
     /// Version 33 (ADR-649) adds 9, a car on the avenue of 01 and EVT_010 with END_001, and takes the test accident of version 7 out.
     /// Version 32 (ADR-648) adds 2, EVT_006 and EVT_008 and calls that are not answered.
     /// Version 31 (ADR-647) adds the first formal events, EVT_003, 004, 005 and 007, and the days of 7 and a reporter.
@@ -66,7 +67,7 @@ namespace PastFuture.Application.Content
         public const string ScenarioId = "PastFuture.Main";
         public const string LoopDefinitionId = "Loop.Main";
 
-        public static readonly ContentVersion Version = new ContentVersion(ScenarioId, 33);
+        public static readonly ContentVersion Version = new ContentVersion(ScenarioId, 34);
 
         public static readonly EntityId Protagonist = new EntityId(1);
 
@@ -79,17 +80,26 @@ namespace PastFuture.Application.Content
                     new[] { TestMysteryContent.Resident, TestShopContent.Keeper, TestShopContent.Passerby, TestMysteryContent.Investigator, HarborShedContent.Keeper, HarborPoliceContent.Officer, WestCityContent.KangTaeseok, WestCityContent.LeeJunho, WestCityContent.KimSuyeon, WestCityContent.OhMinjae, OldTownCoastContent.JeongMisuk, OldTownCoastContent.ChoiEunju, OldTownCoastContent.JangHyeonwoo, MedicalEstateContent.BaekJeongheon, MedicalEstateContent.BaekSeojin, OuterCityContent.BaekTaesan, OuterCityContent.BaekDohyeon, FormalMeetingsContent.HanJaewook, FormalMeetingsContent.Reporter, FormalContactsContent.YoonHaewon, FormalAccidentContent.ParkJinsu },
                     CreateRoutines(TestMysteryContent.CreateRoutine(), TestShopContent.CreateKeeperRoutine(), TestShopContent.CreatePasserbyRoutine(), TestMysteryContent.CreateInvestigatorRoutine(), HarborShedContent.CreateKeeperRoutine(), HarborPoliceContent.CreateOfficerRoutine()),
                     playerStart:PlayerPose.At(new WorldPosition(0,0.05f,-0.6f)), spatialItems:CreateSpatialItems(),
-                    investigation:TestMysteryContent.CreateInvestigation(StartRoomRecordsContent.CreateDocuments(Protagonist)), commerce:TestShopContent.CreateCommerce(), devices:TestDeviceContent.Create(), city:MainCityContent.Create(),
+                    investigation:TestMysteryContent.CreateInvestigation(CreateDocuments()), commerce:TestShopContent.CreateCommerce(), devices:TestDeviceContent.Create(), city:MainCityContent.Create(),
                     facilities:CreateFacilities(), npcPace:MainCityContent.NpcPace, economy:CreateEconomy(), crime:HarborPoliceContent.Create(), transit:HarborBusContent.Create(),
                     appointments:FormalMeetingsContent.CreateAppointments(), initialClaims:FormalMeetingsContent.CreateInitialClaims(), vehicleRun:car));
         }
 
-        /// <summary>The formal events that are authored as events (ADR-647, ADR-648, ADR-649). The test accident (ADR-607) is no longer one of them.</summary>
+        /// <summary>The formal events that are authored as events (ADR-647, ADR-648, ADR-649, ADR-650). The test accident (ADR-607) is no longer one of them.</summary>
         private static ScheduledEventDefinition[] CreateInitialEvents(PastFuture.Domain.Transit.VehicleRunDefinition car)
         {
             var all = new System.Collections.Generic.List<ScheduledEventDefinition>(FormalMeetingsContent.CreateEvents());
             all.AddRange(FormalContactsContent.CreateEvents());
+            all.AddRange(FormalRecordsContent.CreateEvents());
             all.AddRange(FormalAccidentContent.CreateEvents(Protagonist, car));
+            return all.ToArray();
+        }
+
+        /// <summary>The formal records: the start room's (ADR-642) and the medical foundation's (ADR-650).</summary>
+        private static PastFuture.Domain.Investigation.DocumentDefinition[] CreateDocuments()
+        {
+            var all = new System.Collections.Generic.List<PastFuture.Domain.Investigation.DocumentDefinition>(StartRoomRecordsContent.CreateDocuments(Protagonist));
+            all.AddRange(FormalRecordsContent.CreateDocuments());
             return all.ToArray();
         }
 
@@ -141,7 +151,9 @@ namespace PastFuture.Application.Content
             TestMysteryContent.CreateLogSpatial(),
             TestMysteryContent.CreateMemoSpatial(),
             TestDeviceContent.CreateCardSpatial(),
-            TestShopContent.CreateProductSpatial()
+            TestShopContent.CreateProductSpatial(),
+            FormalRecordsContent.CreateSpatialItems()[0],
+            FormalRecordsContent.CreateSpatialItems()[1]
         };
         private static ItemSpatialDefinition Spatial(long id,float x,float y,float z,float sx,float sy,float sz)=>
             new ItemSpatialDefinition(new EntityId(id),ItemSpatialPose.At(new WorldPosition(x,y,z)),new WorldPosition(sx,sy,sz));

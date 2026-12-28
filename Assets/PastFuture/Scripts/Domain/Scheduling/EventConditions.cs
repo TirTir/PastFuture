@@ -54,6 +54,12 @@ namespace PastFuture.Domain.Scheduling
         /// and Error as <see cref="ProtagonistWithin"/>.
         /// </summary>
         ProtagonistStruck = 7,
+
+        /// <summary>
+        /// The item does not lie in the site: it is held, handed over, destroyed or somewhere else (ADR-650). The role is who
+        /// looks for it there. Unavailable for an item without a place.
+        /// </summary>
+        ItemMissing = 8,
     }
 
     /// <summary>A role of an event bound to one actor (16-4 Bindings). Immutable.</summary>
@@ -75,7 +81,8 @@ namespace PastFuture.Domain.Scheduling
     /// <summary>One authored condition (16-4 Preconditions/CancelConditions, ADR-599 subset). Pure read. Immutable.</summary>
     public sealed class EventConditionDefinition
     {
-        private EventConditionDefinition(string id, EventConditionKind kind, string role, WorldPosition position, float radius, string eventType = null, VehicleRunDefinition run = null)
+        private EventConditionDefinition(string id, EventConditionKind kind, string role, WorldPosition position, float radius, string eventType = null, VehicleRunDefinition run = null,
+            EntityId item = default, SiteDefinition site = null)
         {
             if (string.IsNullOrWhiteSpace(id)) throw new ArgumentException("Condition id must not be empty.", nameof(id));
             if (string.IsNullOrWhiteSpace(role)) throw new ArgumentException("Condition role must not be empty.", nameof(role));
@@ -91,6 +98,9 @@ namespace PastFuture.Domain.Scheduling
             Radius = radius;
             EventType = eventType;
             Run = run;
+            if ((kind == EventConditionKind.ItemMissing) != (item.IsValid && site != null)) throw new ArgumentException("Only a missing item names an item and a site.", nameof(item));
+            Item = item;
+            Site = site;
         }
 
         public string Id { get; }
@@ -108,6 +118,10 @@ namespace PastFuture.Domain.Scheduling
         /// <summary>The car of <see cref="EventConditionKind.ProtagonistStruck"/>; null otherwise.</summary>
         public VehicleRunDefinition Run { get; }
 
+        /// <summary>The item and the site of <see cref="EventConditionKind.ItemMissing"/>; none otherwise.</summary>
+        public EntityId Item { get; }
+        public SiteDefinition Site { get; }
+
         public static EventConditionDefinition Alive(string id, string role) => new EventConditionDefinition(id, EventConditionKind.ParticipantAlive, role, default, 0f);
         public static EventConditionDefinition Dead(string id, string role) => new EventConditionDefinition(id, EventConditionKind.ParticipantDead, role, default, 0f);
         public static EventConditionDefinition Capable(string id, string role) => new EventConditionDefinition(id, EventConditionKind.ParticipantCapable, role, default, 0f);
@@ -121,6 +135,9 @@ namespace PastFuture.Domain.Scheduling
 
         public static EventConditionDefinition Struck(string id, string role, VehicleRunDefinition run) =>
             new EventConditionDefinition(id, EventConditionKind.ProtagonistStruck, role, default, 0f, run: run);
+
+        public static EventConditionDefinition ItemMissing(string id, string role, EntityId item, SiteDefinition site) =>
+            new EventConditionDefinition(id, EventConditionKind.ItemMissing, role, default, 0f, item: item, site: site);
 
         /// <summary>Reads the world at <paramref name="time"/>; changes nothing.</summary>
         public EventConditionCheck Evaluate(RuntimeWorldState world, IReadOnlyList<EventParticipant> participants, GameTime time)
@@ -156,6 +173,11 @@ namespace PastFuture.Domain.Scheduling
                     if (!world.Npcs.TryGet(actor, out var npc))
                         return new EventConditionCheck(Id, EventConditionResult.Unavailable, "NoLogicalPosition", actor);
                     return Inside(actor, npc.PositionAt(time));
+                case EventConditionKind.ItemMissing:
+                    if (!world.Items.TryGetPlacement(Item, out var placement) || !world.Items.TryGetSpatial(Item, out var spatial))
+                        return new EventConditionCheck(Id, EventConditionResult.Unavailable, "NoItemPosition", actor);
+                    var there = placement.Kind == PastFuture.Domain.Items.ItemPlacementKind.InWorld && Site.Contains(spatial.Pose.Position);
+                    return Check(actor, !there, there ? "InPlace" : "Missing");
                 case EventConditionKind.ProtagonistWithin:
                 case EventConditionKind.ProtagonistStruck:
                     if (actor != world.LoopState.Protagonist)
@@ -206,7 +228,8 @@ namespace PastFuture.Domain.Scheduling
             GameDuration retryInterval,
             bool testTraceOnlyEffect = false,
             EventMemory memory = null,
-            EventMessage message = null)
+            EventMessage message = null,
+            EntityId destroys = default)
         {
             _participants = Copy(participants, nameof(participants));
             _preconditions = Copy(preconditions, nameof(preconditions));
@@ -228,12 +251,13 @@ namespace PastFuture.Domain.Scheduling
             if (retryInterval.Milliseconds <= 0) throw new ArgumentOutOfRangeException(nameof(retryInterval), retryInterval, "Retries need a positive interval.");
             Window = window;
             RetryInterval = retryInterval;
-            if ((testTraceOnlyEffect ? 1 : 0) + (memory != null ? 1 : 0) + (message != null ? 1 : 0) > 1) throw new ArgumentException("An event has one effect.", nameof(memory));
+            if ((testTraceOnlyEffect ? 1 : 0) + (memory != null ? 1 : 0) + (message != null ? 1 : 0) + (destroys.IsValid ? 1 : 0) > 1) throw new ArgumentException("An event has one effect.", nameof(memory));
             if (memory?.Role != null && !roles.Contains(memory.Role)) throw new ArgumentException("The memory names an unknown role.", nameof(memory));
             if (message != null && (!roles.Contains(message.SenderRole) || !roles.Contains(message.RecipientRole))) throw new ArgumentException("The message names an unknown role.", nameof(message));
             TestTraceOnlyEffect = testTraceOnlyEffect;
             Memory = memory;
             Message = message;
+            Destroys = destroys;
         }
 
         public IReadOnlyList<EventParticipant> Participants => _participants;
@@ -260,6 +284,9 @@ namespace PastFuture.Domain.Scheduling
 
         /// <summary>The effect of a formal event that is news from one participant to another (ADR-648), or null.</summary>
         public EventMessage Message { get; }
+
+        /// <summary>The effect of a formal event in which the first participant destroys an item (ADR-650), or None.</summary>
+        public EntityId Destroys { get; }
 
         public EntityId ActorOf(string role)
         {

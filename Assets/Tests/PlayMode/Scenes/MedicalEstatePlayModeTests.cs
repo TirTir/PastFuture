@@ -119,7 +119,7 @@ namespace PastFuture.Tests.PlayMode.Scenes
             Assert.That(SiteOfPlayer(), Is.EqualTo(MedicalEstateContent.FoundationSite));
             Assert.That(UnityEngine.GameObject.Find("NPC_3"), Is.Not.Null, "at work");
 
-            foreach (var (x, z, yaw) in new[] { (-324.5f, 45f, 270f), (-319.5f, 53f, 90f) })
+            foreach (var (x, z, yaw) in new[] { (-324.5f, 45f, 270f), (-319.5f, 57f, 90f) })
             {
                 Place(x, z, yaw);
                 Press(_keyboard.wKey); yield return new UnityEngine.WaitForSeconds(1.5f); Release(_keyboard.wKey); yield return null;
@@ -184,7 +184,7 @@ namespace PastFuture.Tests.PlayMode.Scenes
                 foreach (var npc in _root.Loop.Definition.Npcs.Where(n => n.Actor.Value == 3 || n.Actor.Value == 6))
                 {
                     var points = new List<WorldPosition> { npc.InitialPosition };
-                    foreach (var step in npc.Steps.Take(4))
+                    foreach (var step in npc.Steps.Take(8))
                     {
                         Assert.That(_root.Loop.Definition.City.TryFindWalkingRoute(points[points.Count - 1], step.Destination, out var route), Is.True);
                         points.AddRange(route.Waypoints); points.Add(step.Destination);

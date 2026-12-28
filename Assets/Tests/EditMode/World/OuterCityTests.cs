@@ -141,7 +141,7 @@ namespace PastFuture.Tests.EditMode.World
         {
             var city = MainCityContent.Create();
             var sites = city.Sites.Where(s => !IsNew(s.Id)).ToList();
-            Assert.That(sites.Count, Is.EqualTo(47), "three of them of ADR-647, one of ADR-648, one of ADR-649");
+            Assert.That(sites.Count, Is.EqualTo(48), "three of them of ADR-647, one each of ADR-648, ADR-649 and ADR-650");
             foreach (var way in new[] { OuterCityContent.StopEast, OuterCityContent.MountainRoadSouth, OuterCityContent.OldTownWest })
             {
                 var cut = new CityDefinition(city.WorldId, city.Districts, city.Sites, city.Portals.Where(p => p.Id != way));

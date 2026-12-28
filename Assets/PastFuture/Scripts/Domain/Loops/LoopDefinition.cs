@@ -219,7 +219,7 @@ namespace PastFuture.Domain.Loops
                 foreach (var document in investigation.Documents)
                     // Several records can be on one new item (ADR-642); the protagonist can have written its own.
                     if ((ReferenceEquals(investigation.FindDocument(document.Item), document) && !items.Add(document.Item))
-                        || (document.Author != protagonist && Array.IndexOf(_initialActors, document.Author) < 0))
+                        || (document.Author.IsValid && document.Author != protagonist && Array.IndexOf(_initialActors, document.Author) < 0))
                         throw new ArgumentException("Documents must be new items written by the protagonist or initial actors.", nameof(investigation));
                 foreach (var testimony in investigation.Testimonies)
                     if (!npcActors.Contains(testimony.Npc) || testimony.AvailableFrom <= StartTime)
@@ -395,6 +395,27 @@ namespace PastFuture.Domain.Loops
                         if (condition.Run != null && !ReferenceEquals(condition.Run, vehicleRun))
                             throw new ArgumentException($"{condition} names a car that is not the loop's.", nameof(initialEvents));
             VehicleRun = vehicleRun;
+
+            // ADR-650: only a document with a place in the city can be destroyed or looked for by an event, and an NPC destroys it.
+            var destroyed = new HashSet<EntityId>();
+            foreach (var initial in _initialEvents)
+            {
+                if (initial.Conditions == null) continue;
+                var target = initial.Conditions.Destroys;
+                if (target.IsValid && (!IsPlacedDocument(target) || !destroyed.Add(target) || !npcActors.Contains(initial.Conditions.Participants[0].Actor)))
+                    throw new ArgumentException($"{initial} must destroy a document of the loop once, by an NPC.", nameof(initialEvents));
+                foreach (var condition in initial.Conditions.Preconditions) CheckItem(condition);
+                foreach (var condition in initial.Conditions.CancelConditions) CheckItem(condition);
+                void CheckItem(EventConditionDefinition condition)
+                {
+                    if (!condition.Item.IsValid) return;
+                    var site = city?.FindSite(condition.Site.Id);
+                    if (!IsPlacedDocument(condition.Item) || site == null || !site.Min.Equals(condition.Site.Min) || !site.Max.Equals(condition.Site.Max))
+                        throw new ArgumentException($"{condition} must name a document and a site of the loop.", nameof(initialEvents));
+                }
+            }
+
+            bool IsPlacedDocument(EntityId item) => investigation?.FindDocument(item) != null && spatialIds.Contains(item);
 
             // ADR-631: accounts belong to initial actors or facilities and do not reuse the shop's ids; an employee is an
             // NPC whose routine is its contract's work life.

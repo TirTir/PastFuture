@@ -233,16 +233,16 @@ namespace PastFuture.Domain.Investigation
             {
                 var store = world.Investigation;
                 if (store.TryGetDocument(_document.Item, _document.EvidenceId, out _) || !world.Entities.TryGetKind(_document.Item, out var kind) || kind != EntityKind.Item
-                    || !world.Entities.TryGetKind(_document.Author, out var author) || author != EntityKind.Actor)
+                    || (_document.Author.IsValid && (!world.Entities.TryGetKind(_document.Author, out var author) || author != EntityKind.Actor)))
                     return WorldRuleViolation.InvalidInvestigation;
                 var id = world.KnowledgeSources.NextClaimId;
-                var claim = new ClaimRecord(id, _document.Key, _document.Text, _document.Author, context.Time, KnowledgeTemporalScope.Historical,
+                var claim = new ClaimRecord(id, _document.Key, _document.Text, _document.Source, context.Time, KnowledgeTemporalScope.Historical,
                     _document.WrittenAt, 0, 0, id);
                 ClaimOperations.AddClaim(world, context, claim);
                 var record = new DocumentRecord(_document.Item, _document.EvidenceId, claim.Id);
                 store.Add(record);
                 context.RecordUndo(() => store.Remove(record));
-                context.Emit(WorldEventType.InvestigationChanged, _document.Item, _document.Author);
+                context.Emit(WorldEventType.InvestigationChanged, _document.Item, _document.Source);
                 return WorldRuleViolation.None;
             }
         }

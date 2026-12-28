@@ -225,16 +225,17 @@ namespace PastFuture.Tests.EditMode.World
         }
 
         [Test]
-        public void MainContent_EveryAuthoredStartPositionIsInsideASite_InContentVersion33()
+        public void MainContent_EveryAuthoredStartPositionIsInsideASite_InContentVersion34()
         {
             var loop = MainScenarioContent.CreateSessionDefinition().Loop;
             Assert.That(loop.City, Is.Not.Null);
-            Assert.That(MainScenarioContent.Version.Version, Is.EqualTo(33));
+            Assert.That(MainScenarioContent.Version.Version, Is.EqualTo(34));
             Assert.That(Locate(loop.PlayerStart.Position).Site, Is.EqualTo(MainCityContent.StartRoomSite));
             foreach (var item in loop.SpatialItems)
             {
                 var site = Locate(item.Initial.Position).Site;
-                var expected = item.Item.Value >= 101 && item.Item.Value <= 111 ? MainCityContent.StartRoomSite : MainCityContent.ResidentialLaneSite;
+                var expected = item.Item.Value >= 101 && item.Item.Value <= 111 ? MainCityContent.StartRoomSite
+                    : item.Item == FormalRecordsContent.ResidentList ? FormalRecordsContent.ArchiveSite : item.Item == FormalRecordsContent.OperatingCosts ? MedicalEstateContent.FoundationSite : MainCityContent.ResidentialLaneSite;
                 Assert.That(site, Is.EqualTo(expected), item.Item.ToString());
             }
 

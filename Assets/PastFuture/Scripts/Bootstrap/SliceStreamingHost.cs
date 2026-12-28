@@ -104,7 +104,7 @@ namespace PastFuture.Bootstrap
                 var pins=new HashSet<string>(StringComparer.Ordinal);
                 foreach(var d in _loop.Definition.SpatialItems)
                 {
-                    if(IsSubmitted(d.Item))continue;
+                    if(HasNoBody(d.Item))continue;
                     var p=Ready&&_views.TryGetValue(d.Item,out var v)&&v!=null?v.GetComponent<ItemSpatialReporter>().Capture():State(d.Item).Pose;
                     var held=_loop.ItemSpatial.Placement(d.Item).Kind==ItemPlacementKind.HeldBy;
                     if(held||!p.Sleeping||_loop.World.Activations.TryGetActiveOnTarget(d.Item,out _))
@@ -175,15 +175,15 @@ namespace PastFuture.Bootstrap
             }
             private ItemSpatialState State(EntityId id)
             {if(!_loop.ItemSpatial.TryGet(id,out var state))throw new InvalidOperationException("Missing spatial item.");return state;}
-            /// <summary>A handed-over item is in someone's keeping (ADR-619): it has no body in the world and pins no region.</summary>
-            private bool IsSubmitted(EntityId id)=>_loop.ItemSpatial.Placement(id).Kind==ItemPlacementKind.SubmittedTo;
+            /// <summary>A handed-over item is in someone's keeping (ADR-619) and a destroyed one is gone (ADR-650): neither has a body in the world or pins a region.</summary>
+            private bool HasNoBody(EntityId id)=>_loop.ItemSpatial.Placement(id).Kind is ItemPlacementKind.SubmittedTo or ItemPlacementKind.Destroyed;
             private void ReportError(string error)
             {Error=error;if(_rig!=null)_rig.SetStreamingInputBlocked(true);UnityEngine.Debug.LogWarning("[PastFuture.Streaming] "+error);}
             private void SyncItems(WorldPosition player)
             {
                 foreach(var d in _loop.Definition.SpatialItems)
                 {
-                    if(IsSubmitted(d.Item)){Remove(d.Item);continue;}
+                    if(HasNoBody(d.Item)){Remove(d.Item);continue;}
                     if(_views.TryGetValue(d.Item,out var existing)&&existing!=null)continue;
                     var placement=_loop.ItemSpatial.Placement(d.Item);var pose=State(d.Item).Pose;
                     var region=SliceRegions.At(placement.Kind==ItemPlacementKind.HeldBy?player:pose.Position);

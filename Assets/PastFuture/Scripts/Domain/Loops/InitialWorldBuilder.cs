@@ -282,7 +282,7 @@ namespace PastFuture.Domain.Loops
             {
                 if (!investigation.TryGetDocument(document.Item, document.EvidenceId, out var record)
                     || !world.KnowledgeSources.TryGetClaim(record.Claim, out var claim) || claim.Key != document.Key || claim.Value != document.Text
-                    || claim.Speaker != document.Author || claim.Scope != PastFuture.Domain.Knowledge.KnowledgeTemporalScope.Historical
+                    || claim.Speaker != document.Source || claim.Scope != PastFuture.Domain.Knowledge.KnowledgeTemporalScope.Historical
                     || claim.OccurrenceTime != document.WrittenAt || claim.ObservationId != 0 || claim.ParentId != 0
                     || !world.Items.TryGetPlacement(document.Item, out var placement) || placement.Kind != ItemPlacementKind.InWorld
                     || !world.Items.TryGetMass(document.Item, out var mass) || mass != document.Mass)

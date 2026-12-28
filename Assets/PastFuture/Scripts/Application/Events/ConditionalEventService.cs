@@ -4,6 +4,7 @@ using PastFuture.Application.Simulation;
 using PastFuture.Domain.Causality;
 using PastFuture.Domain.Communication;
 using PastFuture.Domain.Entities;
+using PastFuture.Domain.Items;
 using PastFuture.Domain.Knowledge;
 using PastFuture.Domain.Scheduling;
 using PastFuture.Domain.Time;
@@ -15,7 +16,7 @@ namespace PastFuture.Application.Events
     /// Registers the condition gates of a loop's gated initial events (ADR-599) and, for test fixtures that ask for it,
     /// a handler whose only effect is the causal fact that the event was held. Formal events can also leave their participants the
     /// memory of it (<see cref="EventMemory"/>, ADR-647) or be a message between two of them, which the recipient reads once it has
-    /// arrived and it is able to (<see cref="EventMessage"/>, ADR-648). Created by <c>LoopRuntime</c> so that the
+    /// arrived and it is able to (<see cref="EventMessage"/>, ADR-648), or destroy an item (ADR-650). Created by <c>LoopRuntime</c> so that the
     /// prediction sandbox runs the same rules (DevelopmentRules 7.15).
     /// <para>
     /// Evaluation order (Handover 16-4 subset): read every condition; any Error → Faulted; any satisfied cancel
@@ -37,19 +38,32 @@ namespace PastFuture.Application.Events
         {
             if (simulation == null) throw new ArgumentNullException(nameof(simulation));
             var mail = new List<(EntityId Sender, EntityId Recipient)>();
+            CheckDestroyed(simulation.World, definitions);
             foreach (var definition in definitions ?? Array.Empty<ScheduledEventDefinition>())
             {
                 if (definition?.Conditions == null) continue;
                 IGatedEventFinishEffect finish = null;
                 finishEffects?.TryGetValue(definition.EventType, out finish);
                 simulation.RegisterEventGate(definition.EventType, new Gate(definition.Conditions, finish));
-                if (definition.Conditions.TestTraceOnlyEffect || definition.Conditions.Memory != null || definition.Conditions.Message != null)
+                if (definition.Conditions.TestTraceOnlyEffect || definition.Conditions.Memory != null || definition.Conditions.Message != null
+                    || definition.Conditions.Destroys.IsValid)
                     simulation.RegisterEventHandler(definition.EventType, new HeldHandler(definition.Conditions));
                 var message = definition.Conditions.Message;
                 if (message != null) mail.Add((definition.Conditions.ActorOf(message.SenderRole), definition.Conditions.ActorOf(message.RecipientRole)));
             }
 
             if (mail.Count > 0) simulation.RegisterStateReactionWork(new MailReading(mail));
+        }
+
+        /// <summary>An item is destroyed exactly when the event that destroys it was held (ADR-650); a saved world must agree.</summary>
+        private static void CheckDestroyed(RuntimeWorldState world, IEnumerable<ScheduledEventDefinition> definitions)
+        {
+            var expected = new HashSet<EntityId>();
+            foreach (var definition in definitions ?? Array.Empty<ScheduledEventDefinition>())
+                if (definition?.Conditions != null && definition.Conditions.Destroys.IsValid
+                    && world.Schedule.TryGetByOccurrence(definition.EventType, definition.OccurrenceIdentity, out var scheduled) && scheduled.Outcome == ScheduledEventOutcome.Executed)
+                    expected.Add(definition.Conditions.Destroys);
+            if (!expected.SetEquals(world.Items.DestroyedItems)) throw new ArgumentException("Saved destroyed items differ from the events that destroy them.");
         }
 
         /// <summary>The trace occurrence of one outcome of one event occurrence.</summary>
@@ -186,6 +200,7 @@ namespace PastFuture.Application.Events
                 if (message != null)
                     context.Change.Add(CommunicationOperations.SendNews(_policy.ActorOf(message.SenderRole), _policy.ActorOf(message.RecipientRole),
                         message.Key, message.Value, message.Delay, Occurrence(context.Event, "held")));
+                if (_policy.Destroys.IsValid) context.Change.Add(ItemOperations.Destroy(_policy.Destroys, participants[0].Actor));
                 if (_policy.Memory == null) return;
                 var actors = new List<EntityId>();
                 foreach (var participant in participants) if (_policy.Memory.Role == null || participant.Role == _policy.Memory.Role) actors.Add(participant.Actor);

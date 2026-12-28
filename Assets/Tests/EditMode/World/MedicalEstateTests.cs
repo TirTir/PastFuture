@@ -175,7 +175,7 @@ namespace PastFuture.Tests.EditMode.World
             Assert.That(loop.InitialActors.Skip(13).Take(2), Is.EqualTo(People));
             var npcs = loop.Npcs.Where(n => People.Contains(n.Actor)).ToList();
             Assert.That(npcs.Count, Is.EqualTo(2));
-            Assert.That(npcs.SelectMany(n => n.Steps).Select(s => s.Activity).Distinct(), Is.EquivalentTo(new[] { "Foundation.Work", "Home", "Wildlife.Work", "Mansion.Visit" }));
+            Assert.That(npcs.SelectMany(n => n.Steps).Select(s => s.Activity).Distinct(), Is.EquivalentTo(new[] { "Foundation.Work", "Home", "Archive.Visit", "Wildlife.Work", "Mansion.Visit" }));
             foreach (var npc in npcs)
             {
                 Assert.That(npc.Social, Is.Null, npc.Id);

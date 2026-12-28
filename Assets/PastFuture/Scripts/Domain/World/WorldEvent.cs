@@ -105,6 +105,9 @@ namespace PastFuture.Domain.World
 
         /// <summary>Subject: the passenger who boarded or got off; related: the bus (ADR-634).</summary>
         RideChanged = 57,
+
+        /// <summary>Subject: the item; related: who destroyed it (ADR-650).</summary>
+        ItemDestroyed = 58,
     }
 
     /// <summary>

@@ -533,7 +533,11 @@ namespace PastFuture.Editor.Scenes
             UnityEditor.AssetDatabase.SaveAssets();
         }
 
-        /// <summary>The medical district (04) with the foundation (ADR-645). Greybox; boxes match MedicalEstateContent.</summary>
+        /// <summary>Regenerates only the medical district's scene (ADR-650).</summary>
+        [UnityEditor.MenuItem("PastFuture/Scenes/Generate Medical Scene")]
+        public static void BuildMedicalScene()=>BuildMedical();
+
+        /// <summary>The medical district (04) with the foundation (ADR-645) and the archive's room (ADR-650). Greybox; boxes match MedicalEstateContent.</summary>
         private static void BuildMedical()
         {
             var scene=UnityEditor.SceneManagement.EditorSceneManager.NewScene(UnityEditor.SceneManagement.NewSceneSetup.EmptyScene,UnityEditor.SceneManagement.NewSceneMode.Single);
@@ -543,7 +547,8 @@ namespace PastFuture.Editor.Scenes
             // The north end is open to the mountain road (ADR-646).
             M1TestSceneBuilder.Box(root,"Street_West",new UnityEngine.Vector3(-326.1f,1.4f,36.5f),new UnityEngine.Vector3(0.2f,2.8f,67));
             M1TestSceneBuilder.Box(root,"Street_East_South",new UnityEngine.Vector3(-317.9f,1.4f,8),new UnityEngine.Vector3(0.2f,2.8f,10));
-            M1TestSceneBuilder.Box(root,"Street_East_North",new UnityEngine.Vector3(-317.9f,1.4f,48.5f),new UnityEngine.Vector3(0.2f,2.8f,43));
+            M1TestSceneBuilder.Box(root,"Street_East_Middle",new UnityEngine.Vector3(-317.9f,1.4f,37.5f),new UnityEngine.Vector3(0.2f,2.8f,21));
+            M1TestSceneBuilder.Box(root,"Street_East_North",new UnityEngine.Vector3(-317.9f,1.4f,64),new UnityEngine.Vector3(0.2f,2.8f,12));
             // Foundation: x -318..-304, z 13..27, with an open 2 m entrance from the street.
             M1TestSceneBuilder.Box(root,"Foundation_Floor",new UnityEngine.Vector3(-311,-0.1f,20),new UnityEngine.Vector3(14,0.2f,14));
             M1TestSceneBuilder.Box(root,"Foundation_West_South",new UnityEngine.Vector3(-317.9f,1.4f,16),new UnityEngine.Vector3(0.2f,2.8f,6));
@@ -556,12 +561,20 @@ namespace PastFuture.Editor.Scenes
             M1TestSceneBuilder.Box(root,"Foundation_Sign",new UnityEngine.Vector3(-318.15f,2.55f,20),new UnityEngine.Vector3(0.3f,0.4f,4));
             M1TestSceneBuilder.Box(root,"Foundation_Desk",new UnityEngine.Vector3(-307,0.375f,20),new UnityEngine.Vector3(0.8f,0.75f,2));
             M1TestSceneBuilder.Box(root,"Foundation_MeetingTable",new UnityEngine.Vector3(-311,0.375f,24),new UnityEngine.Vector3(4,0.75f,2));
-            // Closed outsides: the hospital west of the street, the archive east of it.
+            // The hospital west of the street is a closed outside.
             M1TestSceneBuilder.Box(root,"Hospital",new UnityEngine.Vector3(-335.6f,6,45),new UnityEngine.Vector3(18.8f,12,26));
             M1TestSceneBuilder.Box(root,"Hospital_Door",new UnityEngine.Vector3(-325.97f,1.05f,45),new UnityEngine.Vector3(0.06f,2.1f,2.4f));
             M1TestSceneBuilder.Box(root,"Hospital_Sign",new UnityEngine.Vector3(-325.85f,2.45f,45),new UnityEngine.Vector3(0.3f,0.5f,6));
-            M1TestSceneBuilder.Box(root,"Archive",new UnityEngine.Vector3(-310.9f,2.5f,53),new UnityEngine.Vector3(13.8f,5,14));
-            M1TestSceneBuilder.Box(root,"Archive_Door",new UnityEngine.Vector3(-318.03f,1.05f,53),new UnityEngine.Vector3(0.06f,2.1f,1.2f));
+            // The archive: one room, x -318..-310, z 48..58, with an open 2 m entrance (ADR-650); the rest of the building is closed.
+            M1TestSceneBuilder.Box(root,"Archive_Floor",new UnityEngine.Vector3(-314,-0.1f,53),new UnityEngine.Vector3(8,0.2f,10));
+            M1TestSceneBuilder.Box(root,"Archive_West_South",new UnityEngine.Vector3(-317.9f,1.4f,50),new UnityEngine.Vector3(0.2f,2.8f,4));
+            M1TestSceneBuilder.Box(root,"Archive_West_North",new UnityEngine.Vector3(-317.9f,1.4f,56),new UnityEngine.Vector3(0.2f,2.8f,4));
+            M1TestSceneBuilder.Box(root,"Archive_Lintel",new UnityEngine.Vector3(-317.9f,2.55f,53),new UnityEngine.Vector3(0.2f,0.5f,2));
+            M1TestSceneBuilder.Box(root,"Archive_South",new UnityEngine.Vector3(-313.9f,1.4f,47),new UnityEngine.Vector3(7.8f,2.8f,2));
+            M1TestSceneBuilder.Box(root,"Archive_North",new UnityEngine.Vector3(-313.9f,1.4f,59),new UnityEngine.Vector3(7.8f,2.8f,2));
+            M1TestSceneBuilder.Box(root,"Archive_East",new UnityEngine.Vector3(-307,1.4f,53),new UnityEngine.Vector3(6,2.8f,14));
+            M1TestSceneBuilder.Box(root,"Archive_Upper",new UnityEngine.Vector3(-311,3.9f,53),new UnityEngine.Vector3(14,2.2f,14));
+            M1TestSceneBuilder.Box(root,"Archive_Shelf",new UnityEngine.Vector3(-310.5f,0.45f,53),new UnityEngine.Vector3(1,0.9f,5));
             M1TestSceneBuilder.Box(root,"Archive_Sign",new UnityEngine.Vector3(-318.15f,2.45f,53),new UnityEngine.Vector3(0.3f,0.5f,4));
             root.gameObject.SetActive(false);
             if(!UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene,MedicalScenePath))throw new InvalidOperationException("Could not save "+MedicalScenePath+".");

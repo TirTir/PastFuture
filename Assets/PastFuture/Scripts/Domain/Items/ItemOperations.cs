@@ -59,6 +59,12 @@ namespace PastFuture.Domain.Items
             return new DeclareMassOperation(item, mass);
         }
 
+        /// <summary>
+        /// An item lying in the world ceases to exist (ADR-650). What was read in it stays known. The caller checks who does it
+        /// and why; abilities that act on the item end as when it is picked up.
+        /// </summary>
+        public static WorldOperation Destroy(EntityId item, EntityId actor) => new DestroyOperation(item, actor);
+
         /// <summary>Moves an item from its holder's hand into the recipient's keeping (ADR-619). The caller checks the rules.</summary>
         internal static void HandOver(RuntimeWorldState world, WorldOperationContext context, EntityId item, EntityId recipient)
         {
@@ -173,6 +179,39 @@ namespace PastFuture.Domain.Items
                 SetPlacement(world, context, _item, ItemPlacement.HeldBy(_actor));
                 SetResting(world, context, _item, null);
                 context.Emit(WorldEventType.ItemPickedUp, _item, _actor);
+                return WorldRuleViolation.None;
+            }
+        }
+
+        private sealed class DestroyOperation : WorldOperation
+        {
+            private readonly EntityId _item;
+            private readonly EntityId _actor;
+
+            public DestroyOperation(EntityId item, EntityId actor)
+            {
+                _item = item;
+                _actor = actor;
+            }
+
+            internal override WorldRuleViolation Apply(RuntimeWorldState world, WorldOperationContext context)
+            {
+                if (!world.Items.TryGetPlacement(_item, out var placement))
+                {
+                    return WorldRuleViolation.UnknownItem;
+                }
+
+                if (placement.Kind != ItemPlacementKind.InWorld)
+                {
+                    return WorldRuleViolation.NotInWorld;
+                }
+
+                TimeControlOperations.EndForPickUp(world, context, _item);
+                TelekinesisOperations.EndControlOf(world, context, _item, AbilityActivationEndReason.TargetPickedUp);
+                ItemSpatialOperations.Wake(world, context, _item);
+                SetPlacement(world, context, _item, ItemPlacement.Destroyed);
+                SetResting(world, context, _item, null);
+                context.Emit(WorldEventType.ItemDestroyed, _item, _actor);
                 return WorldRuleViolation.None;
             }
         }
