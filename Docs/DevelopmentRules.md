@@ -729,6 +729,14 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 연락이 닿는지는 `EventConditionDefinition.Unreachable`로 계산한다. 따로 저장하거나 표시하지 않는다.
 - 숨은 인물은 투시(10 m, 두께 0.5 m)로도 보이지 않는 자리에 둔다. 닫힌 건물이라도 벽이 얇으면 윤곽이 보인다. 실제 장면에서 PlayMode로 확인한다.
 
+## 7.64 달리는 차와 정식 엔딩 기록 (ADR-649)
+
+- 달리는 차는 `VehicleRunDefinition`으로 만든다. 위치는 출발 사건이 일어났는지와 게임 시각으로 계산하고 저장하지 않는다. 화면의 차(`CarView`)는 이 위치를 보여 주기만 한다.
+- 차에 치였는지는 `EventConditionDefinition.Struck`이 규칙으로 정한다. Unity 충돌로 정하지 않는다. 달리는 동안 화면의 차에는 collider가 없다.
+- 차도로 바로 나가는 문이나 지점을 새로 만들지 않는다. 지름길이 되어 다른 인물의 경로가 바뀐다.
+- 정식 엔딩은 조건이 원문이나 승인된 ADR로 정해진 것만 `EndingCatalog`에 더한다. 지금은 END_001뿐이고 원인은 EVT_010이어야 한다. 저장을 불러올 때도 확인한다.
+- 본편에는 테스트 사고가 없다. 테스트 엔딩의 규칙은 `TestAccidentLoop`로 검사한다.
+
 ## 8. Windows 빌드 (ADR-571)
 
 - Mac에서는 Windows **Mono** Development Build만 만든다. Windows IL2CPP는 Windows 호스트가 필요하다.
