@@ -1154,7 +1154,7 @@ namespace PastFuture.Tests.PlayMode.Scenes
             yield return CloseNotebook();
         }
 
-        private IEnumerator CheckHistory(bool survived)
+        private IEnumerator CheckHistory()
         {
             yield return OpenNotebook();
             Assert.That(Labels("information-value"), Is.Empty);
@@ -1172,9 +1172,7 @@ namespace PastFuture.Tests.PlayMode.Scenes
                 Assert.That(links.Single(text => text.Contains(value)), Does.Contain("현재 회차 확인 아님 · 회차 001"));
             Click("tab-endings");
             yield return null;
-            const string first = "테스트 사고로 사망 · 회차 001 · Day 2 19:00";
-            const string second = "테스트 사고 시각을 살아서 넘김 · 회차 002 · Day 2 19:00 · 이번 회차";
-            Assert.That(Labels("ending-item"), Is.EqualTo(survived ? new[] { first, second } : new[] { first }));
+            Assert.That(Labels("ending-item"), Is.EqualTo(new[] { "예정된 죽음 · 회차 001 · Day 2 19:00" }));
             yield return CloseNotebook();
         }
 
@@ -1393,6 +1391,10 @@ namespace PastFuture.Tests.PlayMode.Scenes
             Assert.That(Root.Loop.Commerce.Balance, Is.EqualTo(6000));
             Assert.That(Root.Session.Journal.Entries.Single().Links.Count, Is.EqualTo(3));
             Assert.That(Rig.transform.position.z, Is.LessThan(-30));
+            // Day 2 comes while standing on the crosswalk of 01 (EVT_010, ADR-649).
+            Rig.RestoreWorldPose(PlayerPose.At(new WorldPosition(-304, 0.05f, -63), 0));
+            yield return Wait(() => _bootstrap.Streaming.Policy.Get(SliceRegions.Avenue).Status == RegionStatus.Active, "load the avenue", 20);
+            Rig.RestoreWorldPose(PlayerPose.At(new WorldPosition(-304, 0.05f, -63), 0));
             var firstRig = Rig;
             var firstSession = Root.Session;
             yield return FastForward();
@@ -1404,11 +1406,13 @@ namespace PastFuture.Tests.PlayMode.Scenes
             Assert.That(Root.World.Items.GetHeldItems(Player), Is.Empty);
             Assert.That(Root.Loop.Commerce.IsForSale(TestShopContent.Product), Is.True);
             Assert.That(Root.Loop.Commerce.Balance, Is.EqualTo(1000));
-            yield return CheckHistory(false);
+            yield return CheckHistory();
 
             yield return Choose();
             yield return FastForward();
-            yield return Wait(() => Panel.HudText.Contains(TestEndings.DisplayName(TestEndings.SurvivedAccident)), "survival");
+            yield return Wait(() => Root.Simulation.Now >= GameTime.At(2, 19, 10), "live past the accident");
+            yield return null;
+            Assert.That(Panel.HudText, Does.Not.Contain("기록: "), "nothing is recorded or told (ADR-649)");
             yield return Advance(GameTime.At(3, 7, 6));
             yield return WalkOut();
             yield return Work();
@@ -1417,7 +1421,7 @@ namespace PastFuture.Tests.PlayMode.Scenes
             Assert.That(Root.Simulation.Now.Day, Is.EqualTo(3));
             Assert.That(Root.Loop.Commerce.Balance, Is.EqualTo(11000));
             Assert.That(Root.Loop.Commerce.CanStartWork, Is.False);
-            yield return CheckHistory(true);
+            yield return CheckHistory();
         }
     }
 }

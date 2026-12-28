@@ -181,6 +181,8 @@ namespace PastFuture.Bootstrap
                     facilities.Initialize(_root.Loop.Facilities, _root.GameplayPause);
                     var transit = panel.GetComponent<PlayerTransit>() ?? panel.gameObject.AddComponent<PlayerTransit>();
                     transit.Initialize(_root.Loop.Transit, _root.GameplayPause);
+                    var traffic = panel.GetComponent<PlayerTraffic>() ?? panel.gameObject.AddComponent<PlayerTraffic>();
+                    traffic.Initialize(_root.Loop.VehicleRun);
                     panel.Initialize(_root.Notebook, new PastFuture.Application.Knowledge.PlayerHudReader(_root.Loop, _root.Items, _root.Telekinesis));
                 }
 

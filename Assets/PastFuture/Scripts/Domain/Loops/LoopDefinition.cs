@@ -70,7 +70,8 @@ namespace PastFuture.Domain.Loops
             PastFuture.Domain.Commerce.EconomyDefinition economy = null,
             PastFuture.Domain.Crime.CrimeDefinition crime = null,
             PastFuture.Domain.Transit.TransitDefinition transit = null,
-            IEnumerable<PastFuture.Domain.Knowledge.InitialClaimDefinition> initialClaims = null)
+            IEnumerable<PastFuture.Domain.Knowledge.InitialClaimDefinition> initialClaims = null,
+            PastFuture.Domain.Transit.VehicleRunDefinition vehicleRun = null)
         {
             if (string.IsNullOrEmpty(id))
             {
@@ -320,7 +321,8 @@ namespace PastFuture.Domain.Loops
                         // may not be faster than that pace.
                         if (!city.TryFindWalkingRoute(from, step.Destination, out var route))
                             throw new ArgumentException("Every NPC walk must have a route through the city's portals.", nameof(city));
-                        if (npcPace != null && step.TravelTime.CompareTo(npcPace.Shortest(route)) < 0)
+                        // The one ride of the car's driver is no walk (ADR-649).
+                        if (npcPace != null && vehicleRun?.IsRide(npc.Actor, from, step) != true && step.TravelTime.CompareTo(npcPace.Shortest(route)) < 0)
                             throw new ArgumentException($"NPC {npc.Actor} walks to {step.Destination} faster than the city's pace.", nameof(npcPace));
                         from = step.Destination;
                     }
@@ -372,6 +374,27 @@ namespace PastFuture.Domain.Loops
             }
 
             Transit = transit;
+
+            // ADR-649: the car is a new entity on one site of the city; its driver is an NPC who takes the ride as a step of its
+            // routine, and the event that sets it in motion is due at its departure. A collision is with this car.
+            if (vehicleRun != null)
+            {
+                var start = city != null && city.TryLocate(vehicleRun.From, out var place) ? city.FindSite(place.Site) : null;
+                var driver = routines.Find(r => r.Actor == vehicleRun.Driver);
+                var rides = 0;
+                for (var i = 1; driver != null && i < driver.Steps.Count; i++) if (vehicleRun.IsRide(driver.Actor, driver.Steps[i - 1].Destination, driver.Steps[i])) rides++;
+                if (!items.Add(vehicleRun.Vehicle) || playerStart == null || start == null || !start.Contains(vehicleRun.To) || rides != 1
+                    || !Array.Exists(_initialEvents, e => e.EventType == vehicleRun.DepartureEvent && e.Time == vehicleRun.Departs && e.Conditions != null
+                        && e.OccurrenceIdentity == ScheduledEventDefinition.InitialOccurrence))
+                    throw new ArgumentException("A driven car needs a new entity, a way inside one site, a driver's ride and its departure event.", nameof(vehicleRun));
+            }
+
+            foreach (var initial in _initialEvents)
+                if (initial.Conditions != null)
+                    foreach (var condition in initial.Conditions.Preconditions)
+                        if (condition.Run != null && !ReferenceEquals(condition.Run, vehicleRun))
+                            throw new ArgumentException($"{condition} names a car that is not the loop's.", nameof(initialEvents));
+            VehicleRun = vehicleRun;
 
             // ADR-631: accounts belong to initial actors or facilities and do not reuse the shop's ids; an employee is an
             // NPC whose routine is its contract's work life.
@@ -473,6 +496,10 @@ namespace PastFuture.Domain.Loops
 
         /// <summary>The loop's bus line (ADR-634), or null.</summary>
         public PastFuture.Domain.Transit.TransitDefinition Transit { get; }
+
+        /// <summary>The loop's driven car (ADR-649), or null.</summary>
+        public PastFuture.Domain.Transit.VehicleRunDefinition VehicleRun { get; }
+
         public IReadOnlyList<FallingHazardDefinition> FallingHazards { get; }
         public IReadOnlyList<CareProfile> CareProfiles { get; }
         public IReadOnlyList<AppointmentDefinition> Appointments { get; }

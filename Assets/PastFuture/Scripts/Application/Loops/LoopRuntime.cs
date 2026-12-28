@@ -104,10 +104,12 @@ namespace PastFuture.Application.Loops
             FallingHazards = new FallingHazardService(this);
             Appointments = new AppointmentService(Simulation,Knowledge,Definition.Appointments);
             TestAccident = new PastFuture.Application.Endings.TestAccidentService(Simulation, Definition.Protagonist, Definition.InitialEvents);
+            PredestinedDeath = new PastFuture.Application.Endings.PredestinedDeathService(Simulation, Definition.Protagonist, Definition.InitialEvents);
             ConditionalEvents = new ConditionalEventService(Simulation, Definition.InitialEvents, TestAccident.FinishEffects);
             Witnesses = new WitnessService(Simulation, Definition.Perception);
             PlayerPoses = new PlayerPoseService(this);
             Transit = new PastFuture.Application.Transit.TransitService(this);
+            VehicleRun = new PastFuture.Application.Transit.VehicleRunService(this);
             ItemSpatial = new ItemSpatialService(this);
             Investigation = new PastFuture.Application.Investigation.InvestigationService(Simulation, Definition.Protagonist, Definition.Investigation, Definition.Devices);
             Commerce = new PastFuture.Application.Commerce.CommerceService(Simulation, Definition.Protagonist, Definition.Commerce);
@@ -163,6 +165,9 @@ namespace PastFuture.Application.Loops
         /// <summary>The test accident and its test endings (ADR-607); registers nothing when the loop has none.</summary>
         public PastFuture.Application.Endings.TestAccidentService TestAccident { get; }
 
+        /// <summary>EVT_010 and END_001 (ADR-649); registers nothing when the loop has none.</summary>
+        public PastFuture.Application.Endings.PredestinedDeathService PredestinedDeath { get; }
+
         /// <summary>Witnessing and perceived rescue (ADR-600); registers nothing when the loop defines no perception.</summary>
         public WitnessService Witnesses { get; }
         public PlayerPoseService PlayerPoses { get; }
@@ -182,6 +187,9 @@ namespace PastFuture.Application.Loops
 
         /// <summary>The bus line and its rides (ADR-634); registers nothing without one.</summary>
         public PastFuture.Application.Transit.TransitService Transit { get; }
+
+        /// <summary>Where the loop's driven car is (ADR-649); its definition is null without one.</summary>
+        public PastFuture.Application.Transit.VehicleRunService VehicleRun { get; }
 
         /// <summary>
         /// The session's inherited knowledge as it was when this loop started (ADR-586). What was learned in earlier

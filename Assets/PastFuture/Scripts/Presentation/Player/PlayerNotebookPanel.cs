@@ -350,7 +350,7 @@ namespace PastFuture.Presentation.Player
                 // ADR-607: endings the protagonist actually had in this session; nothing about the ones not reached.
                 if (journal.Endings.Count == 0) _list.Add(Text("아직 남은 기록이 없습니다.", "notebook-empty"));
                 foreach (var ending in journal.Endings)
-                    _list.Add(Text($"{PastFuture.Domain.Endings.TestEndings.DisplayName(ending.Id)} · 회차 {ending.Loop.Sequence:000} · {Format(ending.Time)}"
+                    _list.Add(Text($"{PastFuture.Domain.Endings.EndingCatalog.DisplayName(ending.Id)} · 회차 {ending.Loop.Sequence:000} · {Format(ending.Time)}"
                         + (ending.Loop.Sequence == _hud.LoopSequence ? " · 이번 회차" : ""), "ending-item"));
             }
             else if (_tab < 2)

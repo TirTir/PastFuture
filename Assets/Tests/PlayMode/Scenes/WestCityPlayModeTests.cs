@@ -184,7 +184,7 @@ namespace PastFuture.Tests.PlayMode.Scenes
                 }
             }
 
-            Assert.That(seen.Count, Is.EqualTo(10), "every person walks in both regions, NPC_007 (ADR-647) too");
+            Assert.That(seen.Count, Is.EqualTo(11), "every person walks in both regions, NPC_007 (ADR-647) too; NPC_009 (ADR-649) only on the avenue");
             Assert.That(blocked, Is.Empty, string.Join("\n", blocked.Take(20)));
         }
 

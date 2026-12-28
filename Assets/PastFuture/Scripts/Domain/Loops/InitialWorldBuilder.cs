@@ -135,6 +135,9 @@ namespace PastFuture.Domain.Loops
             // ADR-634: the bus exists; where it is follows from its timetable.
             if (loopDefinition.Transit != null) change.Add(EntityOperations.Register(loopDefinition.Transit.Bus, EntityKind.Vehicle));
 
+            // ADR-649: the car exists; where it is follows from its departure event.
+            if (loopDefinition.VehicleRun != null) change.Add(EntityOperations.Register(loopDefinition.VehicleRun.Vehicle, EntityKind.Vehicle));
+
             // ADR-631: the loop's other accounts open at their balances (after the facilities that own them) and every
             // contract day's settlement is scheduled.
             if (loopDefinition.Economy != null)
@@ -250,7 +253,7 @@ namespace PastFuture.Domain.Loops
             foreach (var document in documents) documentItems.Add(document.Item);
             var expectedEntities = 1 + loop.InitialActors.Count + (offers ? loop.Abilities.Count : 0) + loop.FallingHazards.Count + documentItems.Count
                 + (loop.Commerce?.Products.Count ?? 0) + (loop.Devices?.Devices.Count ?? 0) + (loop.Devices?.Card != null ? 1 : 0)
-                + loop.Facilities.Count + (loop.Transit != null ? 1 : 0);
+                + loop.Facilities.Count + (loop.Transit != null ? 1 : 0) + (loop.VehicleRun != null ? 1 : 0);
             if (world.Facilities.Facilities.Count != loop.Facilities.Count)
                 problems.Add("Invalid initial facility state.");
             foreach (var facility in loop.Facilities)
@@ -303,6 +306,8 @@ namespace PastFuture.Domain.Loops
                 problems.Add("A new loop has no crimes, reports or cases yet.");
             if (world.Transit.Rides.Count != 0 || (loop.Transit != null && (!world.Entities.TryGetKind(loop.Transit.Bus, out var vehicle) || vehicle != EntityKind.Vehicle)))
                 problems.Add("A new loop has its bus and no rides yet.");
+            if (loop.VehicleRun != null && (!world.Entities.TryGetKind(loop.VehicleRun.Vehicle, out var car) || car != EntityKind.Vehicle))
+                problems.Add("A new loop has its car.");
             if (shop != null)
             {
                 if (!commerce.TryGetAccount(PastFuture.Domain.Commerce.CommerceDefinition.PlayerAccount, out var wallet) || wallet.Owner != loop.Protagonist

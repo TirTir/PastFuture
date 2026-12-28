@@ -31,7 +31,7 @@ using PastFuture.Infrastructure.Persistence;
 namespace PastFuture.Tests.EditMode.Endings
 {
     // ADR-607. Reduced: END_T001(예정 사고 사망 → 기록·회차 종료)·END_T002(다른 원인 사망 → 기록 없음)의 테스트 엔딩 축소판이다.
-    // 정식 END_001/EVT_010 조건(차량·박진수·수사)은 NotRun. 그 밖은 Handover ID 없음. Shared Unity/headless source.
+    // 테스트 사고는 ADR-649부터 Main에 없고 TestAccidentLoop에만 있다. 정식 END_001/EVT_010은 FormalAccidentTests. 그 밖은 Handover ID 없음. Shared Unity/headless source.
     public sealed class TestEndingTests
     {
         private static readonly EntityId Player = MainScenarioContent.Protagonist;
@@ -69,7 +69,7 @@ namespace PastFuture.Tests.EditMode.Endings
 
         private SessionRuntime NewSession()
         {
-            var session = SessionRuntime.CreateNew(MainScenarioContent.CreateSessionDefinition());
+            var session = SessionRuntime.CreateNew(TestAccidentLoop.Create());
             _sessions.Add(session);
             session.StartFirstLoop();
             return session;
@@ -116,7 +116,7 @@ namespace PastFuture.Tests.EditMode.Endings
 
         private static void Settle(SessionRuntime session)
         {
-            for (var i = 0; i < 10 && !session.IsAtSafePoint; i++) session.ActiveLoop.Simulation.Tick(0);
+            for (var i = 0; i < 10 && !session.IsAtSafePoint; i++) session.ActiveLoop.Simulation.Tick(1); // 18:58 is a busy boundary (ADR-649)
             Assert.That(session.IsAtSafePoint, Is.True);
         }
 
@@ -145,16 +145,15 @@ namespace PastFuture.Tests.EditMode.Endings
 
         // ---- content ----
 
-        [Test] public void Content_SchedulesOneGatedTestAccidentAtTheRuleTime_NotTheFormalEvt010()
+        [Test] public void Content_SchedulesOneGatedTestAccidentAtTheRuleTime_OnlyInTheTestLoop()
         {
-            // EVT_005 to 008 and the calls between them are ADR-647 and ADR-648.
-            var accident = Loop.Definition.InitialEvents.Single(e => !e.EventType.StartsWith("EVT_") && !e.EventType.StartsWith("Main.Call."));
+            var accident = Loop.Definition.InitialEvents.First();
+            Assert.That(MainScenarioContent.CreateSessionDefinition().Loop.InitialEvents.Any(e => e.EventType == TestAccidentService.EventType), Is.False);
             Assert.That((accident.EventType, accident.Time), Is.EqualTo((TestAccidentService.EventType, LoopDefinition.ScheduledAccidentTime)));
             Assert.That(accident.Time, Is.EqualTo(Accident));
             Assert.That(accident.Conditions.Participants.Single().Actor, Is.EqualTo(Player));
             Assert.That(accident.Conditions.Window, Is.EqualTo(GameDuration.Zero));
             Assert.That(accident.Conditions.TestTraceOnlyEffect, Is.False);
-            Assert.That(MainScenarioEvents.All().Single(e => e.Id == "EVT_010").Authoring, Is.EqualTo(FormalEventAuthoring.Unauthored));
             Assert.That(Loop.World.Endings.Records.Count, Is.Zero);
             Assert.That(Loop.TestAccident.Definition, Is.SameAs(accident));
         }
@@ -224,7 +223,7 @@ namespace PastFuture.Tests.EditMode.Endings
                 Loop.Simulation.Commit(Loop.World.BeginChange(Loop.Simulation.Now).Add(EndingOperations.Record(id, actor, cause)).Build()).Violation;
             Assert.That(Try(TestEndings.SurvivedAccident, Player), Is.EqualTo(WorldRuleViolation.EndingAlreadyRecorded));
             Assert.That(Try(TestEndings.AccidentDeath, TestShopContent.Keeper), Is.EqualTo(WorldRuleViolation.InvalidEnding));
-            Assert.That(Try("END_001", Player), Is.EqualTo(WorldRuleViolation.InvalidEnding), "formal endings are not written by the slice");
+            Assert.That(Try("END_002", Player), Is.EqualTo(WorldRuleViolation.InvalidEnding), "an ending without an authored condition is never written");
             Assert.That(Loop.World.Endings.Records.Count, Is.EqualTo(1));
         }
 
@@ -336,7 +335,8 @@ namespace PastFuture.Tests.EditMode.Endings
             Rejected(d => d.Endings[0].Time += 1000, "not the cause's finish time");
             Rejected(d => d.Endings[0].Loop = 2, "another loop");
             Rejected(d => d.Endings[0].Actor = TestShopContent.Keeper.Value, "another actor");
-            Rejected(d => d.Endings[0].Id = "END_001", "a formal id");
+            Rejected(d => d.Endings[0].Id = "END_001", "a formal ending of another cause");
+            Rejected(d => d.Endings[0].Id = "END_002", "an ending that cannot happen yet");
             Rejected(d => d.Endings = null, "missing section");
         }
 
@@ -425,7 +425,7 @@ namespace PastFuture.Tests.EditMode.Endings
         [Test] public void FastForward_GivesTheSameWorldAsPlayingAtNormalSpeed()
         {
             // The same session id, so that the two worlds can be compared byte for byte.
-            var other = new SessionRuntime(_session.Id, MainScenarioContent.CreateSessionDefinition());
+            var other = new SessionRuntime(_session.Id, TestAccidentLoop.Create());
             _sessions.Add(other);
             other.StartFirstLoop();
             Attach(other);

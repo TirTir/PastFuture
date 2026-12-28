@@ -160,7 +160,6 @@ namespace PastFuture.Tests.EditMode.Events
             Assert.That(loop.InitialEvents.Single(e => e.EventType == "EVT_007").Conditions.Participants.Select(p => p.Actor), Is.EqualTo(new[] { Jeongheon, Seojin, Dohyeon }));
             foreach (var row in MainScenarioEvents.All())
                 Assert.That(row.Authoring == FormalEventAuthoring.Authored, Is.EqualTo(loop.Appointments.Any(a => a.Id == row.Id) || loop.InitialEvents.Any(e => e.EventType == row.Id)), row.Id);
-            Assert.That(loop.InitialActors, Has.None.EqualTo(MainScenarioCast.ParkJinsu.Entity), "comes in 4-3");
         }
 
         [Test]

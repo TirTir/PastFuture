@@ -9,7 +9,7 @@ using PastFuture.Domain.Time;
 namespace PastFuture.Application.Content
 {
     /// <summary>
-    /// The M4 test accident of the main loop (ADR-607, 2026-12-11 user approval). Not GDD EVT_010: no vehicle, driver,
+    /// The M4 test accident (ADR-607, 2026-12-11 user approval). Test loops only since ADR-649: Main has the real EVT_010. Not GDD EVT_010: no vehicle, driver,
     /// 박진수 or investigation condition is authored, and the formal row stays unscheduled (ADR-599). It is due at the
     /// game rule's accident time, Day 2 19:00 (Handover 1절), and happens only to a living protagonist standing within
     /// <see cref="Radius"/> of <see cref="Point"/> at that instant; otherwise it expires at once and the loop goes on.

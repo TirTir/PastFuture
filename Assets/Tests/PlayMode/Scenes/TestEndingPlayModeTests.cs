@@ -18,8 +18,7 @@ using UnityEngine.TestTools;
 
 namespace PastFuture.Tests.PlayMode.Scenes
 {
-    // ADR-607: F4 fast-forward, the test accident and Day 3 in the actual slice. Reduced END_T001/T002 (test endings, not
-    // END_001). Direct play stays NotRun.
+    // ADR-607: F4 fast-forward and Day 3 in the actual slice, since ADR-649 with the real accident (EVT_010, END_001). Direct play stays NotRun.
     public sealed class TestEndingPlayModeTests : UnityEngine.InputSystem.InputTestFixture
     {
         private DevelopmentStartup _previous;
@@ -88,31 +87,47 @@ namespace PastFuture.Tests.PlayMode.Scenes
             Assert.That(_root.Loop.World.Endings.Records.Count, Is.Zero);
         }
 
-        [UnityTest] public IEnumerator F4_ThenStandingInTheLaneAtTheAccidentTime_EndsTheLoop_AndTheNextStartsInTheRoomWithTheRecord()
+        private IEnumerator StandOnTheCrosswalk()
+        {
+            _root.Simulation.SetTimeScale(1);
+            for (var i = 0; i < 2; i++)
+            {
+                Rig.RestoreWorldPose(PlayerPose.At(new WorldPosition(-304, 0.05f, -63), 0));
+                yield return Wait(() => Host.Policy.Get(SliceRegions.Avenue).Status == RegionStatus.Active, 20);
+            }
+
+            yield return new UnityEngine.WaitForSeconds(0.5f);
+        }
+
+        [UnityTest] public IEnumerator F4_ThenStandingOnTheCrosswalkAtTheAccidentTime_EndsTheLoop_AndTheNextStartsInTheRoomWithTheRecord()
+        {
+            yield return OpenAndChoose();
+            yield return WalkOut();
+            yield return FastForwardWithF4();
+            yield return StandOnTheCrosswalk();
+            _root.Simulation.SetTimeScale(300);
+            yield return Wait(() => _root.Loop.Id.Sequence == 2, 20);
+            yield return Wait(() => Host.Ready && Rig != null && Rig.transform.position.z > -2.2f, 20);
+            var ending = _root.Session.ExperiencedEndings.Single();
+            Assert.That((ending.Id, ending.Loop, ending.Time), Is.EqualTo((FormalEndings.PredestinedDeath, LoopId.First, Accident)));
+            Assert.That(_root.Session.Archive.Single().Death.CauseKey, Is.EqualTo("EVT_010"));
+            Assert.That(_root.Loop.World.Endings.Records.Count, Is.Zero);
+            Assert.That(_root.Loop.Lifecycle, Is.EqualTo(LoopLifecycleState.AwaitingAbilitySelection));
+        }
+
+        [UnityTest] public IEnumerator F4_ThenStandingWhereTheTestAccidentWas_IsSafe_WithoutANotice_AndDay3Comes()
         {
             yield return OpenAndChoose();
             yield return WalkOut();
             yield return FastForwardWithF4();
             Rig.RestoreWorldPose(PlayerPose.At(new WorldPosition(TestAccidentContent.Point.X, 0.05f, TestAccidentContent.Point.Z), 0));
             yield return new UnityEngine.WaitForSeconds(0.5f);
-            _root.Simulation.SetTimeScale(300);
-            yield return Wait(() => _root.Loop.Id.Sequence == 2, 20);
-            yield return Wait(() => Host.Ready && Rig != null && Rig.transform.position.z > -2.2f, 20);
-            var ending = _root.Session.ExperiencedEndings.Single();
-            Assert.That((ending.Id, ending.Loop, ending.Time), Is.EqualTo((TestEndings.AccidentDeath, LoopId.First, Accident)));
-            Assert.That(_root.Session.Archive.Single().Death.CauseKey, Is.EqualTo("Test.Accident"));
-            Assert.That(_root.Loop.World.Endings.Records.Count, Is.Zero);
-            Assert.That(_root.Loop.Lifecycle, Is.EqualTo(LoopLifecycleState.AwaitingAbilitySelection));
-        }
-
-        [UnityTest] public IEnumerator F4_ThenStayingAway_RecordsSurvival_ShowsTheNotice_AndDay3Comes()
-        {
-            yield return OpenAndChoose();
-            yield return FastForwardWithF4();
             var panel = Rig.GetComponent<PlayerNotebookPanel>();
+            var told = false;
             _root.Simulation.SetTimeScale(300);
-            yield return Wait(() => panel.HudText.Contains("기록: " + TestEndings.DisplayName(TestEndings.SurvivedAccident)), 20);
-            Assert.That(_root.Loop.World.Endings.Records.Single().Time, Is.EqualTo(Accident));
+            yield return Wait(() => { told |= panel.HudText.Contains("기록: "); return _root.Simulation.Now >= GameTime.At(2, 19, 30); }, 20);
+            Assert.That(told, Is.False, "nothing is told (ADR-649)");
+            Assert.That(_root.Loop.World.Endings.Records, Is.Empty);
             Assert.That(_root.Loop.IsTerminationRequested, Is.False);
             _root.Simulation.SetTimeScale(1);
             Assert.That(_root.ToggleFastForward(), Is.False, "F4 only goes up to Day 2 18:55");
@@ -121,7 +136,7 @@ namespace PastFuture.Tests.PlayMode.Scenes
             _root.Simulation.SetTimeScale(1);
             yield return Wait(() => panel.HudText.StartsWith("Day 3"));
             Assert.That(_root.Loop.Id, Is.EqualTo(LoopId.First), "living past the accident time does not end the loop");
-            Assert.That(_root.Loop.World.Endings.Records.Count, Is.EqualTo(1));
+            Assert.That(_root.Loop.World.Endings.Records, Is.Empty);
         }
     }
 }

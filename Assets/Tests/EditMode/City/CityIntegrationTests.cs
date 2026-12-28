@@ -306,9 +306,10 @@ namespace PastFuture.Tests.EditMode.City
             var first = WorldSnapshot.Capture(InitialWorldBuilder.Build(FixedSession, new LoopId(2), run.Session.Definition), _codecs);
             run = LiveDayOne(run, (_, r) => r);
             AdvanceTo(run, GameTime.At(2, 18, 59));
-            Move(run, TestAccidentContent.Point);
+            Move(run, WestCityContent.Crosswalk);
             for (var i = 0; i < 90 && !run.Session.IsLoopEnding; i++) run.Loop.Simulation.Tick(1);
             Assert.That(run.World.LoopState.Termination?.EffectiveTime, Is.EqualTo(GameTime.At(2, 19, 0)));
+            Assert.That(run.World.Endings.Records.Single().Id, Is.EqualTo("END_001"));
             Assert.That(run.Session.AdvanceToNextLoop().Succeeded, Is.True);
 
             Assert.That(run.Now, Is.EqualTo(GameTime.Start));

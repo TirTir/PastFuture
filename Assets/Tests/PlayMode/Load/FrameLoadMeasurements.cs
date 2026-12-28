@@ -238,7 +238,7 @@ namespace PastFuture.Tests.PlayMode.Load
 
             return new SessionDefinition(new ContentVersion("Test.FrameLoad." + walkers, 1), new LoopDefinition("Test.FrameLoad", main.Protagonist, main.SelectionPolicy, main.Abilities,
                 main.InitialEvents, actors, routines, playerStart: main.PlayerStart, spatialItems: main.SpatialItems, investigation: main.Investigation, commerce: main.Commerce,
-                devices: main.Devices, city: main.City, facilities: main.Facilities, npcPace: main.NpcPace, economy: main.Economy, crime: main.Crime, transit: main.Transit));
+                devices: main.Devices, city: main.City, facilities: main.Facilities, npcPace: main.NpcPace, economy: main.Economy, crime: main.Crime, transit: main.Transit, vehicleRun: main.VehicleRun));
         }
     }
 }

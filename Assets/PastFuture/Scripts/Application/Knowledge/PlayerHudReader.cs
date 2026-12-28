@@ -142,7 +142,7 @@ namespace PastFuture.Application.Knowledge
             get
             {
                 var records = _loop.World.Endings.Records;
-                return records.Count == 0 ? null : Domain.Endings.TestEndings.DisplayName(records[records.Count - 1].Id);
+                return records.Count == 0 ? null : Domain.Endings.EndingCatalog.DisplayName(records[records.Count - 1].Id);
             }
         }
 

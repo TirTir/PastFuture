@@ -58,8 +58,9 @@ namespace PastFuture.Application.Content
     /// <summary>
     /// The formal main events EVT_002~010 of GDD 10.4 as data only (ADR-599). EVT_001 is the loop lifecycle (ADR-581).
     /// The rows keep only what the source says. EVT_003, 004, 005 and 007 are authored in <see cref="FormalMeetingsContent"/>
-    /// (ADR-647), EVT_006 and 008 in <see cref="FormalContactsContent"/> (ADR-648); the others are in no loop definition or world, and what is undecided about them (GDD 17.1) is not invented
-    /// here. EVT_010 (the accident, Day 2 19:00) stays a reference.
+    /// (ADR-647), EVT_006 and 008 in <see cref="FormalContactsContent"/> (ADR-648), EVT_010 in <see cref="FormalAccidentContent"/>
+    /// (ADR-649); the others are in no loop definition or world, and what is undecided about them (GDD 17.1) is not invented
+    /// here.
     /// </summary>
     public static class MainScenarioEvents
     {
@@ -88,6 +89,6 @@ namespace PastFuture.Application.Content
             new FormalEventDefinition(id, GameTime.At(day, hour, 0), name, note, MainScenarioCast.Resolve(people), open,
                 Array.IndexOf(AuthoredIds, id) >= 0 ? FormalEventAuthoring.Authored : FormalEventAuthoring.Unauthored);
 
-        private static readonly string[] AuthoredIds = { FormalMeetingsContent.ReportId, FormalMeetingsContent.ContactId, FormalMeetingsContent.QuarrelId, FormalMeetingsContent.FamilyMeetingId, FormalContactsContent.OutOfContactId, FormalContactsContent.NewsId };
+        private static readonly string[] AuthoredIds = { FormalMeetingsContent.ReportId, FormalMeetingsContent.ContactId, FormalMeetingsContent.QuarrelId, FormalMeetingsContent.FamilyMeetingId, FormalContactsContent.OutOfContactId, FormalContactsContent.NewsId, Endings.PredestinedDeathService.EventType };
     }
 }

@@ -155,7 +155,7 @@ namespace PastFuture.Tests.EditMode.World
             Assert.That(sites.Count, Is.EqualTo(19), "one of them of ADR-647");
             var districts = city.Districts.Select(d => sites.Any(s => s.District == d.Id) ? d : new DistrictDefinition(d.Id, d.Number, d.Name, d.EnglishName, DistrictAuthoring.Unauthored));
             var before = new CityDefinition(city.WorldId, districts, sites, city.Portals.Where(p => sites.Count(s => p.Joins(s.Id)) == 2));
-            var old = MainScenarioContent.CreateSessionDefinition().Loop.Npcs.Where(n => !People.Contains(n.Actor) && n.Actor != MedicalEstateContent.BaekJeongheon && n.Actor != MedicalEstateContent.BaekSeojin && n.Actor != OuterCityContent.BaekTaesan && n.Actor != FormalMeetingsContent.HanJaewook && n.Actor != FormalMeetingsContent.Reporter && n.Actor != FormalContactsContent.YoonHaewon && n.Actor != OuterCityContent.BaekDohyeon).ToList();
+            var old = MainScenarioContent.CreateSessionDefinition().Loop.Npcs.Where(n => !People.Contains(n.Actor) && n.Actor != MedicalEstateContent.BaekJeongheon && n.Actor != MedicalEstateContent.BaekSeojin && n.Actor != OuterCityContent.BaekTaesan && n.Actor != FormalMeetingsContent.HanJaewook && n.Actor != FormalMeetingsContent.Reporter && n.Actor != FormalContactsContent.YoonHaewon && n.Actor != FormalAccidentContent.ParkJinsu && n.Actor != OuterCityContent.BaekDohyeon).ToList();
             Assert.That(old.Count, Is.EqualTo(10));
             foreach (var npc in old)
             {

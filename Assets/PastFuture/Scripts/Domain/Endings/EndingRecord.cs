@@ -9,8 +9,8 @@ using PastFuture.Domain.World;
 namespace PastFuture.Domain.Endings
 {
     /// <summary>
-    /// The M4 test endings (ADR-607). Not GDD END_001~012: those keep their ids and conditions (Handover 1절, 16-14)
-    /// and are not written here. Every test ending id starts with <see cref="Prefix"/>.
+    /// The M4 test endings (ADR-607). Not GDD END_001~012: those keep their ids and conditions (Handover 1절, 16-14);
+    /// the one that can happen so far is in <see cref="FormalEndings"/>. Every test ending id starts with <see cref="Prefix"/>.
     /// </summary>
     public static class TestEndings
     {
@@ -29,6 +29,28 @@ namespace PastFuture.Domain.Endings
             id == AccidentDeath ? "테스트 사고로 사망" : id == SurvivedAccident ? "테스트 사고 시각을 살아서 넘김" : id;
     }
 
+    /// <summary>The formal endings that can be recorded so far (GDD 12.2, ADR-649).</summary>
+    public static class FormalEndings
+    {
+        /// <summary>END_001: the protagonist died in the planned accident itself. Another death never records it (END_T002).</summary>
+        public const string PredestinedDeath = "END_001";
+
+        /// <summary>GDD id of the planned accident, the only cause of <see cref="PredestinedDeath"/>.</summary>
+        public const string AccidentEvent = "EVT_010";
+    }
+
+    /// <summary>Every ending a loop can record: test endings (ADR-607) and formal ones (ADR-649).</summary>
+    public static class EndingCatalog
+    {
+        public static bool IsKnown(string id) => TestEndings.IsKnown(id) || id == FormalEndings.PredestinedDeath;
+
+        /// <summary>The ending is the protagonist's death by its cause.</summary>
+        public static bool IsAccidentDeath(string id) => id == TestEndings.AccidentDeath || id == FormalEndings.PredestinedDeath;
+
+        /// <summary>Korean display name for views.</summary>
+        public static string DisplayName(string id) => id == FormalEndings.PredestinedDeath ? "예정된 죽음" : TestEndings.DisplayName(id);
+    }
+
     /// <summary>
     /// One meaningful outcome of a loop (Handover 1절 "엔딩은 의미 있는 결과 기록", 16-14 EndingRecord subset, ADR-607):
     /// which ending, in which loop, when, for whom and what caused it. A record never ends the loop by itself. Immutable.
@@ -37,7 +59,7 @@ namespace PastFuture.Domain.Endings
     {
         public EndingRecord(string id, LoopId loop, GameTime time, EntityId actor, CauseRef cause)
         {
-            if (!TestEndings.IsKnown(id)) throw new ArgumentException($"Unknown ending {id}.", nameof(id));
+            if (!EndingCatalog.IsKnown(id)) throw new ArgumentException($"Unknown ending {id}.", nameof(id));
             if (!loop.IsValid) throw new ArgumentException("An ending belongs to a loop.", nameof(loop));
             if (!actor.IsValid) throw new ArgumentException("An ending needs its actor.", nameof(actor));
             Id = id;
@@ -101,7 +123,7 @@ namespace PastFuture.Domain.Endings
 
             internal override WorldRuleViolation Apply(RuntimeWorldState world, WorldOperationContext context)
             {
-                if (!TestEndings.IsKnown(_id) || _actor != world.LoopState.Protagonist) return WorldRuleViolation.InvalidEnding;
+                if (!EndingCatalog.IsKnown(_id) || _actor != world.LoopState.Protagonist) return WorldRuleViolation.InvalidEnding;
                 var store = world.Endings;
                 if (store.Has(_id)) return WorldRuleViolation.EndingAlreadyRecorded;
                 store.Add(new EndingRecord(_id, world.Loop, context.Time, _actor, _cause));

@@ -61,7 +61,7 @@ namespace PastFuture.Tests.EditMode.Loops
         public void Start()
         {
             _folder = Path.Combine(Path.GetTempPath(), "PastFutureSlice", Guid.NewGuid().ToString("N"));
-            _session = SessionRuntime.CreateNew(MainScenarioContent.CreateSessionDefinition());
+            _session = SessionRuntime.CreateNew(PastFuture.Tests.EditMode.Endings.TestAccidentLoop.Create());
             _session.StartFirstLoop();
             _saves = new SessionSaveService(new FileSessionSaveStore(_folder, _session.Id), _codecs);
             Bind();
@@ -134,7 +134,7 @@ namespace PastFuture.Tests.EditMode.Loops
         {
             var generation = _saves.CommittedGeneration;
             var store = new FileSessionSaveStore(_folder, _session.Id);
-            var load = SessionSaveService.Load(store, MainScenarioContent.CreateSessionDefinition(), _codecs, factory);
+            var load = SessionSaveService.Load(store, PastFuture.Tests.EditMode.Endings.TestAccidentLoop.Create(), _codecs, factory);
             Assert.That(load.Succeeded, Is.True, load.ToString());
             _session.Dispose();
             _session = load.Session;

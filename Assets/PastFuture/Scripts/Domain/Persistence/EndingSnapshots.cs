@@ -78,9 +78,9 @@ namespace PastFuture.Domain.Persistence
                     continue;
                 }
 
-                if (record.Id == TestEndings.AccidentDeath)
+                if (EndingCatalog.IsAccidentDeath(record.Id))
                 {
-                    if (cause.Outcome != ScheduledEventOutcome.Executed || !world.Health.TryGetDeath(record.Actor, out var death)
+                    if ((record.Id == FormalEndings.PredestinedDeath) != (cause.EventType == FormalEndings.AccidentEvent) || cause.Outcome != ScheduledEventOutcome.Executed || !world.Health.TryGetDeath(record.Actor, out var death)
                         || !death.Cause.Equals(record.Cause) || death.Time != record.Time)
                         errors.Add($"Ending {record} does not match the protagonist's death.");
                 }

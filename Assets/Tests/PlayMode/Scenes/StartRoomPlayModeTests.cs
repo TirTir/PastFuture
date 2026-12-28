@@ -340,7 +340,10 @@ namespace PastFuture.Tests.PlayMode.Scenes
         {
             yield return ChoosePaper();
             var controller = _rig.GetComponent<UnityEngine.CharacterController>();
-            controller.enabled = false; _rig.transform.position = new UnityEngine.Vector3(0, 0.05f, -32); controller.enabled = true;
+            // The crosswalk (ADR-649). Its region is not loaded by this scene, so the test lays a floor.
+            var floor = UnityEngine.GameObject.CreatePrimitive(UnityEngine.PrimitiveType.Cube);
+            floor.transform.position = new UnityEngine.Vector3(-304, -0.5f, -63); floor.transform.localScale = new UnityEngine.Vector3(5, 1, 5);
+            controller.enabled = false; _rig.transform.position = new UnityEngine.Vector3(-304, 0.05f, -63); controller.enabled = true;
             yield return null;
             yield return null;
             AdvanceLogicalTimeTo(PastFuture.Domain.Time.GameTime.At(2, 18, 55));
@@ -348,7 +351,7 @@ namespace PastFuture.Tests.PlayMode.Scenes
             yield return WaitSeconds(() => _root.PrecognitionPreview.Version == 2, 5);
             var panel = _rig.GetComponent<PlayerPrecognition>();
             Assert.That(panel.ShownText, Does.Contain("자신이 사망하는 단편"));
-            Assert.That(panel.ShownText, Does.Not.Contain("Test.Accident"));
+            Assert.That(panel.ShownText, Does.Not.Contain("EVT_010").And.Not.Contain("박진수").And.Not.Contain("자동차"));
             Assert.That(_root.World.Health.IsDead(Protagonist), Is.False);
             Assert.That(_root.Loop.Id.Sequence, Is.EqualTo(1));
             Assert.That(_root.Simulation.Now, Is.LessThan(PastFuture.Domain.Time.GameTime.At(2, 19, 0)));

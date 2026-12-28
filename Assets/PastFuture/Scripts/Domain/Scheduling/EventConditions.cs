@@ -4,6 +4,7 @@ using PastFuture.Domain.Entities;
 using PastFuture.Domain.Knowledge;
 using PastFuture.Domain.Spatial;
 using PastFuture.Domain.Time;
+using PastFuture.Domain.Transit;
 using PastFuture.Domain.World;
 
 namespace PastFuture.Domain.Scheduling
@@ -47,6 +48,12 @@ namespace PastFuture.Domain.Scheduling
         /// happened. Derived, never saved. About the world only: a caller learns no more than that nobody answered.
         /// </summary>
         ParticipantUnreachable = 6,
+
+        /// <summary>
+        /// The moving car meets the protagonist where it last was recorded (ADR-649, <c>VehicleRunDefinition.Strikes</c>). Unavailable
+        /// and Error as <see cref="ProtagonistWithin"/>.
+        /// </summary>
+        ProtagonistStruck = 7,
     }
 
     /// <summary>A role of an event bound to one actor (16-4 Bindings). Immutable.</summary>
@@ -68,7 +75,7 @@ namespace PastFuture.Domain.Scheduling
     /// <summary>One authored condition (16-4 Preconditions/CancelConditions, ADR-599 subset). Pure read. Immutable.</summary>
     public sealed class EventConditionDefinition
     {
-        private EventConditionDefinition(string id, EventConditionKind kind, string role, WorldPosition position, float radius, string eventType = null)
+        private EventConditionDefinition(string id, EventConditionKind kind, string role, WorldPosition position, float radius, string eventType = null, VehicleRunDefinition run = null)
         {
             if (string.IsNullOrWhiteSpace(id)) throw new ArgumentException("Condition id must not be empty.", nameof(id));
             if (string.IsNullOrWhiteSpace(role)) throw new ArgumentException("Condition role must not be empty.", nameof(role));
@@ -80,8 +87,10 @@ namespace PastFuture.Domain.Scheduling
             Role = role;
             Position = position;
             if ((kind == EventConditionKind.ParticipantUnreachable) != !string.IsNullOrEmpty(eventType)) throw new ArgumentException("Only an unreachable participant names an event.", nameof(eventType));
+            if ((kind == EventConditionKind.ProtagonistStruck) != (run != null)) throw new ArgumentException("Only a collision names a car.", nameof(run));
             Radius = radius;
             EventType = eventType;
+            Run = run;
         }
 
         public string Id { get; }
@@ -96,6 +105,9 @@ namespace PastFuture.Domain.Scheduling
         /// <summary>The event of <see cref="EventConditionKind.ParticipantUnreachable"/>, scheduled once by the initial world; null otherwise.</summary>
         public string EventType { get; }
 
+        /// <summary>The car of <see cref="EventConditionKind.ProtagonistStruck"/>; null otherwise.</summary>
+        public VehicleRunDefinition Run { get; }
+
         public static EventConditionDefinition Alive(string id, string role) => new EventConditionDefinition(id, EventConditionKind.ParticipantAlive, role, default, 0f);
         public static EventConditionDefinition Dead(string id, string role) => new EventConditionDefinition(id, EventConditionKind.ParticipantDead, role, default, 0f);
         public static EventConditionDefinition Capable(string id, string role) => new EventConditionDefinition(id, EventConditionKind.ParticipantCapable, role, default, 0f);
@@ -106,6 +118,9 @@ namespace PastFuture.Domain.Scheduling
 
         public static EventConditionDefinition Unreachable(string id, string role, string eventType) =>
             new EventConditionDefinition(id, EventConditionKind.ParticipantUnreachable, role, default, 0f, eventType);
+
+        public static EventConditionDefinition Struck(string id, string role, VehicleRunDefinition run) =>
+            new EventConditionDefinition(id, EventConditionKind.ProtagonistStruck, role, default, 0f, run: run);
 
         /// <summary>Reads the world at <paramref name="time"/>; changes nothing.</summary>
         public EventConditionCheck Evaluate(RuntimeWorldState world, IReadOnlyList<EventParticipant> participants, GameTime time)
@@ -142,12 +157,15 @@ namespace PastFuture.Domain.Scheduling
                         return new EventConditionCheck(Id, EventConditionResult.Unavailable, "NoLogicalPosition", actor);
                     return Inside(actor, npc.PositionAt(time));
                 case EventConditionKind.ProtagonistWithin:
+                case EventConditionKind.ProtagonistStruck:
                     if (actor != world.LoopState.Protagonist)
                         return new EventConditionCheck(Id, EventConditionResult.Error, "NotProtagonist", actor);
                     var pose = world.PlayerPose.Current;
                     if (pose == null || pose.Actor != actor)
                         return new EventConditionCheck(Id, EventConditionResult.Unavailable, "NoPlayerPose", actor);
-                    return Inside(actor, pose.Pose.Position);
+                    if (Kind == EventConditionKind.ProtagonistWithin) return Inside(actor, pose.Pose.Position);
+                    var struck = Run.Strikes(world, time, pose.Pose.Position);
+                    return Check(actor, struck, struck ? "Struck" : "Clear");
                 default:
                     return new EventConditionCheck(Id, EventConditionResult.Error, "UnknownKind", actor);
             }

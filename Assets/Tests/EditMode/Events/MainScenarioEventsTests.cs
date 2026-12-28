@@ -72,7 +72,7 @@ namespace PastFuture.Tests.EditMode.Events
         }
 
         [Test]
-        public void FormalEvents_NameOnlyTheSourcedPeople_AndOnlySixAreAuthored()
+        public void FormalEvents_NameOnlyTheSourcedPeople_AndOnlySevenAreAuthored()
         {
             var expected = new Dictionary<string, (string[] People, bool Open)>
             {
@@ -90,20 +90,20 @@ namespace PastFuture.Tests.EditMode.Events
             {
                 Assert.That(row.Participants.Select(p => p.ContentId), Is.EqualTo(expected[row.Id].People), row.Id);
                 Assert.That(row.ParticipantsOpen, Is.EqualTo(expected[row.Id].Open), row.Id);
-                Assert.That(row.Authoring, Is.EqualTo(new[] { "EVT_003", "EVT_004", "EVT_005", "EVT_006", "EVT_007", "EVT_008" }.Contains(row.Id) ? FormalEventAuthoring.Authored : FormalEventAuthoring.Unauthored), row.Id);
+                Assert.That(row.Authoring, Is.EqualTo(new[] { "EVT_003", "EVT_004", "EVT_005", "EVT_006", "EVT_007", "EVT_008", "EVT_010" }.Contains(row.Id) ? FormalEventAuthoring.Authored : FormalEventAuthoring.Unauthored), row.Id);
                 Assert.That(row.Participants.All(p => p.IsPresentActor), Is.True, row.Id);
             }
         }
 
         [Test]
-        public void MainScenario_SchedulesOnlyTheTestAccidentAndAuthoredEvents_AndOnlyTheActorsBuiltSoFar()
+        public void MainScenario_SchedulesOnlyAuthoredEvents_AndOnlyTheActorsBuiltSoFar()
         {
             var loop = MainScenarioContent.CreateSessionDefinition().Loop;
-            // ADR-607: the test accident. ADR-647: EVT_005 and EVT_007. ADR-648: EVT_006, EVT_008 and four calls; unauthored formal events (EVT_010 included) are never scheduled.
-            Assert.That(loop.InitialEvents.Select(e => e.EventType), Is.EqualTo(new[] { "Test.Accident", "EVT_005", "EVT_007", "Main.Call.1", "Main.Call.2", "EVT_006", "Main.Call.3", "Main.Call.4", "EVT_008" }));
-            // ADR-605: the test actors have TestFixture ids. ADR-643: the first formal people are 8, 12, 13 and 14, then (ADR-644) 10, 15 and 16, then (ADR-645) 3 and 6, then (ADR-646) 5 and 11, then (ADR-647) 7 and a reporter, then (ADR-648) 2.
-            Assert.That(loop.InitialActors, Is.EqualTo(new[] { TestMysteryContent.Resident, TestShopContent.Keeper, TestShopContent.Passerby, TestMysteryContent.Investigator, HarborShedContent.Keeper, HarborPoliceContent.Officer, WestCityContent.KangTaeseok, WestCityContent.LeeJunho, WestCityContent.KimSuyeon, WestCityContent.OhMinjae, OldTownCoastContent.JeongMisuk, OldTownCoastContent.ChoiEunju, OldTownCoastContent.JangHyeonwoo, MedicalEstateContent.BaekJeongheon, MedicalEstateContent.BaekSeojin, OuterCityContent.BaekTaesan, OuterCityContent.BaekDohyeon, FormalMeetingsContent.HanJaewook, FormalMeetingsContent.Reporter, FormalContactsContent.YoonHaewon }), "The other NPC ids are reserved, not yet actors of the loop.");
-            Assert.That(loop.Npcs.Select(n => n.Actor), Is.EquivalentTo(new[] { TestMysteryContent.Resident, TestShopContent.Keeper, TestShopContent.Passerby, TestMysteryContent.Investigator, HarborShedContent.Keeper, HarborPoliceContent.Officer, WestCityContent.KangTaeseok, WestCityContent.LeeJunho, WestCityContent.KimSuyeon, WestCityContent.OhMinjae, OldTownCoastContent.JeongMisuk, OldTownCoastContent.ChoiEunju, OldTownCoastContent.JangHyeonwoo, MedicalEstateContent.BaekJeongheon, MedicalEstateContent.BaekSeojin, OuterCityContent.BaekTaesan, OuterCityContent.BaekDohyeon, FormalMeetingsContent.HanJaewook, FormalMeetingsContent.Reporter, FormalContactsContent.YoonHaewon }));
+            // ADR-647: EVT_005 and EVT_007. ADR-648: EVT_006, EVT_008 and four calls. ADR-649: the car's departure and EVT_010, and no test accident any more. Unauthored formal events are never scheduled.
+            Assert.That(loop.InitialEvents.Select(e => e.EventType), Is.EqualTo(new[] { "EVT_005", "EVT_007", "Main.Call.1", "Main.Call.2", "EVT_006", "Main.Call.3", "Main.Call.4", "EVT_008", "Main.Car.Departure", "EVT_010" }));
+            // ADR-605: the test actors have TestFixture ids. ADR-643: the first formal people are 8, 12, 13 and 14, then (ADR-644) 10, 15 and 16, then (ADR-645) 3 and 6, then (ADR-646) 5 and 11, then (ADR-647) 7 and a reporter, then (ADR-648) 2, then (ADR-649) 9.
+            Assert.That(loop.InitialActors, Is.EqualTo(new[] { TestMysteryContent.Resident, TestShopContent.Keeper, TestShopContent.Passerby, TestMysteryContent.Investigator, HarborShedContent.Keeper, HarborPoliceContent.Officer, WestCityContent.KangTaeseok, WestCityContent.LeeJunho, WestCityContent.KimSuyeon, WestCityContent.OhMinjae, OldTownCoastContent.JeongMisuk, OldTownCoastContent.ChoiEunju, OldTownCoastContent.JangHyeonwoo, MedicalEstateContent.BaekJeongheon, MedicalEstateContent.BaekSeojin, OuterCityContent.BaekTaesan, OuterCityContent.BaekDohyeon, FormalMeetingsContent.HanJaewook, FormalMeetingsContent.Reporter, FormalContactsContent.YoonHaewon, FormalAccidentContent.ParkJinsu }), "The other NPC ids are reserved, not yet actors of the loop.");
+            Assert.That(loop.Npcs.Select(n => n.Actor), Is.EquivalentTo(new[] { TestMysteryContent.Resident, TestShopContent.Keeper, TestShopContent.Passerby, TestMysteryContent.Investigator, HarborShedContent.Keeper, HarborPoliceContent.Officer, WestCityContent.KangTaeseok, WestCityContent.LeeJunho, WestCityContent.KimSuyeon, WestCityContent.OhMinjae, OldTownCoastContent.JeongMisuk, OldTownCoastContent.ChoiEunju, OldTownCoastContent.JangHyeonwoo, MedicalEstateContent.BaekJeongheon, MedicalEstateContent.BaekSeojin, OuterCityContent.BaekTaesan, OuterCityContent.BaekDohyeon, FormalMeetingsContent.HanJaewook, FormalMeetingsContent.Reporter, FormalContactsContent.YoonHaewon, FormalAccidentContent.ParkJinsu }));
             Assert.That(loop.InitialActors.Take(6).All(a => a.Value >= 900000), Is.True);
         }
     }

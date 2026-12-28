@@ -150,15 +150,14 @@ namespace PastFuture.Tests.EditMode.Events
         {
             var loop = MainScenarioContent.CreateSessionDefinition().Loop;
             Assert.That(Haewon, Is.EqualTo(MainScenarioCast.YoonHaewon.Entity));
-            Assert.That(loop.InitialActors.Last(), Is.EqualTo(Haewon));
-            Assert.That(loop.InitialActors, Has.None.EqualTo(MainScenarioCast.ParkJinsu.Entity), "comes in 4-3");
+            Assert.That(loop.InitialActors.Skip(19).First(), Is.EqualTo(Haewon));
             Assert.That(loop.InitialEvents.Where(e => e.EventType.StartsWith("Main.Call.") || e.EventType == "EVT_006" || e.EventType == "EVT_008").Select(e => (e.EventType, e.Time)), Is.EqualTo(new[]
             {
                 ("Main.Call.1", GameTime.At(1, 11, 0)), ("Main.Call.2", GameTime.At(1, 14, 0)), ("EVT_006", GameTime.At(1, 21, 0)),
                 ("Main.Call.3", GameTime.At(1, 21, 5)), ("Main.Call.4", GameTime.At(2, 9, 0)), ("EVT_008", GameTime.At(2, 12, 0)),
             }));
             foreach (var id in new[] { "EVT_006", "EVT_008" }) Assert.That(MainScenarioEvents.Find(id).Authoring, Is.EqualTo(FormalEventAuthoring.Authored), id);
-            foreach (var id in new[] { "EVT_002", "EVT_009", "EVT_010" }) Assert.That(MainScenarioEvents.Find(id).Authoring, Is.EqualTo(FormalEventAuthoring.Unauthored), id);
+            foreach (var id in new[] { "EVT_002", "EVT_009" }) Assert.That(MainScenarioEvents.Find(id).Authoring, Is.EqualTo(FormalEventAuthoring.Unauthored), id);
             var news = loop.InitialEvents.Single(e => e.EventType == "EVT_008").Conditions.Message;
             Assert.That(news.Value, Is.EqualTo("윤해원은 무사하며 해안에 머물고 있다."));
             Assert.That(news.Value, Does.Not.Contain("민박"));

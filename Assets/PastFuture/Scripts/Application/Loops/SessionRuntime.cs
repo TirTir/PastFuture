@@ -318,7 +318,7 @@ namespace PastFuture.Application.Loops
                     throw new InvalidOperationException($"Ending {ending} does not follow the session's finished loops.");
                 var loop = archive[index];
                 if (ending.Time > loop.FinalTime
-                    || (ending.Id == TestEndings.AccidentDeath
+                    || (EndingCatalog.IsAccidentDeath(ending.Id)
                         && (loop.Reason != LoopTerminationReason.PlayerDeath || loop.Death == null || loop.Death.Time != ending.Time
                             || !loop.Death.Cause.Equals(ending.Cause))))
                     throw new InvalidOperationException($"Ending {ending} does not match {loop}.");
