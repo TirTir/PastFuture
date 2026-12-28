@@ -746,6 +746,14 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 읽지 않은 자료가 없어진 것은 HUD, 노트, 보드에 알리지 않는다.
 - 의료 구역 장면만 다시 만들 때는 `StartRoomSceneBuilder.BuildMedicalScene`을 쓴다.
 
+## 7.66 대화 주제와 보관하는 물건 (ADR-651)
+
+- 정식 인물의 대화는 `DialogueTopicDefinition`으로 만든다. 한 사람에게 최대 4개이고, 증언(`TestimonyDefinition`)이 있는 인물이나 조사원에게는 만들 수 없다.
+- 고를 수 있는지는 `InvestigationOperations.CanAsk` 한 곳에서 판단한다. 아는 것은 이전 회차의 기억도 되지만, 보여 주기는 지금 손에 든 물건만 된다.
+- 상대가 들은 것과 본 것은 그 인물의 지식으로 남는다. 상대는 이전 회차의 대화를 모른다.
+- 대답에 인물의 이름을 쓰지 않는다. 플레이어가 아직 모르는 이름은 `personNames`에도 넣지 않고 “서점 주인”처럼 적는다.
+- 인물이 보관하는 물건은 `ItemPlacement.KeptBy`다. 화면에 없고, 주제의 `puts`로만 내려놓는다. 저장을 불러올 때 대화 기록과 맞는지 확인한다.
+
 ## 8. Windows 빌드 (ADR-571)
 
 - Mac에서는 Windows **Mono** Development Build만 만든다. Windows IL2CPP는 Windows 호스트가 필요하다.
