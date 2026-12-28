@@ -176,7 +176,7 @@ namespace PastFuture.Domain.Investigation
         public InvestigationDefinition(IEnumerable<DocumentDefinition> documents, IEnumerable<TestimonyDefinition> testimonies,
             IEnumerable<SightingDefinition> sightings, float reach = DefaultReach, IEnumerable<MemoryDefinition> memories = null, OldMemoryDefinition oldMemory = null,
             IEnumerable<AfterimageDefinition> afterimages = null, CaseDefinition @case = null,
-            IReadOnlyDictionary<EntityId, string> personNames = null)
+            IReadOnlyDictionary<EntityId, string> personNames = null, IEnumerable<DialogueTopicDefinition> topics = null)
         {
             var docs = Copy(documents); var talks = Copy(testimonies); var seen = Copy(sightings);
             if (!(reach > 0) || float.IsInfinity(reach)) throw new ArgumentException("Invalid reach.");
@@ -217,6 +217,24 @@ namespace PastFuture.Domain.Investigation
                     throw new ArgumentException("Invalid case.");
             }
 
+            // ADR-651: an NPC has either topics or one testimony, and what it puts down is a document that lies at its authored place then.
+            var dialogue = Copy(topics); var kept = new HashSet<EntityId>();
+            for (var i = 0; i < dialogue.Count; i++)
+            {
+                var t = dialogue[i];
+                if (dialogue.FindIndex(o => o.Id == t.Id) != i || !keys.Add(t.AnswerKey) || !keys.Add(t.ToldKey) || npcs.Contains(t.Npc) || @case?.Assessor == t.Npc
+                    || (t.Shows != null && dialogue.FindAll(o => o.Npc == t.Npc && o.Shows == t.Shows).Count > 1) // it is learned once
+                    || dialogue.FindAll(o => o.Npc == t.Npc).Count > MaxTopicsPerNpc) throw new ArgumentException("Duplicate or excess dialogue topic.");
+                foreach (var id in t.After)
+                {
+                    var earlier = dialogue.FindIndex(o => o.Id == id);
+                    if (earlier < 0 || earlier >= i || dialogue[earlier].Npc != t.Npc) throw new ArgumentException("A topic can only follow an earlier one of the same person.");
+                }
+                if ((t.Shows != null && !docs.Exists(d => d.EvidenceId == t.Shows)) || (t.Puts.IsValid && (!docs.Exists(d => d.Item == t.Puts) || !kept.Add(t.Puts))))
+                    throw new ArgumentException("A topic names an unknown document.");
+            }
+
+            Topics = dialogue.AsReadOnly();
             var names = new Dictionary<EntityId, string>();
             if (personNames != null)
                 foreach (var pair in personNames)
@@ -240,6 +258,20 @@ namespace PastFuture.Domain.Investigation
 
         /// <summary>The name shown for the person a piece of information came from (ADR-621), or null when none is authored.</summary>
         public string FindPersonName(EntityId person) => _personNames.TryGetValue(person, out var name) ? name : null;
+
+        /// <summary>As many as the number keys the player chooses with (ADR-651).</summary>
+        public const int MaxTopicsPerNpc = 4;
+
+        /// <summary>What can be brought up with the NPCs, in authored order (ADR-651).</summary>
+        public IReadOnlyList<DialogueTopicDefinition> Topics { get; }
+        public DialogueTopicDefinition FindTopic(string id) { foreach (var t in Topics) if (t.Id == id) return t; return null; }
+        public bool HasTopics(EntityId npc) { foreach (var t in Topics) if (t.Npc == npc) return true; return false; }
+
+        /// <summary>The topic with which a kept item is put down, or null when nobody keeps it at the start of a loop.</summary>
+        public DialogueTopicDefinition FindKeeping(EntityId item) { foreach (var t in Topics) if (t.Puts.IsValid && t.Puts == item) return t; return null; }
+
+        /// <summary>The named record on whatever item carries it.</summary>
+        public DocumentDefinition FindEvidence(string evidenceId) { foreach (var d in Documents) if (d.EvidenceId == evidenceId) return d; return null; }
 
         /// <summary>The question an assessor judges (ADR-619), or null.</summary>
         public CaseDefinition Case { get; }

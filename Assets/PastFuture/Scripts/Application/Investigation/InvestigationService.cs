@@ -62,6 +62,18 @@ namespace PastFuture.Application.Investigation
         public override int GetHashCode() => 1;
     }
 
+    /// <summary>The protagonist brings up a topic with an NPC (ADR-651).</summary>
+    public sealed class AskCommand : ICommandPayload, IEquatable<AskCommand>
+    {
+        public const string TypeName = "Investigation.Ask";
+        public AskCommand(string topic) => Topic = topic;
+        public string CommandType => TypeName;
+        public string Topic { get; }
+        public bool Equals(AskCommand other) => other != null && Topic == other.Topic;
+        public override bool Equals(object obj) => Equals(obj as AskCommand);
+        public override int GetHashCode() => Topic?.GetHashCode() ?? 0;
+    }
+
     /// <summary>
     /// Loop rules of the test investigation (ADR-605). Created by <see cref="Loops.LoopRuntime"/> so a prediction sandbox
     /// runs the same rules (its sightings stay in the sandbox world). Talking and reading are Player Commands checked
@@ -72,9 +84,12 @@ namespace PastFuture.Application.Investigation
         private readonly SimulationCoordinator _simulation;
         private readonly EntityId _protagonist;
         private readonly DeviceNetworkDefinition _devices;
+        private readonly Func<Domain.Knowledge.KnowledgeKey, bool> _remembers;
 
-        public InvestigationService(SimulationCoordinator simulation, EntityId protagonist, InvestigationDefinition definition, DeviceNetworkDefinition devices = null)
+        public InvestigationService(SimulationCoordinator simulation, EntityId protagonist, InvestigationDefinition definition, DeviceNetworkDefinition devices = null,
+            Func<Domain.Knowledge.KnowledgeKey, bool> remembers = null)
         {
+            _remembers = remembers ?? (_ => false);
             _devices = devices;
             Card = definition == null ? null : devices?.Card;
             _simulation = simulation ?? throw new ArgumentNullException(nameof(simulation));
@@ -83,7 +98,7 @@ namespace PastFuture.Application.Investigation
             var store = simulation.World.Investigation;
             if (definition == null)
             {
-                if (store.Documents.Count != 0 || store.Testimonies.Count != 0 || store.Sightings.Count != 0 || store.Submissions.Count != 0 || store.Relays.Count != 0)
+                if (store.Documents.Count != 0 || store.Testimonies.Count != 0 || store.Sightings.Count != 0 || store.Submissions.Count != 0 || store.Relays.Count != 0 || store.Dialogues.Count != 0)
                     throw new ArgumentException("The saved world has an investigation that its definition does not.");
                 return;
             }
@@ -96,6 +111,7 @@ namespace PastFuture.Application.Investigation
                 if (definition.FindTestimony(testimony.Npc) == null && definition.Case?.Assessor != testimony.Npc) throw new ArgumentException("Saved testimony is not defined.");
             // ADR-624: stated while available, and hearsay only after the authored speaker told it.
             if (!InvestigationOperations.TestimoniesFollow(simulation.World, definition)) throw new ArgumentException("Saved testimony or relay could not have been given.");
+            if (!InvestigationOperations.DialoguesFollow(simulation.World, definition)) throw new ArgumentException("Saved dialogues or kept items do not follow from the definition.");
             foreach (var sighting in store.Sightings)
                 if (Find(sighting) == null) throw new ArgumentException("Saved sighting is not defined.");
 
@@ -111,6 +127,7 @@ namespace PastFuture.Application.Investigation
             }
 
             simulation.RegisterHandler(TalkCommand.TypeName, this);
+            if (definition.Topics.Count > 0) simulation.RegisterHandler(AskCommand.TypeName, this);
             simulation.RegisterHandler(ReadDocumentCommand.TypeName, this);
             foreach (var testimony in definition.Testimonies) _hasHearsay |= testimony.IsHearsay;
             if (definition.Sightings.Count > 0 || _hasHearsay) simulation.RegisterStateReactionWork(this);
@@ -129,6 +146,24 @@ namespace PastFuture.Application.Investigation
         public InvestigationDefinition Definition { get; }
         public float Reach => Definition?.Reach ?? 0f;
         public bool CanTalkTo(EntityId npc) => Definition?.FindTestimony(npc) != null;
+
+        /// <summary>The NPC has topics to talk about at all (ADR-651). It says nothing about whether one is open now.</summary>
+        public bool HasTopics(EntityId npc) => npc.IsValid && Definition?.HasTopics(npc) == true;
+        public bool CanConverse(EntityId npc) => Definition != null
+            && InvestigationOperations.CanConverse(_simulation.World, _protagonist, npc, Definition.Reach, _simulation.Now) == WorldRuleViolation.None;
+
+        /// <summary>What the protagonist can bring up with the NPC now, in authored order (ADR-651).</summary>
+        public System.Collections.Generic.IReadOnlyList<DialogueTopicDefinition> OpenTopics(EntityId npc)
+        {
+            var open = new System.Collections.Generic.List<DialogueTopicDefinition>();
+            if (Definition != null)
+                foreach (var topic in Definition.Topics)
+                    if (topic.Npc == npc && InvestigationOperations.CanAsk(_simulation.World, _protagonist, Definition, topic, _remembers, _simulation.Now) == WorldRuleViolation.None) open.Add(topic);
+            return open.AsReadOnly();
+        }
+
+        /// <summary>It was already brought up in this loop.</summary>
+        public bool WasAsked(DialogueTopicDefinition topic) => _simulation.World.Investigation.TryGetDialogue(topic.Id, out _);
 
         /// <summary>The card a camera recording can be copied onto (ADR-623), or null.</summary>
         public RecordCardDefinition Card { get; }
@@ -169,6 +204,7 @@ namespace PastFuture.Application.Investigation
         public CommandSubmission Submit(EntityId item) => _simulation.Submit(CommandSource.Player, _protagonist, new SubmitDocumentCommand(item));
         public CommandSubmission Report() => _simulation.Submit(CommandSource.Player, _protagonist, new ReportTestimonyCommand());
         public CommandSubmission Talk(EntityId npc) => _simulation.Submit(CommandSource.Player, _protagonist, new TalkCommand(npc));
+        public CommandSubmission Ask(DialogueTopicDefinition topic) => _simulation.Submit(CommandSource.Player, _protagonist, new AskCommand(topic?.Id));
         public CommandSubmission Read(EntityId item, string evidenceId = null) => _simulation.Submit(CommandSource.Player, _protagonist, new ReadDocumentCommand(item, evidenceId));
         public bool TryGetReceipt(CommandId command, out CommandReceipt receipt) => _simulation.TryGetReceipt(command, out receipt);
 
@@ -183,6 +219,11 @@ namespace PastFuture.Application.Investigation
                     var testimony = Definition.FindTestimony(talk.Npc);
                     if (testimony == null) return CommandHandlerResult.Rejected(CommandRejection.InvalidPayload);
                     operation = InvestigationOperations.Talk(_protagonist, testimony, Definition.Reach);
+                    break;
+                case AskCommand ask:
+                    var topic = Definition.FindTopic(ask.Topic);
+                    if (topic == null) return CommandHandlerResult.Rejected(CommandRejection.InvalidPayload);
+                    operation = InvestigationOperations.Ask(_protagonist, Definition, topic, _remembers);
                     break;
                 case ReadDocumentCommand read:
                     var document = Definition.FindDocument(read.Item, read.EvidenceId);

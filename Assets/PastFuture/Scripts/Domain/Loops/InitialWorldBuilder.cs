@@ -107,6 +107,10 @@ namespace PastFuture.Domain.Loops
             foreach (var claim in loopDefinition.InitialClaims)
                 change.Add(PastFuture.Domain.Knowledge.ClaimOperations.Assert(claim.Owner, claim.Key, claim.Value, PastFuture.Domain.Knowledge.KnowledgeTemporalScope.Historical, 0));
             foreach(var item in loopDefinition.SpatialItems)change.Add(ItemSpatialOperations.Initialize(item.Item,item.Initial));
+            // ADR-651: after its place is known, whoever keeps a document takes it out of sight.
+            if (loopDefinition.Investigation != null)
+                foreach (var topic in loopDefinition.Investigation.Topics)
+                    if (topic.Puts.IsValid) change.Add(ItemOperations.Keep(topic.Puts, topic.Npc));
             foreach (var npc in loopDefinition.Npcs) change.Add(NpcOperations.Initialize(npc));
             foreach(var appointment in loopDefinition.Appointments)change.Add(AppointmentOperations.Initialize(appointment));
             if (loopDefinition.Perception != null) change.Add(PerceptionOperations.Initialize(loopDefinition.Perception));
@@ -275,7 +279,7 @@ namespace PastFuture.Domain.Loops
                     problems.Add($"Device {device.Id} is not in its defined initial state.");
             }
             var investigation = world.Investigation;
-            if (investigation.Documents.Count != documents.Count || investigation.Testimonies.Count != 0 || investigation.Sightings.Count != 0 || investigation.Submissions.Count != 0 || investigation.Relays.Count != 0
+            if (investigation.Documents.Count != documents.Count || investigation.Testimonies.Count != 0 || investigation.Sightings.Count != 0 || investigation.Submissions.Count != 0 || investigation.Relays.Count != 0 || investigation.Dialogues.Count != 0
                 || world.KnowledgeSources.Claims.Count != documents.Count + loop.InitialClaims.Count || world.KnowledgeSources.Observations.Count != 0)
                 problems.Add("Invalid initial investigation state.");
             foreach (var document in documents)
@@ -284,7 +288,8 @@ namespace PastFuture.Domain.Loops
                     || !world.KnowledgeSources.TryGetClaim(record.Claim, out var claim) || claim.Key != document.Key || claim.Value != document.Text
                     || claim.Speaker != document.Source || claim.Scope != PastFuture.Domain.Knowledge.KnowledgeTemporalScope.Historical
                     || claim.OccurrenceTime != document.WrittenAt || claim.ObservationId != 0 || claim.ParentId != 0
-                    || !world.Items.TryGetPlacement(document.Item, out var placement) || placement.Kind != ItemPlacementKind.InWorld
+                    || !world.Items.TryGetPlacement(document.Item, out var placement)
+                    || !placement.Equals(loop.Investigation.FindKeeping(document.Item) is { } keeping ? ItemPlacement.KeptBy(keeping.Npc) : ItemPlacement.InWorld)
                     || !world.Items.TryGetMass(document.Item, out var mass) || mass != document.Mass)
                     problems.Add($"Document {document.Item} is not in its defined initial state.");
             }

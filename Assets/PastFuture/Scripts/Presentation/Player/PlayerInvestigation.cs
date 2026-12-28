@@ -35,6 +35,8 @@ namespace PastFuture.Presentation.Player
         private EntityId _leafedItem;
         private int _leafedIndex;
         private bool _pendingTalk, _pendingAssessor;
+        private DialogueTopicDefinition _pendingTopic;
+        private int _closedFrame = -1;
 
         public bool IsInitialized => _investigation?.Definition != null;
         public CommandReceipt LastReceipt { get; private set; }
@@ -46,6 +48,18 @@ namespace PastFuture.Presentation.Player
         /// <summary>The last notice is the content of a document, which takes longer to read than a short answer (ADR-642).</summary>
         public bool LastNoticeIsDocument { get; private set; }
 
+        /// <summary>Whom the player is talking with (ADR-651), or None. Time goes on, and so does everything else the player does.</summary>
+        public EntityId Partner { get; private set; }
+
+        /// <summary>The partner's last answer in this conversation, or null.</summary>
+        public string Answer { get; private set; }
+        public bool IsConversing => Partner.IsValid;
+
+        /// <summary>What the player can say now; the number keys pick from exactly this list.</summary>
+        public System.Collections.Generic.IReadOnlyList<DialogueTopicDefinition> Topics =>
+            IsConversing ? _investigation.OpenTopics(Partner) : System.Array.Empty<DialogueTopicDefinition>();
+        public bool WasAsked(DialogueTopicDefinition topic) => _investigation.WasAsked(topic);
+
         public void Initialize(InvestigationService investigation, ItemInteractionService items, ObserverKnowledgeReader reader)
         {
             _investigation = investigation ?? throw new System.ArgumentNullException(nameof(investigation));
@@ -53,7 +67,7 @@ namespace PastFuture.Presentation.Player
             _reader = reader ?? throw new System.ArgumentNullException(nameof(reader));
             _rig = GetComponent<FirstPersonPlayerRig>(); _actor = GetComponent<EntityView>();
             _camera = GetComponentInChildren<UnityEngine.Camera>(true).transform;
-            _pending = CommandId.None; _leafedItem = EntityId.None; _leafedIndex = 0;
+            _pending = CommandId.None; _leafedItem = EntityId.None; _leafedIndex = 0; _pendingTopic = null; Partner = EntityId.None; Answer = null;
         }
 
         /// <summary>True when the player is aiming at an NPC that can be asked or that judges the case (ADR-619), within the probe distance.</summary>
@@ -64,13 +78,13 @@ namespace PastFuture.Presentation.Player
             if (!UnityEngine.Physics.Raycast(_camera.position, _camera.forward, out var hit, InteractionProbe.ProbeDistance,
                     UnityEngine.Physics.DefaultRaycastLayers, UnityEngine.QueryTriggerInteraction.Ignore)) return false;
             var view = hit.collider.GetComponentInParent<EntityView>();
-            if (view == null || !view.IsBound || !(_investigation.CanTalkTo(view.EntityId) || _investigation.IsAssessor(view.EntityId))) return false;
+            if (view == null || !view.IsBound || !(_investigation.CanTalkTo(view.EntityId) || _investigation.HasTopics(view.EntityId) || _investigation.IsAssessor(view.EntityId))) return false;
             npc = view.EntityId; distance = hit.distance;
             return true;
         }
 
-        /// <summary>E is for talking in this frame: the item interaction leaves it alone (no drop or pick-up).</summary>
-        public bool ClaimsInteract => TryGetTalkTarget(out _, out var distance) && distance <= _investigation.Reach;
+        /// <summary>E is for talking in this frame, also when it ends a conversation: the item interaction leaves it alone (no drop or pick-up).</summary>
+        public bool ClaimsInteract => IsConversing || _closedFrame == UnityEngine.Time.frameCount || TryGetTalkTarget(out _, out var distance) && distance <= _investigation.Reach;
 
         /// <summary>The document the R key would read: a held one first, otherwise the aimed-at one.</summary>
         public bool TryGetReadTarget(out EntityId item, out float distance, out bool held)
@@ -103,9 +117,11 @@ namespace PastFuture.Presentation.Player
         {
             if (!IsInitialized || _rig == null) return;
             if (_pending.IsValid) { Finish(); return; }
+            if (IsConversing) { Converse(); return; }
             if (_rig.InteractPressedThisFrame && TryGetTalkTarget(out var npc, out var distance) && distance <= _investigation.Reach)
             {
                 if (_investigation.IsAssessor(npc)) { Approach(); return; }
+                if (_investigation.HasTopics(npc)) { Begin(npc); return; }
                 _pendingKey = _investigation.Definition.FindTestimony(npc).Key; _pendingTalk = true; _pendingAssessor = false; _pendingCard = false;
                 Track(_investigation.Talk(npc));
             }
@@ -119,6 +135,27 @@ namespace PastFuture.Presentation.Player
                 if (record != null && _pending.IsValid) { _leafedIndex = item == _leafedItem ? _leafedIndex + 1 : 1; _leafedItem = item; }
             }
         }
+
+        private void Begin(EntityId npc)
+        {
+            if (!_investigation.CanConverse(npc)) { Show("지금은 말을 걸 수 없습니다."); return; }
+            if (_investigation.OpenTopics(npc).Count == 0) { Show("지금은 물어볼 것이 없습니다."); return; }
+            Partner = npc; Answer = null;
+        }
+
+        /// <summary>E ends it; so does the partner when it walks off, is hurt or dies, or the player when it walks away.</summary>
+        private void Converse()
+        {
+            if (_rig.InteractPressedThisFrame) { End(); return; }
+            if (!_investigation.CanConverse(Partner)) { End(); Show("대화가 끝났습니다."); return; }
+            var topics = Topics; var choice = _rig.ChoicePressedThisFrame;
+            if (choice == 0 || choice > topics.Count) return;
+            _pendingTopic = topics[choice - 1]; _pendingTalk = true; _pendingAssessor = false; _pendingCard = false;
+            Track(_investigation.Ask(_pendingTopic));
+            if (!_pending.IsValid) _pendingTopic = null;
+        }
+
+        private void End() { Partner = EntityId.None; Answer = null; _closedFrame = UnityEngine.Time.frameCount; }
 
         /// <summary>E at the assessor (ADR-619): hand over the held document, else pass the testimony on, else ask for the judgement.</summary>
         private void Approach()
@@ -157,6 +194,13 @@ namespace PastFuture.Presentation.Player
             if (!_investigation.TryGetReceipt(_pending, out var receipt)) return;
             _pending = CommandId.None; LastReceipt = receipt;
             UnityEngine.Debug.Log($"{LogPrefix} Investigation result: {receipt}", this);
+            if (_pendingTopic != null)
+            {
+                var topic = _pendingTopic; _pendingTopic = null;
+                if (!receipt.IsCompleted) Show("대답이 없습니다.");
+                else foreach (var view in _reader.GetClaims(topic.AnswerKey)) Answer = view.Value;
+                return;
+            }
             if (receipt.IsCompleted && _pendingAssessor) { Show(JudgementText()); return; }
             if (receipt.IsCompleted)
             {
@@ -183,6 +227,6 @@ namespace PastFuture.Presentation.Player
 
         private void Show(string notice, bool isDocument = false) { LastNotice = notice; LastNoticeIsDocument = isDocument; NoticeSequence++; }
 
-        private void OnDisable() { _pending = CommandId.None; }
+        private void OnDisable() { _pending = CommandId.None; _pendingTopic = null; Partner = EntityId.None; Answer = null; }
     }
 }

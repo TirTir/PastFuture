@@ -135,7 +135,7 @@ namespace PastFuture.Tests.EditMode.Commerce
 
         [Test] public void Content_UsesTestIds_AndTheInitialWorldHasTheOpeningMoneyAndOneUnsoldProduct()
         {
-            Assert.That(MainScenarioContent.Version, Is.EqualTo(new ContentVersion("PastFuture.Main", 34)));
+            Assert.That(MainScenarioContent.Version, Is.EqualTo(new ContentVersion("PastFuture.Main", 35)));
             foreach (var id in new[] { Keeper, TestShopContent.Passerby, Product })
                 Assert.That(EntityIdRanges.Classify(id), Is.EqualTo(EntityIdRange.TestFixture));
             Assert.That(Loop.Definition.Npcs.Count, Is.EqualTo(21), "ADR-649 and ADR-648 added one person each, ADR-647 added two people, ADR-629 added the shed keeper, ADR-632 the test officer, ADR-643 four people of 02 and 01, ADR-644 three shop keepers, ADR-645 two people of 06, ADR-646 two people of 07 and 06.");

@@ -111,7 +111,7 @@ namespace PastFuture.Application.Loops
             Transit = new PastFuture.Application.Transit.TransitService(this);
             VehicleRun = new PastFuture.Application.Transit.VehicleRunService(this);
             ItemSpatial = new ItemSpatialService(this);
-            Investigation = new PastFuture.Application.Investigation.InvestigationService(Simulation, Definition.Protagonist, Definition.Investigation, Definition.Devices);
+            Investigation = new PastFuture.Application.Investigation.InvestigationService(Simulation, Definition.Protagonist, Definition.Investigation, Definition.Devices, InheritedKnowledge.Contains);
             Commerce = new PastFuture.Application.Commerce.CommerceService(Simulation, Definition.Protagonist, Definition.Commerce);
             Payroll = new PastFuture.Application.Commerce.PayrollService(Simulation, Definition.Economy);
             Crime = new PastFuture.Application.Crime.CrimeService(this);

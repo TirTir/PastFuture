@@ -186,7 +186,14 @@ namespace PastFuture.Domain.Persistence
             // ADR-624: an NPC knows another's testimony because that one told it.
             if (world.Investigation.TryGetRelay(k.Owner, out var relay) && world.Investigation.TryGetTestimony(relay.Speaker, out var told) && told.Claim == c.Id)
                 return relay.At == k.AcquiredTime && k.Channel == KnowledgeChannel.Communication;
+            // ADR-651: an NPC knows what the protagonist told or showed it.
+            foreach (var dialogue in world.Investigation.Dialogues)
+                if (dialogue.Npc == k.Owner && dialogue.Told == c.Id)
+                    return dialogue.At == k.AcquiredTime && k.Channel == (world.Investigation.TryGetDocument(c.Id, out _) ? KnowledgeChannel.Document : KnowledgeChannel.Communication);
             if (k.Owner != world.LoopState.Protagonist) return false;
+            if (k.Channel == KnowledgeChannel.Communication)
+                foreach (var dialogue in world.Investigation.Dialogues)
+                    if (dialogue.Answer == c.Id) return dialogue.At == k.AcquiredTime;
             if (k.Channel == KnowledgeChannel.Communication)
                 return world.Investigation.TryGetTestimony(c.Speaker, out var testimony) && testimony.Claim == c.Id;
             if (k.Channel == KnowledgeChannel.Document)

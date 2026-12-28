@@ -82,6 +82,25 @@ namespace PastFuture.Domain.Investigation
         public bool IsStatement => !Item.IsValid;
     }
 
+    /// <summary>One topic the protagonist brought up in this loop (ADR-651), once however often it is repeated.</summary>
+    public sealed class DialogueRecord
+    {
+        public DialogueRecord(string topic, EntityId npc, long answer, long told, GameTime at)
+        {
+            if (string.IsNullOrEmpty(topic) || !npc.IsValid || answer <= 0 || told < 0 || told == answer) throw new ArgumentException("Invalid dialogue record.");
+            Topic = topic; Npc = npc; Answer = answer; Told = told; At = at;
+        }
+        public string Topic { get; }
+        public EntityId Npc { get; }
+
+        /// <summary>The claim of what the NPC said.</summary>
+        public long Answer { get; }
+
+        /// <summary>The claim the NPC was told, or that of the document it was shown; 0 when it learned nothing.</summary>
+        public long Told { get; }
+        public GameTime At { get; }
+    }
+
     /// <summary>Loop-scoped investigation state (ADR-605). Changes only through <see cref="InvestigationOperations"/>.</summary>
     public sealed class InvestigationStore
     {
@@ -90,7 +109,12 @@ namespace PastFuture.Domain.Investigation
         private readonly SortedDictionary<(long, int, bool), SightingRecord> _sightings = new SortedDictionary<(long, int, bool), SightingRecord>();
         private readonly SortedDictionary<long, SubmissionRecord> _submissions = new SortedDictionary<long, SubmissionRecord>();
         private readonly SortedDictionary<EntityId, RelayRecord> _relays = new SortedDictionary<EntityId, RelayRecord>();
+        private readonly List<DialogueRecord> _dialogues = new List<DialogueRecord>();
         internal InvestigationStore() { }
+
+        /// <summary>In the order they were brought up.</summary>
+        public IReadOnlyList<DialogueRecord> Dialogues => new List<DialogueRecord>(_dialogues).AsReadOnly();
+        public bool TryGetDialogue(string topic, out DialogueRecord record) { record = _dialogues.Find(d => d.Topic == topic); return record != null; }
 
         public IReadOnlyList<RelayRecord> Relays => new List<RelayRecord>(_relays.Values).AsReadOnly();
         public bool TryGetRelay(EntityId listener, out RelayRecord record) => _relays.TryGetValue(listener, out record);
@@ -121,6 +145,8 @@ namespace PastFuture.Domain.Investigation
         public bool TryGetTestimony(EntityId npc, out TestimonyRecord record) => _testimonies.TryGetValue(npc, out record);
         public bool TryGetSighting(EntityId npc, int step, bool isPrivate, out SightingRecord record) => _sightings.TryGetValue((npc.Value, step, isPrivate), out record);
 
+        internal void Add(DialogueRecord record) => _dialogues.Add(record);
+        internal void Remove(DialogueRecord record) => _dialogues.Remove(record);
         internal void Add(SubmissionRecord record) => _submissions.Add(record.Claim, record);
         internal void Remove(SubmissionRecord record) => _submissions.Remove(record.Claim);
         internal void Add(RelayRecord record) => _relays.Add(record.Listener, record);

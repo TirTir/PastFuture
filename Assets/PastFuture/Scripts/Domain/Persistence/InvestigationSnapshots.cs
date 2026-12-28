@@ -47,6 +47,16 @@ namespace PastFuture.Domain.Persistence
         public long At { get; set; }
     }
 
+    /// <summary>World schema 32 (ADR-651). Told is 0 when the NPC learned nothing.</summary>
+    public sealed class InvestigationDialogueData
+    {
+        public string Topic { get; set; }
+        public long Npc { get; set; }
+        public long Answer { get; set; }
+        public long Told { get; set; }
+        public long At { get; set; }
+    }
+
     /// <summary>World schema 11 (ADR-605). Always present; empty arrays when the loop has no investigation.</summary>
     public sealed class InvestigationData
     {
@@ -55,6 +65,7 @@ namespace PastFuture.Domain.Persistence
         public InvestigationSightingData[] Sightings { get; set; }
         public InvestigationSubmissionData[] Submissions { get; set; }
         public InvestigationRelayData[] Relays { get; set; }
+        public InvestigationDialogueData[] Dialogues { get; set; }
     }
 
     internal static class InvestigationSnapshots
@@ -73,7 +84,9 @@ namespace PastFuture.Domain.Persistence
                 submissions.Add(new InvestigationSubmissionData { Claim = s.Claim, Recipient = s.Recipient.Value, Item = s.Item.Value, At = s.At.Milliseconds });
             var relays = new List<InvestigationRelayData>();
             foreach (var r in store.Relays) relays.Add(new InvestigationRelayData { Listener = r.Listener.Value, Speaker = r.Speaker.Value, At = r.At.Milliseconds });
-            return new InvestigationData { Relays = relays.ToArray(), Documents = documents.ToArray(), Testimonies = testimonies.ToArray(), Sightings = sightings.ToArray(), Submissions = submissions.ToArray() };
+            var dialogues = new List<InvestigationDialogueData>();
+            foreach (var d in store.Dialogues) dialogues.Add(new InvestigationDialogueData { Topic = d.Topic, Npc = d.Npc.Value, Answer = d.Answer, Told = d.Told, At = d.At.Milliseconds });
+            return new InvestigationData { Dialogues = dialogues.ToArray(), Relays = relays.ToArray(), Documents = documents.ToArray(), Testimonies = testimonies.ToArray(), Sightings = sightings.ToArray(), Submissions = submissions.ToArray() };
         }
 
         internal static void Restore(InvestigationStore store, InvestigationData data)
@@ -98,6 +111,12 @@ namespace PastFuture.Domain.Persistence
                     WorldSnapshot.Require(r, "investigation relay");
                     if (store.TryGetRelay(new EntityId(r.Listener), out _)) throw new SnapshotException("A relay is listed twice.");
                     store.Add(new RelayRecord(new EntityId(r.Listener), new EntityId(r.Speaker), new GameTime(r.At)));
+                }
+                foreach (var d in WorldSnapshot.Require(data.Dialogues, "investigation dialogues"))
+                {
+                    WorldSnapshot.Require(d, "investigation dialogue");
+                    if (store.TryGetDialogue(d.Topic, out _)) throw new SnapshotException("A dialogue is listed twice.");
+                    store.Add(new DialogueRecord(d.Topic, new EntityId(d.Npc), d.Answer, d.Told, new GameTime(d.At)));
                 }
                 foreach (var s in WorldSnapshot.Require(data.Sightings, "investigation sightings"))
                 {
@@ -171,6 +190,23 @@ namespace PastFuture.Domain.Persistence
                 if (!valid) errors.Add($"Submission of claim {s.Claim} has no matching item, testimony or receipt.");
             }
 
+            // ADR-651: both learned from each other at that moment, and the NPC lived; the shown document's claim can be told to several people.
+            var last = GameTime.Start;
+            foreach (var d in store.Dialogues)
+            {
+                var valid = world.Npcs.TryGet(d.Npc, out _) && d.At >= last && d.At <= world.LastCommitTime && AliveAt(world, d.Npc, d.At) && claims.Add(d.Answer)
+                    && world.KnowledgeSources.TryGetClaim(d.Answer, out var answer) && answer.Speaker == d.Npc && answer.AssertedAt == d.At && answer.ObservationId == 0 && answer.ParentId == 0
+                    && Acquired(world, d.Npc, d.Answer, out var said) && said == d.At && Acquired(world, protagonist, d.Answer, out var heard) && heard == d.At;
+                if (valid && d.Told != 0)
+                    valid = world.KnowledgeSources.TryGetClaim(d.Told, out var told) && Acquired(world, d.Npc, d.Told, out var learned) && learned == d.At
+                        && (store.TryGetDocument(d.Told, out _) || (claims.Add(d.Told) && told.Speaker == protagonist && told.AssertedAt == d.At));
+                if (!valid) errors.Add($"Dialogue {d.Topic} has no matching claims.");
+                last = d.At;
+            }
+
+            foreach (var item in world.Items.GetItemsSorted())
+                if (world.Items.TryGetPlacement(item, out var held) && held.Kind == ItemPlacementKind.KeptBy && (!store.IsDocument(item) || !world.Npcs.TryGet(held.Holder, out _)))
+                    errors.Add($"{item} is kept by nobody who could.");
             foreach (var item in world.Items.GetItemsSorted())
                 if (world.Items.TryGetPlacement(item, out var kept) && kept.Kind == ItemPlacementKind.SubmittedTo && !submitted.Contains(item))
                     errors.Add($"{item} was handed over without a submission.");

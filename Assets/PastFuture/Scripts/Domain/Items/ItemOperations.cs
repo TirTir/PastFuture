@@ -65,6 +65,22 @@ namespace PastFuture.Domain.Items
         /// </summary>
         public static WorldOperation Destroy(EntityId item, EntityId actor) => new DestroyOperation(item, actor);
 
+        /// <summary>
+        /// At the start of a loop, an actor keeps an item out of sight (ADR-651). Its spatial state stays the place where it
+        /// will be put down.
+        /// </summary>
+        public static WorldOperation Keep(EntityId item, EntityId actor) => new KeepOperation(item, actor);
+
+        /// <summary>The keeper puts the item down at its authored place (ADR-651). The caller checks why.</summary>
+        internal static WorldRuleViolation PutDownKept(RuntimeWorldState world, WorldOperationContext context, EntityId item, EntityId keeper)
+        {
+            if (!world.Items.TryGetPlacement(item, out var placement)) return WorldRuleViolation.UnknownItem;
+            if (!placement.Equals(ItemPlacement.KeptBy(keeper))) return WorldRuleViolation.NotHolding;
+            SetPlacement(world, context, item, ItemPlacement.InWorld);
+            context.Emit(WorldEventType.ItemPlacedInWorld, item);
+            return WorldRuleViolation.None;
+        }
+
         /// <summary>Moves an item from its holder's hand into the recipient's keeping (ADR-619). The caller checks the rules.</summary>
         internal static void HandOver(RuntimeWorldState world, WorldOperationContext context, EntityId item, EntityId recipient)
         {
@@ -212,6 +228,39 @@ namespace PastFuture.Domain.Items
                 SetPlacement(world, context, _item, ItemPlacement.Destroyed);
                 SetResting(world, context, _item, null);
                 context.Emit(WorldEventType.ItemDestroyed, _item, _actor);
+                return WorldRuleViolation.None;
+            }
+        }
+
+        private sealed class KeepOperation : WorldOperation
+        {
+            private readonly EntityId _item;
+            private readonly EntityId _actor;
+
+            public KeepOperation(EntityId item, EntityId actor)
+            {
+                _item = item;
+                _actor = actor;
+            }
+
+            internal override WorldRuleViolation Apply(RuntimeWorldState world, WorldOperationContext context)
+            {
+                if (!world.Entities.TryGetKind(_actor, out var kind) || kind != EntityKind.Actor)
+                {
+                    return WorldRuleViolation.InvalidActor;
+                }
+
+                if (!world.Items.TryGetPlacement(_item, out var placement))
+                {
+                    return WorldRuleViolation.UnknownItem;
+                }
+
+                if (placement.Kind != ItemPlacementKind.InWorld || context.Time != PastFuture.Domain.Time.GameTime.Start)
+                {
+                    return WorldRuleViolation.NotInWorld;
+                }
+
+                SetPlacement(world, context, _item, ItemPlacement.KeptBy(_actor));
                 return WorldRuleViolation.None;
             }
         }

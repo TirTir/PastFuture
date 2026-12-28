@@ -50,7 +50,7 @@ namespace PastFuture.Domain.Persistence
     public static class WorldSnapshot
     {
         /// <summary>Schema of <see cref="WorldSnapshotData"/>. Increase it when a field changes.</summary>
-        public const int SchemaVersion = 31;
+        public const int SchemaVersion = 32;
 
         public static WorldSnapshotData Capture(RuntimeWorldState world, IScheduledEventPayloadCodec payloads)
         {
@@ -461,6 +461,7 @@ namespace PastFuture.Domain.Persistence
 
                 world.Items.SetPlacement(id, kind == ItemPlacementKind.HeldBy ? ItemPlacement.HeldBy(new EntityId(item.Holder))
                     : kind == ItemPlacementKind.SubmittedTo ? ItemPlacement.SubmittedTo(new EntityId(item.Holder))
+                    : kind == ItemPlacementKind.KeptBy ? ItemPlacement.KeptBy(new EntityId(item.Holder))
                     : kind == ItemPlacementKind.Destroyed ? ItemPlacement.Destroyed : ItemPlacement.InWorld);
                 if(item.Spatial!=null && item.RestingPosition!=null)throw new SnapshotException("Item has two authoritative positions.");
                 world.Items.SetSpatial(id,ItemSpatialSnapshots.Restore(item.Spatial));

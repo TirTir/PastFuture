@@ -19,7 +19,7 @@ namespace PastFuture.Application.Knowledge
 
         /// <summary>"[E] 말 걸기" for an NPC the protagonist can ask within reach (ADR-605). No answer or truth is shown.</summary>
         public string TalkHint(EntityId npc, float distance) =>
-            IsActive && !IsChoosing && _loop.Investigation.CanTalkTo(npc) && distance <= _loop.Investigation.Reach ? "[E] 말 걸기" : null;
+            IsActive && !IsChoosing && (_loop.Investigation.CanTalkTo(npc) || _loop.Investigation.HasTopics(npc)) && distance <= _loop.Investigation.Reach ? "[E] 말 걸기" : null;
 
         /// <summary>What E does at the assessor within reach (ADR-619), or null. It does not say whether a document is useful.</summary>
         public string AssessorHint(EntityId npc, float distance)

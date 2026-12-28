@@ -16,6 +16,9 @@ namespace PastFuture.Domain.Items
 
         /// <summary>It no longer exists in this loop (ADR-650). Nobody has it, and it never comes back before the next loop.</summary>
         Destroyed = 4,
+
+        /// <summary>Kept out of sight by an actor since the start of the loop (ADR-651), until that actor puts it down.</summary>
+        KeptBy = 5,
     }
 
     /// <summary>
@@ -36,7 +39,7 @@ namespace PastFuture.Domain.Items
 
         public ItemPlacementKind Kind { get; }
 
-        /// <summary>The actor who holds it or received it; None when it lies in the world.</summary>
+        /// <summary>The actor who holds, received or keeps it; None when it lies in the world.</summary>
         public EntityId Holder { get; }
 
         public static ItemPlacement HeldBy(EntityId actor)
@@ -57,6 +60,16 @@ namespace PastFuture.Domain.Items
             }
 
             return new ItemPlacement(ItemPlacementKind.SubmittedTo, actor);
+        }
+
+        public static ItemPlacement KeptBy(EntityId actor)
+        {
+            if (!actor.IsValid)
+            {
+                throw new ArgumentException("Keeper must be a valid entity.", nameof(actor));
+            }
+
+            return new ItemPlacement(ItemPlacementKind.KeptBy, actor);
         }
 
         public bool Equals(ItemPlacement other) => Kind == other.Kind && Holder == other.Holder;

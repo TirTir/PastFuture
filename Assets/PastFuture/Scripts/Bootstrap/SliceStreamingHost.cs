@@ -175,8 +175,8 @@ namespace PastFuture.Bootstrap
             }
             private ItemSpatialState State(EntityId id)
             {if(!_loop.ItemSpatial.TryGet(id,out var state))throw new InvalidOperationException("Missing spatial item.");return state;}
-            /// <summary>A handed-over item is in someone's keeping (ADR-619) and a destroyed one is gone (ADR-650): neither has a body in the world or pins a region.</summary>
-            private bool HasNoBody(EntityId id)=>_loop.ItemSpatial.Placement(id).Kind is ItemPlacementKind.SubmittedTo or ItemPlacementKind.Destroyed;
+            /// <summary>A handed-over item is in someone's keeping (ADR-619) and a destroyed one is gone (ADR-650), and one that somebody keeps is out of sight (ADR-651): none has a body in the world or pins a region.</summary>
+            private bool HasNoBody(EntityId id)=>_loop.ItemSpatial.Placement(id).Kind is ItemPlacementKind.SubmittedTo or ItemPlacementKind.Destroyed or ItemPlacementKind.KeptBy;
             private void ReportError(string error)
             {Error=error;if(_rig!=null)_rig.SetStreamingInputBlocked(true);UnityEngine.Debug.LogWarning("[PastFuture.Streaming] "+error);}
             private void SyncItems(WorldPosition player)

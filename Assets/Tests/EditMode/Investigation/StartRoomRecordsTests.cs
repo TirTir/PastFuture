@@ -239,7 +239,7 @@ namespace PastFuture.Tests.EditMode.Investigation
             var main = MainScenarioContent.CreateSessionDefinition().Loop.Investigation;
             var documents = main.Documents.Select(d => d.Item != Travel ? d
                 : new DocumentDefinition(d.EvidenceId, d.Name, d.Item, d.Mass, d.Author, d.Key, d.Text, d.WrittenAt, d.ItemName)).ToArray();
-            var open = new InvestigationDefinition(documents, main.Testimonies, main.Sightings, main.Reach, main.Memories, main.OldMemory, main.Afterimages, main.Case);
+            var open = new InvestigationDefinition(documents, main.Testimonies, main.Sightings, main.Reach, main.Memories, main.OldMemory, main.Afterimages, main.Case, topics: main.Topics);
             Choose();
             MoveTo(NearTravel);
             PickUp(Travel);

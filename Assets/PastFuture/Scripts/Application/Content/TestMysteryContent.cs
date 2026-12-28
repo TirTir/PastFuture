@@ -144,7 +144,10 @@ namespace PastFuture.Application.Content
             new[] { Note, Log, Memo }, 2, VerdictKey, VerdictText, new[] { TestDeviceContent.BenchRecordKey });
 
         /// <param name="others">Records of other content in the same loop, such as the start room's (ADR-642).</param>
-        public static InvestigationDefinition CreateInvestigation(params DocumentDefinition[] others) => new InvestigationDefinition(
+        public static InvestigationDefinition CreateInvestigation(params DocumentDefinition[] others) => CreateInvestigation(others, null, null);
+
+        /// <summary>Together with the formal documents, topics and labels of the main content (ADR-642, ADR-651).</summary>
+        public static InvestigationDefinition CreateInvestigation(DocumentDefinition[] others, IEnumerable<DialogueTopicDefinition> topics, IReadOnlyDictionary<EntityId, string> labels) => new InvestigationDefinition(
             new List<DocumentDefinition>(others)
             {
                 new DocumentDefinition(NoteEvidenceId, NoteName, Note, NoteMass, Resident, NoteKey, NoteText, -10L * 60 * 60 * 1000),
@@ -176,7 +179,7 @@ namespace PastFuture.Application.Content
                 new AfterimageDefinition(TestShopContent.Passerby, 0, PasserbyAfterimageKey, PasserbyAfterimageText),
             },
             @case: CreateCase(),
-            personNames: new Dictionary<EntityId, string>
+            topics: topics, personNames: new Dictionary<EntityId, string>(labels ?? new Dictionary<EntityId, string>())
             {
                 [Resident] = ResidentName, [TestShopContent.Keeper] = TestShopContent.KeeperName,
                 [TestShopContent.Passerby] = PasserbyName, [Investigator] = InvestigatorName,

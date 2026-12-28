@@ -41,6 +41,7 @@ namespace PastFuture.Presentation.Player
         private UnityEngine.InputSystem.InputAction _interact;
         private UnityEngine.InputSystem.InputAction _telekinesis;
         private UnityEngine.InputSystem.InputAction _read;
+        private readonly UnityEngine.InputSystem.InputAction[] _choices = new UnityEngine.InputSystem.InputAction[Domain.Investigation.InvestigationDefinition.MaxTopicsPerNpc];
         private UnityEngine.InputSystem.InputAction _releaseCursor;
         private UnityEngine.InputSystem.InputAction _captureCursor;
         private UnityEngine.InputSystem.InputAction _restart;
@@ -104,6 +105,17 @@ namespace PastFuture.Presentation.Player
         /// <summary>The Read key (R, provisional) went down this frame: read the held or aimed-at document (ADR-605).</summary>
         public bool ReadPressedThisFrame => _ready && IsInputCaptured && _read.WasPressedThisFrame();
 
+        /// <summary>Which of the number keys 1~4 went down this frame, 0 for none: what to say in a conversation (ADR-651).</summary>
+        public int ChoicePressedThisFrame
+        {
+            get
+            {
+                if (!_ready || !IsInputCaptured) return 0;
+                for (var i = 0; i < _choices.Length; i++) if (_choices[i].WasPressedThisFrame()) return i + 1;
+                return 0;
+            }
+        }
+
         /// <summary>The Restart key (F10) went down this frame: asks for a voluntary restart, still to be confirmed (ADR-585).</summary>
         public bool RestartPressedThisFrame => _ready && IsInputCaptured && _restart.WasPressedThisFrame();
 
@@ -150,6 +162,7 @@ namespace PastFuture.Presentation.Player
             _interact = _interaction.FindAction("Interact", throwIfNotFound: true);
             _telekinesis = _interaction.FindAction("Telekinesis", throwIfNotFound: true);
             _read = _interaction.FindAction("Read", throwIfNotFound: true);
+            for (var i = 0; i < _choices.Length; i++) _choices[i] = _interaction.FindAction("Choice" + (i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), throwIfNotFound: true);
             _releaseCursor = _ui.FindAction("ReleaseCursor", throwIfNotFound: true);
             _captureCursor = _ui.FindAction("CaptureCursor", throwIfNotFound: true);
             _notebook = _ui.FindAction("Notebook", throwIfNotFound: true);

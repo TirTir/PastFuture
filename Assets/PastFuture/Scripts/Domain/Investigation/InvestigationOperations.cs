@@ -28,6 +28,59 @@ namespace PastFuture.Domain.Investigation
         public static WorldOperation InitializeDocument(DocumentDefinition document) => new InitializeDocumentOperation(document);
         public static WorldOperation Talk(EntityId protagonist, TestimonyDefinition testimony, float reach) => new TalkOperation(protagonist, testimony, reach);
 
+        /// <summary>Brings up a topic (ADR-651). <paramref name="remembers"/>: what the protagonist knows from earlier loops.</summary>
+        public static WorldOperation Ask(EntityId protagonist, InvestigationDefinition definition, DialogueTopicDefinition topic, Func<KnowledgeKey, bool> remembers) =>
+            new AskOperation(protagonist, definition, topic, remembers);
+
+        /// <summary>Whether the protagonist and the NPC can talk here and now.</summary>
+        public static WorldRuleViolation CanConverse(RuntimeWorldState world, EntityId protagonist, EntityId npc, float reach, GameTime time)
+        {
+            var violation = CheckProtagonist(world, protagonist);
+            return violation != WorldRuleViolation.None ? violation : CheckListener(world, protagonist, npc, reach, time);
+        }
+
+        /// <summary>Whether the topic can be brought up now: with this NPC, this knowledge, this item in hand (ADR-651).</summary>
+        public static WorldRuleViolation CanAsk(RuntimeWorldState world, EntityId protagonist, InvestigationDefinition definition, DialogueTopicDefinition topic,
+            Func<KnowledgeKey, bool> remembers, GameTime time)
+        {
+            var violation = CanConverse(world, protagonist, topic.Npc, definition.Reach, time);
+            if (violation != WorldRuleViolation.None) return violation;
+            var known = topic.KnowsAny.Count == 0;
+            foreach (var key in topic.KnowsAny) known |= world.Knowledge.Knows(protagonist, key) || remembers(key);
+            if (!known) return WorldRuleViolation.TestimonyUnavailable;
+            foreach (var id in topic.After) if (!world.Investigation.TryGetDialogue(id, out _)) return WorldRuleViolation.TestimonyUnavailable;
+            if (topic.Shows != null && !(world.Items.TryGetPlacement(definition.FindEvidence(topic.Shows).Item, out var placement) && placement.Equals(ItemPlacement.HeldBy(protagonist))))
+                return WorldRuleViolation.NotHolding;
+            return topic.Within != null && !world.Investigation.TryGetDialogue(topic.Id, out _)
+                && !(world.Npcs.TryGet(topic.Npc, out var npc) && topic.Within.Contains(npc.PositionAt(time))) ? WorldRuleViolation.TestimonyUnavailable : WorldRuleViolation.None;
+        }
+
+        /// <summary>The saved dialogues are those of the content, in a possible order, and every kept item is where they leave it (ADR-651).</summary>
+        public static bool DialoguesFollow(RuntimeWorldState world, InvestigationDefinition definition)
+        {
+            var said = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
+            foreach (var record in world.Investigation.Dialogues)
+            {
+                var topic = definition.FindTopic(record.Topic);
+                if (topic == null || topic.Npc != record.Npc || !world.KnowledgeSources.TryGetClaim(record.Answer, out var answer) || answer.Key != topic.AnswerKey || answer.Value != topic.Answer)
+                    return false;
+                foreach (var id in topic.After) if (!said.Contains(id)) return false;
+                if ((record.Told != 0) != (topic.Shows != null || topic.Told != null)) return false;
+                if (topic.Shows != null && !(world.Investigation.TryGetDocument(record.Told, out var document) && document.EvidenceId == topic.Shows)) return false;
+                if (topic.Told != null && !(world.KnowledgeSources.TryGetClaim(record.Told, out var told) && told.Key == topic.ToldKey && told.Value == topic.Told)) return false;
+                said.Add(record.Topic);
+            }
+
+            foreach (var document in definition.Documents)
+            {
+                var keeping = definition.FindKeeping(document.Item);
+                if (!world.Items.TryGetPlacement(document.Item, out var placement)) return false;
+                if (keeping != null && !said.Contains(keeping.Id) ? !placement.Equals(ItemPlacement.KeptBy(keeping.Npc)) : placement.Kind == ItemPlacementKind.KeptBy) return false;
+            }
+
+            return true;
+        }
+
         /// <summary>The testifying NPC says it to the hearsay's NPC, who then knows it as something it was told (ADR-624).</summary>
         public static WorldOperation Relay(TestimonyDefinition origin, TestimonyDefinition hearsay) => new RelayOperation(origin, hearsay);
         public static WorldOperation Read(EntityId protagonist, DocumentDefinition document, float reach) =>
@@ -266,6 +319,54 @@ namespace PastFuture.Domain.Investigation
                 if (!TryState(world, context, _testimony, _protagonist, out var claim)) return WorldRuleViolation.InvalidInvestigation;
                 ClaimOperations.LearnClaim(world, context, _protagonist, claim, KnowledgeChannel.Communication, KnowledgeVerification.Reported);
                 return WorldRuleViolation.None;
+            }
+        }
+
+        private sealed class AskOperation : WorldOperation
+        {
+            private readonly EntityId _protagonist;
+            private readonly InvestigationDefinition _definition;
+            private readonly DialogueTopicDefinition _topic;
+            private readonly Func<KnowledgeKey, bool> _remembers;
+            public AskOperation(EntityId protagonist, InvestigationDefinition definition, DialogueTopicDefinition topic, Func<KnowledgeKey, bool> remembers)
+            {
+                _protagonist = protagonist; _definition = definition ?? throw new ArgumentNullException(nameof(definition));
+                _topic = topic ?? throw new ArgumentNullException(nameof(topic)); _remembers = remembers ?? throw new ArgumentNullException(nameof(remembers));
+            }
+
+            internal override WorldRuleViolation Apply(RuntimeWorldState world, WorldOperationContext context)
+            {
+                var violation = CanAsk(world, _protagonist, _definition, _topic, _remembers, context.Time);
+                if (violation != WorldRuleViolation.None) return violation;
+                var store = world.Investigation;
+                if (store.TryGetDialogue(_topic.Id, out _)) return WorldRuleViolation.None; // The same answer again: nobody learns anything new.
+
+                ClaimRecord told = null;
+                if (_topic.Shows != null)
+                {
+                    violation = FindContent(world, _definition.FindEvidence(_topic.Shows).Item, _topic.Shows, out told);
+                    if (violation != WorldRuleViolation.None) return violation;
+                }
+                else if (_topic.Told != null) told = State(world, context, _protagonist, _topic.ToldKey, _topic.Told);
+                if (told != null)
+                    ClaimOperations.LearnClaim(world, context, _topic.Npc, told, _topic.Shows != null ? KnowledgeChannel.Document : KnowledgeChannel.Communication, KnowledgeVerification.Reported);
+
+                var answer = State(world, context, _topic.Npc, _topic.AnswerKey, _topic.Answer);
+                ClaimOperations.LearnClaim(world, context, _topic.Npc, answer, KnowledgeChannel.Communication, KnowledgeVerification.Unverified);
+                ClaimOperations.LearnClaim(world, context, _protagonist, answer, KnowledgeChannel.Communication, KnowledgeVerification.Reported);
+                var record = new DialogueRecord(_topic.Id, _topic.Npc, answer.Id, told?.Id ?? 0, context.Time);
+                store.Add(record);
+                context.RecordUndo(() => store.Remove(record));
+                context.Emit(WorldEventType.InvestigationChanged, _topic.Npc, _protagonist);
+                return _topic.Puts.IsValid ? ItemOperations.PutDownKept(world, context, _topic.Puts, _topic.Npc) : WorldRuleViolation.None;
+            }
+
+            private static ClaimRecord State(RuntimeWorldState world, WorldOperationContext context, EntityId speaker, KnowledgeKey key, string text)
+            {
+                var id = world.KnowledgeSources.NextClaimId;
+                var claim = new ClaimRecord(id, key, text, speaker, context.Time, KnowledgeTemporalScope.CurrentLoop, context.Time.Milliseconds, 0, 0, id);
+                ClaimOperations.AddClaim(world, context, claim);
+                return claim;
             }
         }
 

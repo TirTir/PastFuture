@@ -37,6 +37,7 @@ namespace PastFuture.Application.Content
     /// Version 24 (ADR-633) adds the test holding cell west of the square, the arrest of a named and seen trespasser, its fine and release.
     /// Version 23 (ADR-632) adds trespass in the shed, its keeper's report and a test officer 900602 who goes to look (TestFixture).
     /// Version 22 (ADR-631) opens the shed's business account and the keeper's wallet and pays the keeper a daily wage (TestFixture).
+    /// Version 35 (ADR-651) lets the keepers of the three shops be talked to and adds E_007 and E_009 (114, 115); 10 keeps E_009 at first.
     /// Version 34 (ADR-650) opens a room of the archive with E_010, puts E_023 (112, 113) in the foundation and adds EVT_009, which destroys E_010.
     /// Version 33 (ADR-649) adds 9, a car on the avenue of 01 and EVT_010 with END_001, and takes the test accident of version 7 out.
     /// Version 32 (ADR-648) adds 2, EVT_006 and EVT_008 and calls that are not answered.
@@ -67,7 +68,7 @@ namespace PastFuture.Application.Content
         public const string ScenarioId = "PastFuture.Main";
         public const string LoopDefinitionId = "Loop.Main";
 
-        public static readonly ContentVersion Version = new ContentVersion(ScenarioId, 34);
+        public static readonly ContentVersion Version = new ContentVersion(ScenarioId, 35);
 
         public static readonly EntityId Protagonist = new EntityId(1);
 
@@ -80,7 +81,7 @@ namespace PastFuture.Application.Content
                     new[] { TestMysteryContent.Resident, TestShopContent.Keeper, TestShopContent.Passerby, TestMysteryContent.Investigator, HarborShedContent.Keeper, HarborPoliceContent.Officer, WestCityContent.KangTaeseok, WestCityContent.LeeJunho, WestCityContent.KimSuyeon, WestCityContent.OhMinjae, OldTownCoastContent.JeongMisuk, OldTownCoastContent.ChoiEunju, OldTownCoastContent.JangHyeonwoo, MedicalEstateContent.BaekJeongheon, MedicalEstateContent.BaekSeojin, OuterCityContent.BaekTaesan, OuterCityContent.BaekDohyeon, FormalMeetingsContent.HanJaewook, FormalMeetingsContent.Reporter, FormalContactsContent.YoonHaewon, FormalAccidentContent.ParkJinsu },
                     CreateRoutines(TestMysteryContent.CreateRoutine(), TestShopContent.CreateKeeperRoutine(), TestShopContent.CreatePasserbyRoutine(), TestMysteryContent.CreateInvestigatorRoutine(), HarborShedContent.CreateKeeperRoutine(), HarborPoliceContent.CreateOfficerRoutine()),
                     playerStart:PlayerPose.At(new WorldPosition(0,0.05f,-0.6f)), spatialItems:CreateSpatialItems(),
-                    investigation:TestMysteryContent.CreateInvestigation(CreateDocuments()), commerce:TestShopContent.CreateCommerce(), devices:TestDeviceContent.Create(), city:MainCityContent.Create(),
+                    investigation:TestMysteryContent.CreateInvestigation(CreateDocuments(), FirstCluesContent.CreateTopics(), FirstCluesContent.CreateLabels()), commerce:TestShopContent.CreateCommerce(), devices:TestDeviceContent.Create(), city:MainCityContent.Create(),
                     facilities:CreateFacilities(), npcPace:MainCityContent.NpcPace, economy:CreateEconomy(), crime:HarborPoliceContent.Create(), transit:HarborBusContent.Create(),
                     appointments:FormalMeetingsContent.CreateAppointments(), initialClaims:FormalMeetingsContent.CreateInitialClaims(), vehicleRun:car));
         }
@@ -95,11 +96,12 @@ namespace PastFuture.Application.Content
             return all.ToArray();
         }
 
-        /// <summary>The formal records: the start room's (ADR-642) and the medical foundation's (ADR-650).</summary>
+        /// <summary>The formal records: the start room's (ADR-642), the medical foundation's (ADR-650) and the first clues (ADR-651).</summary>
         private static PastFuture.Domain.Investigation.DocumentDefinition[] CreateDocuments()
         {
             var all = new System.Collections.Generic.List<PastFuture.Domain.Investigation.DocumentDefinition>(StartRoomRecordsContent.CreateDocuments(Protagonist));
             all.AddRange(FormalRecordsContent.CreateDocuments());
+            all.AddRange(FirstCluesContent.CreateDocuments());
             return all.ToArray();
         }
 
@@ -153,7 +155,9 @@ namespace PastFuture.Application.Content
             TestDeviceContent.CreateCardSpatial(),
             TestShopContent.CreateProductSpatial(),
             FormalRecordsContent.CreateSpatialItems()[0],
-            FormalRecordsContent.CreateSpatialItems()[1]
+            FormalRecordsContent.CreateSpatialItems()[1],
+            FirstCluesContent.CreateSpatialItems()[0],
+            FirstCluesContent.CreateSpatialItems()[1]
         };
         private static ItemSpatialDefinition Spatial(long id,float x,float y,float z,float sx,float sy,float sz)=>
             new ItemSpatialDefinition(new EntityId(id),ItemSpatialPose.At(new WorldPosition(x,y,z)),new WorldPosition(sx,sy,sz));

@@ -12,7 +12,7 @@ namespace PastFuture.Application.Content
     /// <para>
     /// 정미숙, 최은주 and 장현우 keep the three shops like the test shed's keeper does (<see cref="NpcWorkLife"/>): a shop opens
     /// only when its keeper comes to the door. GDD 9.2 gives only morning, afternoon and evening, so every time here is
-    /// authored. The shops' entity ids 201~203 are not from the source either. Nothing is sold and nobody can be asked yet.
+    /// authored. The shops' entity ids 201~203 are not from the source either. Nothing is sold yet. What the keepers answer is in <see cref="FirstCluesContent"/>.
     /// The other houses are closed outsides; nothing in the game says who lives in them.
     /// </para>
     /// </summary>

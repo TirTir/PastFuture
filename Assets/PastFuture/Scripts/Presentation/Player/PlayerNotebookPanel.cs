@@ -49,7 +49,7 @@ namespace PastFuture.Presentation.Player
         private PanelSettings _settings;
         private UnityEngine.Font _font;
         private VisualElement _overlay, _list, _editor, _closeChoices, _hudRoot, _linkPicker, _statusRow;
-        private Label _clock, _ability, _hint, _reading, _dot, _status, _source, _classification;
+        private Label _clock, _ability, _hint, _reading, _conversation, _dot, _status, _source, _classification;
         private JournalEntryKind _draftKind = JournalEntryKind.Memo;
         private HypothesisStatus _draftStatus = HypothesisStatus.Considering;
         private readonly List<NotebookInformation> _draftLinks = new List<NotebookInformation>();
@@ -69,6 +69,8 @@ namespace PastFuture.Presentation.Player
         public bool HasUnappliedDraft => _dirty;
         public string HudText => _clock?.text + "\n" + _ability?.text + "\n" + _hint?.text
             + (_reading != null && _reading.style.display == DisplayStyle.Flex ? "\n" + _reading.text : "");
+        /// <summary>The conversation as it is shown (ADR-651), or null while there is none.</summary>
+        public string ConversationText => _conversation != null && _conversation.style.display == DisplayStyle.Flex ? _conversation.text : null;
         public string StatusText => _status?.text;
 
         public void Initialize(NotebookService service, PlayerHudReader hud)
@@ -118,6 +120,11 @@ namespace PastFuture.Presentation.Player
             _reading = Text("", "hud-document"); _reading.style.position = Position.Absolute; _reading.style.top = Length.Percent(12); _reading.style.alignSelf = Align.Center;
             _reading.style.maxWidth = Length.Percent(60); _reading.style.paddingLeft = 24; _reading.style.paddingRight = 24; _reading.style.paddingTop = 16; _reading.style.paddingBottom = 16;
             _reading.style.backgroundColor = new UnityEngine.Color(0.07f, 0.08f, 0.10f, 0.92f); _reading.style.display = DisplayStyle.None; root.Add(_reading);
+            // ADR-651: the answer and what can be said, above the hint line and below what a document says.
+            // The width is fixed: with only a maximum the last line could fall below the background.
+            _conversation = Text("", "hud-conversation"); _conversation.style.position = Position.Absolute; _conversation.style.bottom = 84; _conversation.style.alignSelf = Align.Center;
+            _conversation.style.width = Length.Percent(60); _conversation.style.paddingLeft = 24; _conversation.style.paddingRight = 24; _conversation.style.paddingTop = 14; _conversation.style.paddingBottom = 14;
+            _conversation.style.backgroundColor = new UnityEngine.Color(0.07f, 0.08f, 0.10f, 0.92f); _conversation.style.display = DisplayStyle.None; root.Add(_conversation);
             _dot = Text("·", "hud-crosshair"); _dot.style.position = Position.Absolute; _dot.style.top = Length.Percent(50); _dot.style.left = Length.Percent(50); root.Add(_dot);
 
             _overlay = new VisualElement { name = "notebook", pickingMode = PickingMode.Position };
@@ -194,7 +201,19 @@ namespace PastFuture.Presentation.Player
             _veil.style.display = !_shown && _hud.IsInvisible ? DisplayStyle.Flex : DisplayStyle.None;
             if (_shown && _refresh) { RefreshList(); _refresh = false; }
             if (!_shown) RefreshHud();
+            var conversing = !_shown && _investigation != null && _investigation.IsConversing;
+            if (conversing) { _conversation.text = Conversation(); _readingUntil = 0; }
+            _conversation.style.display = conversing ? DisplayStyle.Flex : DisplayStyle.None;
             _reading.style.display = !_shown && UnityEngine.Time.realtimeSinceStartupAsDouble < _readingUntil ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+        /// <summary>The last answer, then what can be said now under its number key. It does not say what else there would be to say.</summary>
+        private string Conversation()
+        {
+            var text = _investigation.Answer == null ? "" : _investigation.Answer + "\n";
+            var topics = _investigation.Topics;
+            for (var i = 0; i < topics.Count; i++)
+                text += "\n[" + (i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture) + "] " + topics[i].Prompt + (_investigation.WasAsked(topics[i]) ? " (물어봄)" : "");
+            return text.TrimStart('\n');
         }
         private void RefreshHud()
         {
@@ -242,6 +261,7 @@ namespace PastFuture.Presentation.Player
             }
             if (_rig.IsInputCaptured && _memory != null && _memory.CanReadTarget)
                 hint = hint == null || hint.StartsWith("[F]", System.StringComparison.Ordinal) ? "[F] 기억 읽기" : hint + "   [F] 기억 읽기";
+            if (_investigation != null && _investigation.IsConversing) { hint = "[E] 대화 끝내기"; notice = null; }
             // ADR-642: before the choice only reading is offered, above the selection panel.
             var choosing = selectionShown && _hud.IsChoosing;
             _hint.style.bottom = choosing ? 200 : 28;

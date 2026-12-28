@@ -226,6 +226,9 @@ namespace PastFuture.Domain.Loops
                         throw new ArgumentException("Testimonies must belong to NPCs and be available after the start.", nameof(investigation));
                 if (investigation.Case != null && (!npcActors.Contains(investigation.Case.Assessor) || playerStart == null))
                     throw new ArgumentException("The assessor must be an NPC, and the player needs a pose.", nameof(investigation));
+                foreach (var topic in investigation.Topics)
+                    if (!npcActors.Contains(topic.Npc) || playerStart == null)
+                        throw new ArgumentException("Topics must belong to NPCs, and the player needs a pose.", nameof(investigation));
                 foreach (var sighting in investigation.Sightings)
                 {
                     var routine = routines.Find(r => r.Actor == sighting.Npc);
@@ -298,6 +301,9 @@ namespace PastFuture.Domain.Loops
                 if(item==null||!spatialIds.Add(item.Item)||!(Array.Exists(_abilities,a=>a.SelectionItem==item.Item&&a.SelectionItemMass.HasValue)
                         ||investigation?.FindDocument(item.Item)!=null||commerce?.FindProduct(item.Item)!=null||(devices?.Card!=null&&devices.Card.Item==item.Item))
                     ||selectionPolicy!=AbilitySelectionPolicy.ChooseOne)throw new ArgumentException("Spatial items must be distinct offered items, documents, products or the record card.",nameof(spatialItems));
+            if (investigation != null)
+                foreach (var topic in investigation.Topics)
+                    if (topic.Puts.IsValid && !spatialIds.Contains(topic.Puts)) throw new ArgumentException("What is put down needs a place.", nameof(investigation));
             spatial.Sort((a,b)=>a.Item.CompareTo(b.Item));
             SpatialItems=spatial.AsReadOnly();
             if (city != null)
