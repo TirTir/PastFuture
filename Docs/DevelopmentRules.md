@@ -737,6 +737,15 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 정식 엔딩은 조건이 원문이나 승인된 ADR로 정해진 것만 `EndingCatalog`에 더한다. 지금은 END_001뿐이고 원인은 EVT_010이어야 한다. 저장을 불러올 때도 확인한다.
 - 본편에는 테스트 사고가 없다. 테스트 엔딩의 규칙은 `TestAccidentLoop`로 검사한다.
 
+## 7.65 없어지는 자료와 작성자 없는 자료 (ADR-650)
+
+- 자료를 없애는 사건은 `EventConditionPolicy`의 `destroys`로 만든다. 첫 번째 참여자(NPC)가 없앤다. 없어진 물건은 `ItemPlacement.Destroyed`이고 그 회차에는 돌아오지 않는다. “제출함”을 빌려 쓰지 않는다.
+- 없어진 물건의 목록은 그것을 없앤 사건의 결과와 같아야 한다. 저장을 불러올 때 `ConditionalEventService`가 확인한다.
+- 물건이 제자리에 있는지는 `EventConditionDefinition.ItemMissing`으로 본다. 손에 든 물건은 그 장소 안에 서 있어도 제자리에 있는 것이 아니다.
+- 누가 썼는지 단정하지 않을 자료는 `Author`를 `EntityId.None`으로 둔다. 출처는 그 자료 자신이 된다.
+- 읽지 않은 자료가 없어진 것은 HUD, 노트, 보드에 알리지 않는다.
+- 의료 구역 장면만 다시 만들 때는 `StartRoomSceneBuilder.BuildMedicalScene`을 쓴다.
+
 ## 8. Windows 빌드 (ADR-571)
 
 - Mac에서는 Windows **Mono** Development Build만 만든다. Windows IL2CPP는 Windows 호스트가 필요하다.
