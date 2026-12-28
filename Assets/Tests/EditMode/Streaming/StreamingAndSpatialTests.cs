@@ -52,7 +52,7 @@ namespace PastFuture.Tests.EditMode.Streaming
 
         [Test]public void InitialDefinitions_SeedNineSpatialItemsWithoutInventingOtherFixturePositions()
         {
-            Assert.That(Loop.World.Items.SpatialItems.Count,Is.EqualTo(16));Assert.That(MainScenarioContent.Version.Version,Is.EqualTo(30));
+            Assert.That(Loop.World.Items.SpatialItems.Count,Is.EqualTo(16));Assert.That(MainScenarioContent.Version.Version,Is.EqualTo(31));
             Assert.That(InitialWorldBuilder.Validate(Loop.World,_session.Definition),Is.Empty);
             using var other=SessionRuntime.CreateNew(NpcRoutineTestContent.CreateSession());other.StartFirstLoop();
             Assert.That(other.ActiveLoop.World.Items.SpatialItems,Is.Empty);
@@ -62,7 +62,7 @@ namespace PastFuture.Tests.EditMode.Streaming
             var first=Service.Observe(Observation(Pose(-12)),_registry);var last=Service.Observe(Observation(Pose(-24)),_registry);
             Assert.That(last.Id,Is.EqualTo(first.Id));Assert.That(last.Status,Is.EqualTo(CommandSubmissionStatus.AlreadyQueued));
             Assert.That(Execute(first).IsCompleted,Is.True);Assert.That(Current().Pose,Is.EqualTo(Pose(-24)));
-            Assert.That(Loop.World.Knowledge.Count,Is.Zero);Assert.That(Loop.World.Perception.Stimuli.Count,Is.Zero);
+            Assert.That(Loop.World.Knowledge.Count,Is.EqualTo(Loop.Definition.InitialClaims.Count),"only what others knew before (ADR-647)");Assert.That(Loop.World.Perception.Stimuli.Count,Is.Zero);
         }
         [Test]public void IdenticalObservation_DoesNotChangeWorldButItsReplayIsRejected()
         {

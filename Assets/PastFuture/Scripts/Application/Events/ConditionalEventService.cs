@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using PastFuture.Application.Simulation;
 using PastFuture.Domain.Causality;
 using PastFuture.Domain.Entities;
+using PastFuture.Domain.Knowledge;
 using PastFuture.Domain.Scheduling;
 using PastFuture.Domain.Time;
 using PastFuture.Domain.World;
@@ -11,7 +12,8 @@ namespace PastFuture.Application.Events
 {
     /// <summary>
     /// Registers the condition gates of a loop's gated initial events (ADR-599) and, for test fixtures that ask for it,
-    /// a handler whose only effect is the causal fact that the event was held. Created by <c>LoopRuntime</c> so that the
+    /// a handler whose only effect is the causal fact that the event was held. Formal events can also leave their participants the
+    /// memory of it (<see cref="EventMemory"/>, ADR-647). Created by <c>LoopRuntime</c> so that the
     /// prediction sandbox runs the same rules (DevelopmentRules 7.15).
     /// <para>
     /// Evaluation order (Handover 16-4 subset): read every condition; any Error → Faulted; any satisfied cancel
@@ -38,8 +40,8 @@ namespace PastFuture.Application.Events
                 IGatedEventFinishEffect finish = null;
                 finishEffects?.TryGetValue(definition.EventType, out finish);
                 simulation.RegisterEventGate(definition.EventType, new Gate(definition.Conditions, finish));
-                if (definition.Conditions.TestTraceOnlyEffect)
-                    simulation.RegisterEventHandler(definition.EventType, new TraceOnlyHandler(definition.Conditions));
+                if (definition.Conditions.TestTraceOnlyEffect || definition.Conditions.Memory != null)
+                    simulation.RegisterEventHandler(definition.EventType, new HeldHandler(definition.Conditions));
             }
         }
 
@@ -150,11 +152,12 @@ namespace PastFuture.Application.Events
             }
         }
 
-        private sealed class TraceOnlyHandler : IScheduledEventHandler
+        /// <summary>Records that the event was held, and its participants' memory of it when it has one (ADR-647).</summary>
+        private sealed class HeldHandler : IScheduledEventHandler
         {
             private readonly EventConditionPolicy _policy;
 
-            public TraceOnlyHandler(EventConditionPolicy policy) => _policy = policy;
+            public HeldHandler(EventConditionPolicy policy) => _policy = policy;
 
             public void Plan(ScheduledEventContext context)
             {
@@ -172,6 +175,10 @@ namespace PastFuture.Application.Events
                 context.Change.Add(CausalTraceOperations.Record(Occurrence(context.Event, "held"), TraceRule, "EventHeld",
                     participants[0].Actor, related, SourceKey(context.Event), context.ExecutionSequence,
                     Parents(context.World, waitedFor, context.Now, context.ExecutionSequence)));
+                if (_policy.Memory == null) return;
+                var actors = new List<EntityId>();
+                foreach (var participant in participants) actors.Add(participant.Actor);
+                context.Change.Add(ClaimOperations.RememberEvent(actors, _policy.Memory.Key, _policy.Memory.Value, Occurrence(context.Event, "held")));
             }
         }
     }

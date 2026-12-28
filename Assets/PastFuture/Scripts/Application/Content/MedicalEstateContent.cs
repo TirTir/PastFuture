@@ -11,8 +11,8 @@ namespace PastFuture.Application.Content
     /// and positions may move by a few metres.
     /// <para>
     /// GDD 9.2 gives 백정헌 a Day 1 and a Day 2; Day 3~7 are provisional. The source does not say where the two meet on Day 1 at
-    /// 17:00, who else comes on Day 2 at 08:00, or in which district 백서진 lives. They are only at the same place: no formal
-    /// event happens. Activities are named by what anybody could see. The hospital, the archive, the mansion and the homes are
+    /// 17:00 or in which district 백서진 lives. What happens there (EVT_005,
+    /// EVT_007) is in <see cref="FormalMeetingsContent"/> (ADR-647). Activities are named by what anybody could see. The hospital, the archive, the mansion and the homes are
     /// closed outsides.
     /// </para>
     /// </summary>
@@ -79,6 +79,12 @@ namespace PastFuture.Application.Content
                     {
                         new NpcStay("Wildlife.Work", WildlifePost, Minute(9, 0), Minute(16, 40)),
                         new NpcStay("Mansion.Visit", MansionGuest, Minute(16, 55), Minute(18, 0)),
+                    },
+                    // The family meeting (ADR-647), leaving five minutes before 백정헌.
+                    [2] = new[]
+                    {
+                        new NpcStay("Mansion.Visit", MansionGuest, Minute(7, 55), Minute(8, 55)),
+                        new NpcStay("Wildlife.Work", WildlifePost, Minute(9, 10), Minute(18, 0)),
                     },
                 }),
         };

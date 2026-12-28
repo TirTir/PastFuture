@@ -173,6 +173,7 @@ namespace PastFuture.Tests.PlayMode.Scenes
                             var p = UnityEngine.Vector3.Lerp(a, b, count == 0 ? 0 : (float)k / count);
                             if (SliceRegions.At(new WorldPosition(p.x, 0, p.z)) != region) continue;
                             if (p.z > -5.8f && p.x > -40) continue; // through the closed door of the house nearest the lane
+                            if (p.z > -5.8f && p.x < -200) continue; // through the closed door of NPC_007's house (ADR-647)
                             if (p.z > -1.8f && p.x < -160) continue; // through the closed door to the flats
                             seen.Add(npc.Actor + region);
                             foreach (var hit in UnityEngine.Physics.OverlapCapsule(p + UnityEngine.Vector3.up * 0.5f, p + UnityEngine.Vector3.up * 1.65f, 0.35f, ~0, UnityEngine.QueryTriggerInteraction.Ignore))
@@ -183,7 +184,7 @@ namespace PastFuture.Tests.PlayMode.Scenes
                 }
             }
 
-            Assert.That(seen.Count, Is.EqualTo(8), "every person walks in both regions");
+            Assert.That(seen.Count, Is.EqualTo(10), "every person walks in both regions, NPC_007 (ADR-647) too");
             Assert.That(blocked, Is.Empty, string.Join("\n", blocked.Take(20)));
         }
 

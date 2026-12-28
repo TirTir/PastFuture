@@ -152,10 +152,10 @@ namespace PastFuture.Tests.EditMode.World
             var city = MainCityContent.Create();
             bool New(string id) => id.StartsWith("Site.OldTown.") || id.StartsWith("Site.Seaside.") || id.StartsWith("Site.Residential.NorthAlley.") || id.StartsWith("Site.Medical.") || id.StartsWith("Site.Estate.") || id.StartsWith("Site.Mountain.") || id.StartsWith("Site.Outskirts.") || id == OuterCityContent.QuayStreetSite || id == OuterCityContent.ShippingSite;
             var sites = city.Sites.Where(s => !New(s.Id)).ToList();
-            Assert.That(sites.Count, Is.EqualTo(18));
+            Assert.That(sites.Count, Is.EqualTo(19), "one of them of ADR-647");
             var districts = city.Districts.Select(d => sites.Any(s => s.District == d.Id) ? d : new DistrictDefinition(d.Id, d.Number, d.Name, d.EnglishName, DistrictAuthoring.Unauthored));
             var before = new CityDefinition(city.WorldId, districts, sites, city.Portals.Where(p => sites.Count(s => p.Joins(s.Id)) == 2));
-            var old = MainScenarioContent.CreateSessionDefinition().Loop.Npcs.Where(n => !People.Contains(n.Actor) && n.Actor != MedicalEstateContent.BaekJeongheon && n.Actor != MedicalEstateContent.BaekSeojin && n.Actor != OuterCityContent.BaekTaesan && n.Actor != OuterCityContent.BaekDohyeon).ToList();
+            var old = MainScenarioContent.CreateSessionDefinition().Loop.Npcs.Where(n => !People.Contains(n.Actor) && n.Actor != MedicalEstateContent.BaekJeongheon && n.Actor != MedicalEstateContent.BaekSeojin && n.Actor != OuterCityContent.BaekTaesan && n.Actor != FormalMeetingsContent.HanJaewook && n.Actor != FormalMeetingsContent.Reporter && n.Actor != OuterCityContent.BaekDohyeon).ToList();
             Assert.That(old.Count, Is.EqualTo(10));
             foreach (var npc in old)
             {
@@ -178,7 +178,6 @@ namespace PastFuture.Tests.EditMode.World
             Assert.That(People, Is.EqualTo(new[] { MainScenarioCast.JeongMisuk.Entity, MainScenarioCast.ChoiEunju.Entity, MainScenarioCast.JangHyeonwoo.Entity }));
             var loop = MainScenarioContent.CreateSessionDefinition().Loop;
             Assert.That(loop.InitialActors, Has.None.EqualTo(MainScenarioCast.YoonHaewon.Entity), "postponed to step 4");
-            Assert.That(loop.InitialActors, Has.None.EqualTo(MainScenarioCast.HanJaewook.Entity), "postponed to step 4");
             Assert.That(loop.InitialActors.Skip(10).Take(3), Is.EqualTo(People));
             foreach (var npc in loop.Npcs.Where(n => People.Contains(n.Actor)))
             {

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using PastFuture.Domain.Entities;
 using PastFuture.Domain.Npcs;
 using PastFuture.Domain.Spatial;
@@ -75,6 +76,16 @@ namespace PastFuture.Application.Content
             {
                 new NpcStay("Shipping.Work", ShippingPost, Minute(10, 0), Minute(18, 0)),
                 new NpcStay("Quay.Outing", Quay, Minute(18, 10), Minute(20, 0)),
+            },
+            new Dictionary<int, NpcStay[]>
+            {
+                // The family meeting (ADR-647), leaving five minutes after 백정헌, who takes the same road.
+                [2] = new[]
+                {
+                    new NpcStay("Mansion.Visit", FormalMeetingsContent.MansionSecondGuest, Minute(7, 50), Minute(9, 5)),
+                    new NpcStay("Shipping.Work", ShippingPost, Minute(11, 46), Minute(18, 0)),
+                    new NpcStay("Quay.Outing", Quay, Minute(18, 10), Minute(20, 0)),
+                },
             }),
         };
 

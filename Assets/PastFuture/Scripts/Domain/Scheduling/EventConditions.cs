@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using PastFuture.Domain.Entities;
+using PastFuture.Domain.Knowledge;
 using PastFuture.Domain.Spatial;
 using PastFuture.Domain.Time;
 using PastFuture.Domain.World;
@@ -165,7 +166,8 @@ namespace PastFuture.Domain.Scheduling
             IEnumerable<EventConditionDefinition> cancelConditions,
             GameDuration window,
             GameDuration retryInterval,
-            bool testTraceOnlyEffect = false)
+            bool testTraceOnlyEffect = false,
+            EventMemory memory = null)
         {
             _participants = Copy(participants, nameof(participants));
             _preconditions = Copy(preconditions, nameof(preconditions));
@@ -187,7 +189,9 @@ namespace PastFuture.Domain.Scheduling
             if (retryInterval.Milliseconds <= 0) throw new ArgumentOutOfRangeException(nameof(retryInterval), retryInterval, "Retries need a positive interval.");
             Window = window;
             RetryInterval = retryInterval;
+            if (testTraceOnlyEffect && memory != null) throw new ArgumentException("An event has one effect.", nameof(memory));
             TestTraceOnlyEffect = testTraceOnlyEffect;
+            Memory = memory;
         }
 
         public IReadOnlyList<EventParticipant> Participants => _participants;
@@ -206,6 +210,12 @@ namespace PastFuture.Domain.Scheduling
         /// </summary>
         public bool TestTraceOnlyEffect { get; }
 
+        /// <summary>
+        /// The effect of a formal event that is only known to have happened (ADR-647): each participant remembers it, and the
+        /// causal trace says it was held. Null when the event has another effect.
+        /// </summary>
+        public EventMemory Memory { get; }
+
         private IEnumerable<EventConditionDefinition> Concat()
         {
             foreach (var c in _preconditions) yield return c;
@@ -218,6 +228,20 @@ namespace PastFuture.Domain.Scheduling
             foreach (var value in list) if (value == null) throw new ArgumentException("Null entry.", name);
             return list.ToArray();
         }
+    }
+
+    /// <summary>What the participants of an event remember of it (ADR-647). Immutable.</summary>
+    public sealed class EventMemory
+    {
+        public EventMemory(KnowledgeKey key, string value)
+        {
+            if (!key.IsValid || string.IsNullOrEmpty(value)) throw new ArgumentException("A memory needs a key and a value.");
+            Key = key;
+            Value = value;
+        }
+
+        public KnowledgeKey Key { get; }
+        public string Value { get; }
     }
 
     /// <summary>One condition read during an evaluation. Immutable and saved with the event (ADR-599).</summary>

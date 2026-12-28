@@ -103,6 +103,9 @@ namespace PastFuture.Domain.Loops
                         .Add(PastFuture.Domain.Devices.DeviceOperations.InitializeCard(card));
             }
 
+            // ADR-647: statements about the fixed past, dated to the start because the source gives no date.
+            foreach (var claim in loopDefinition.InitialClaims)
+                change.Add(PastFuture.Domain.Knowledge.ClaimOperations.Assert(claim.Owner, claim.Key, claim.Value, PastFuture.Domain.Knowledge.KnowledgeTemporalScope.Historical, 0));
             foreach(var item in loopDefinition.SpatialItems)change.Add(ItemSpatialOperations.Initialize(item.Item,item.Initial));
             foreach (var npc in loopDefinition.Npcs) change.Add(NpcOperations.Initialize(npc));
             foreach(var appointment in loopDefinition.Appointments)change.Add(AppointmentOperations.Initialize(appointment));
@@ -202,10 +205,20 @@ namespace PastFuture.Domain.Loops
                 }
             }
 
-            if (world.Health.DeathCount != 0 || world.Knowledge.Count != 0)
+            if (world.Health.DeathCount != 0 || world.Knowledge.Count != loop.InitialClaims.Count)
             {
-                // Everyone starts alive and nothing has been learned in a new loop (1절 회차 초기화, 16-15).
+                // Everyone starts alive and nothing has been learned in a new loop (1절 회차 초기화, 16-15); others may know the past (ADR-647).
                 problems.Add("deaths or knowledge exist in the initial world");
+            }
+
+            foreach (var known in loop.InitialClaims)
+            {
+                var found = 0;
+                foreach (var record in world.Knowledge.GetKnowledgeOf(known.Owner))
+                    if (record.Key == known.Key && record.Verification == PastFuture.Domain.Knowledge.KnowledgeVerification.Unverified
+                        && world.KnowledgeSources.TryGetClaim(record.ClaimId, out var claim) && claim.Value == known.Value && claim.Speaker == known.Owner
+                        && claim.Scope == PastFuture.Domain.Knowledge.KnowledgeTemporalScope.Historical) found++;
+                if (found != 1) problems.Add($"{known.Owner} does not know {known.Key} as defined.");
             }
 
             var offers = loop.SelectionPolicy == AbilitySelectionPolicy.ChooseOne;
@@ -260,7 +273,7 @@ namespace PastFuture.Domain.Loops
             }
             var investigation = world.Investigation;
             if (investigation.Documents.Count != documents.Count || investigation.Testimonies.Count != 0 || investigation.Sightings.Count != 0 || investigation.Submissions.Count != 0 || investigation.Relays.Count != 0
-                || world.KnowledgeSources.Claims.Count != documents.Count || world.KnowledgeSources.Observations.Count != 0)
+                || world.KnowledgeSources.Claims.Count != documents.Count + loop.InitialClaims.Count || world.KnowledgeSources.Observations.Count != 0)
                 problems.Add("Invalid initial investigation state.");
             foreach (var document in documents)
             {

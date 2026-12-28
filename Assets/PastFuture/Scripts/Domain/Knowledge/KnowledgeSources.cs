@@ -12,7 +12,7 @@ namespace PastFuture.Domain.Knowledge
     /// DeviceRecord (ADR-618): what a camera recorded, read with AB_005 or from a record card (ADR-623); not seen by its reader.</summary>
     public enum KnowledgeVerification { Unverified = 1, DirectObservation = 2, Reported = 3, Recalled = 4, Afterimage = 5, DeviceRecord = 6 }
 
-    /// <summary>A recorded first-person experience, not a lookup of hidden truth. Only self-arrival is implemented (ADR-594).</summary>
+    /// <summary>A recorded first-person experience, not a lookup of hidden truth: arriving somewhere (ADR-594) or taking part in a scheduled event (ADR-647).</summary>
     public sealed class ObservationRecord
     {
         public ObservationRecord(long id, EntityId observer, KnowledgeKey key, string value, GameTime time, WorldPosition position, string occurrence)

@@ -69,7 +69,8 @@ namespace PastFuture.Domain.Loops
             NpcWalkingPace npcPace = null,
             PastFuture.Domain.Commerce.EconomyDefinition economy = null,
             PastFuture.Domain.Crime.CrimeDefinition crime = null,
-            PastFuture.Domain.Transit.TransitDefinition transit = null)
+            PastFuture.Domain.Transit.TransitDefinition transit = null,
+            IEnumerable<PastFuture.Domain.Knowledge.InitialClaimDefinition> initialClaims = null)
         {
             if (string.IsNullOrEmpty(id))
             {
@@ -147,6 +148,14 @@ namespace PastFuture.Domain.Loops
                 foreach (var rule in npc.Social.Disclosures) if (!IsActor(rule.Peer)) throw new ArgumentException("Unknown disclosure peer.",nameof(npcs));
                 foreach (var seed in npc.Social.InitialTrust) if (!IsActor(seed.Key)) throw new ArgumentException("Unknown relationship peer.",nameof(npcs));
             }
+
+            // ADR-647: what others know from before the loop. The protagonist's knowledge is the session's (ADR-586).
+            var claims = new List<PastFuture.Domain.Knowledge.InitialClaimDefinition>(initialClaims ?? Array.Empty<PastFuture.Domain.Knowledge.InitialClaimDefinition>());
+            var claimed = new HashSet<(EntityId, PastFuture.Domain.Knowledge.KnowledgeKey)>();
+            foreach (var claim in claims)
+                if (claim == null || Array.IndexOf(_initialActors, claim.Owner) < 0 || !claimed.Add((claim.Owner, claim.Key)))
+                    throw new ArgumentException("Initial claims must be distinct and belong to initial actors other than the protagonist.", nameof(initialClaims));
+            InitialClaims = claims.AsReadOnly();
 
             var hazards = new List<FallingHazardDefinition>(fallingHazards ?? Array.Empty<FallingHazardDefinition>());
             foreach(var hazard in hazards)
@@ -457,6 +466,8 @@ namespace PastFuture.Domain.Loops
         public IReadOnlyList<FallingHazardDefinition> FallingHazards { get; }
         public IReadOnlyList<CareProfile> CareProfiles { get; }
         public IReadOnlyList<AppointmentDefinition> Appointments { get; }
+        /// <summary>What initial actors know from before the loop (ADR-647), in authored order.</summary>
+        public IReadOnlyList<PastFuture.Domain.Knowledge.InitialClaimDefinition> InitialClaims { get; }
 
         /// <summary>The loop's witness rule (ADR-600); null when nothing is perceived (all earlier fixtures).</summary>
         public PerceptionProfile Perception { get; }

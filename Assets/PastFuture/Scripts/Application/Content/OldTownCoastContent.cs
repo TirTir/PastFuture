@@ -77,7 +77,8 @@ namespace PastFuture.Application.Content
             new SitePortal(RestaurantDoor, StreetSite, RestaurantSite, RestaurantPortal),
             Portal(JeongHomeDoor, StreetSite, JeongHomeSite, -504, -97),
             Portal(JangHomeDoor, StreetSite, JangHomeSite, -504, -137),
-            Portal(CoastRoadFork, RoadSite, CoastRoadNorthSite, -331, -117),
+            // 1.5 m out on the road since ADR-647: the first walk from the old town cut the corner of the wall.
+            Portal(CoastRoadFork, RoadSite, CoastRoadNorthSite, -331, -115.5f),
             Portal(CoastRoadMiddle, CoastRoadNorthSite, CoastRoadSite, -331, -126),
             Portal(PromenadeEntrance, CoastRoadSite, PromenadeSite, -331, -235),
             Portal(SandWest, PromenadeSite, SandSite, -331, -245),

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using PastFuture.Domain.Time;
 
@@ -12,13 +13,16 @@ namespace PastFuture.Application.Content
         /// happen).
         /// </summary>
         Unauthored = 1,
+
+        /// <summary>Place, people and effect are authored (ADR-647) and the event is part of the main loop.</summary>
+        Authored = 2,
     }
 
     /// <summary>One row of GDD 10.4 (EVT_002~010) with only what the source says (ADR-599). Immutable.</summary>
     public sealed class FormalEventDefinition
     {
         internal FormalEventDefinition(string id, GameTime baseTime, string name, string changeNote,
-            IReadOnlyList<MainScenarioPerson> participants, bool participantsOpen)
+            IReadOnlyList<MainScenarioPerson> participants, bool participantsOpen, FormalEventAuthoring authoring)
         {
             Id = id;
             BaseTime = baseTime;
@@ -26,7 +30,7 @@ namespace PastFuture.Application.Content
             ChangeNote = changeNote;
             Participants = participants;
             ParticipantsOpen = participantsOpen;
-            Authoring = FormalEventAuthoring.Unauthored;
+            Authoring = authoring;
         }
 
         /// <summary>GDD id, e.g. "EVT_002".</summary>
@@ -53,9 +57,9 @@ namespace PastFuture.Application.Content
 
     /// <summary>
     /// The formal main events EVT_002~010 of GDD 10.4 as data only (ADR-599). EVT_001 is the loop lifecycle (ADR-581).
-    /// None of them is put into a loop definition or world: <see cref="MainScenarioContent"/> still schedules no initial
-    /// event. Locations, conditions, effects, EVT_004's contact and EVT_006's cause are undecided (GDD 17.1) and are not
-    /// invented here; EVT_010 (the accident, Day 2 19:00) stays a reference until M4 (2026-12-08 user decision).
+    /// The rows keep only what the source says. EVT_003, 004, 005 and 007 are authored in <see cref="FormalMeetingsContent"/>
+    /// (ADR-647); the others are in no loop definition or world, and what is undecided about them (GDD 17.1) is not invented
+    /// here. EVT_010 (the accident, Day 2 19:00) stays a reference.
     /// </summary>
     public static class MainScenarioEvents
     {
@@ -81,6 +85,9 @@ namespace PastFuture.Application.Content
         }
 
         private static FormalEventDefinition Row(string id, int day, int hour, string name, string note, bool open, params string[] people) =>
-            new FormalEventDefinition(id, GameTime.At(day, hour, 0), name, note, MainScenarioCast.Resolve(people), open);
+            new FormalEventDefinition(id, GameTime.At(day, hour, 0), name, note, MainScenarioCast.Resolve(people), open,
+                Array.IndexOf(AuthoredIds, id) >= 0 ? FormalEventAuthoring.Authored : FormalEventAuthoring.Unauthored);
+
+        private static readonly string[] AuthoredIds = { FormalMeetingsContent.ReportId, FormalMeetingsContent.ContactId, FormalMeetingsContent.QuarrelId, FormalMeetingsContent.FamilyMeetingId };
     }
 }

@@ -111,7 +111,7 @@ namespace PastFuture.Tests.EditMode.World
 
         private static double Distance(WorldPosition a, WorldPosition b) => Math.Sqrt(((a.X - b.X) * (a.X - b.X)) + ((a.Z - b.Z) * (a.Z - b.Z)));
 
-        private static bool IsNew(string site) => site.StartsWith("Site.Mountain.") || site.StartsWith("Site.Outskirts.") || site == OuterCityContent.QuayStreetSite
+        private static bool IsNew(string site) => site.StartsWith("Site.Mountain.") || (site.StartsWith("Site.Outskirts.") && site != FormalMeetingsContent.StationSite) || site == OuterCityContent.QuayStreetSite
             || site == OuterCityContent.ShippingSite || site == OuterCityContent.DohyeonHomeSite;
 
         // --- Places ----------------------------------------------------------------------------------------------------
@@ -141,7 +141,7 @@ namespace PastFuture.Tests.EditMode.World
         {
             var city = MainCityContent.Create();
             var sites = city.Sites.Where(s => !IsNew(s.Id)).ToList();
-            Assert.That(sites.Count, Is.EqualTo(42));
+            Assert.That(sites.Count, Is.EqualTo(45), "three of them of ADR-647");
             foreach (var way in new[] { OuterCityContent.StopEast, OuterCityContent.MountainRoadSouth, OuterCityContent.OldTownWest })
             {
                 var cut = new CityDefinition(city.WorldId, city.Districts, city.Sites, city.Portals.Where(p => p.Id != way));
@@ -151,7 +151,7 @@ namespace PastFuture.Tests.EditMode.World
 
             var districts = city.Districts.Select(d => sites.Any(s => s.District == d.Id) ? d : new DistrictDefinition(d.Id, d.Number, d.Name, d.EnglishName, DistrictAuthoring.Unauthored));
             var before = new CityDefinition(city.WorldId, districts, sites, city.Portals.Where(p => sites.Count(s => p.Joins(s.Id)) == 2));
-            var others = MainScenarioContent.CreateSessionDefinition().Loop.Npcs.Where(n => !People.Contains(n.Actor)).ToList();
+            var others = MainScenarioContent.CreateSessionDefinition().Loop.Npcs.Where(n => !People.Contains(n.Actor) && n.Actor != FormalMeetingsContent.HanJaewook && n.Actor != FormalMeetingsContent.Reporter).ToList();
             Assert.That(others.Count, Is.EqualTo(15));
             foreach (var npc in others)
             {
@@ -173,13 +173,13 @@ namespace PastFuture.Tests.EditMode.World
         {
             Assert.That(People, Is.EqualTo(new[] { MainScenarioCast.BaekTaesan.Entity, MainScenarioCast.BaekDohyeon.Entity }));
             var loop = MainScenarioContent.CreateSessionDefinition().Loop;
-            Assert.That(loop.InitialActors.Skip(15), Is.EqualTo(People));
-            foreach (var later in new[] { MainScenarioCast.YoonHaewon, MainScenarioCast.HanJaewook, MainScenarioCast.ParkJinsu })
-                Assert.That(loop.InitialActors, Has.None.EqualTo(later.Entity), later.ContentId + " comes in step 4");
+            Assert.That(loop.InitialActors.Skip(15).Take(2), Is.EqualTo(People));
+            foreach (var later in new[] { MainScenarioCast.YoonHaewon, MainScenarioCast.ParkJinsu })
+                Assert.That(loop.InitialActors, Has.None.EqualTo(later.Entity), later.ContentId + " comes later");
             var npcs = loop.Npcs.Where(n => People.Contains(n.Actor)).ToList();
             Assert.That(npcs.Count, Is.EqualTo(2));
             Assert.That(npcs.SelectMany(n => n.Steps).Select(s => s.Activity).Distinct(),
-                Is.EquivalentTo(new[] { "Trail.Walk", "Lodge.Rest", "Forest.Work", "Home", "Shipping.Work", "Quay.Outing" }));
+                Is.EquivalentTo(new[] { "Trail.Walk", "Lodge.Rest", "Forest.Work", "Home", "Shipping.Work", "Quay.Outing", "Mansion.Visit" }));
             foreach (var npc in npcs)
             {
                 Assert.That(npc.Social, Is.Null, npc.Id);
@@ -187,7 +187,7 @@ namespace PastFuture.Tests.EditMode.World
             }
 
             // Ids of places say nothing about who lives there or what happened there.
-            var ids = loop.City.Sites.Where(s => IsNew(s.Id)).Select(s => s.Id).Concat(loop.City.Portals.Where(p => IsNew(p.SiteA) || IsNew(p.SiteB)).Select(p => p.Id)).ToList();
+            var ids = loop.City.Sites.Where(s => IsNew(s.Id)).Select(s => s.Id).Concat(loop.City.Portals.Where(p => IsNew(p.SiteA) || IsNew(p.SiteB)).Where(p => p.Id != FormalMeetingsContent.StationDoor).Select(p => p.Id)).ToList();
             Assert.That(ids.Count, Is.EqualTo(18));
             foreach (var word in new[] { "Park", "Jinsu", "Child", "Orphan", "Crime", "Victim", "Baek" })
                 Assert.That(ids.Where(id => id.IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0), Is.Empty, word);
@@ -206,13 +206,15 @@ namespace PastFuture.Tests.EditMode.World
 
             for (var day = 1; day <= 7; day++)
             {
-                Expect(day, 7, 30, OuterCityContent.Lodge, OuterCityContent.DohyeonHome);
+                // ADR-647: the family meeting on the morning of Day 2.
+                Expect(day, 7, 20, OuterCityContent.Lodge, OuterCityContent.DohyeonHome);
                 AdvanceTo(loop, GameTime.At(day, 8, 2));
                 Assert.That(At(loop, Taesan), Is.EqualTo(OuterCityContent.Trail));
-                Assert.That(State(loop, Dohyeon).Status, Is.EqualTo(NpcRoutineStatus.Moving), "on the way for over two hours");
+                if (day == 2) Assert.That(At(loop, Dohyeon), Is.EqualTo(FormalMeetingsContent.MansionSecondGuest));
+                else Assert.That(State(loop, Dohyeon).Status, Is.EqualTo(NpcRoutineStatus.Moving), "on the way for over two hours");
                 AdvanceTo(loop, GameTime.At(day, 9, 58));
                 Assert.That(At(loop, Taesan), Is.EqualTo(OuterCityContent.Trail));
-                Expect(day, 10, 17, OuterCityContent.Lodge, OuterCityContent.ShippingPost);
+                if (day != 2) Expect(day, 10, 17, OuterCityContent.Lodge, OuterCityContent.ShippingPost);
                 Expect(day, 13, 2, OuterCityContent.Forest, OuterCityContent.ShippingPost);
                 Expect(day, 15, 58, OuterCityContent.Forest, OuterCityContent.ShippingPost);
                 Expect(day, 16, 12, OuterCityContent.Lodge, OuterCityContent.ShippingPost);
