@@ -211,7 +211,7 @@ namespace PastFuture.Tests.EditMode.Investigation
         public void Content_IsTheApprovedWords()
         {
             var loop = MainScenarioContent.CreateSessionDefinition().Loop;
-            Assert.That(loop.Investigation.Topics.Skip(13).Select(t => (t.Npc.Value, t.Prompt, t.Answer)), Is.EqualTo(new[]
+            Assert.That(loop.Investigation.Topics.Skip(13).Take(7).Select(t => (t.Npc.Value, t.Prompt, t.Answer)), Is.EqualTo(new[]
             {
                 (10L, "나무 배를 보여 준다", "식당 주인: \"이게 아직 남아 있었군요. 집 서랍장 위에 두 아이가 주고받은 편지가 있어요. 문은 열려 있으니 읽어 보세요.\""),
                 (10L, "산에 간 아이들에 대해 묻는다", "식당 주인: \"…시설에서 일하던 사람이 적어 둔 진술서가 있어요. 내지 못하고 여태 갖고 있었어요.\""),
@@ -247,7 +247,7 @@ namespace PastFuture.Tests.EditMode.Investigation
         public void NoText_SaysWhatIsUndecided_OrNamesWhoIsToBlame()
         {
             var loop = MainScenarioContent.CreateSessionDefinition().Loop;
-            var words = loop.Investigation.Topics.Skip(13).SelectMany(t => new[] { t.Prompt, t.Answer, t.Told ?? "" })
+            var words = loop.Investigation.Topics.Skip(13).Take(7).SelectMany(t => new[] { t.Prompt, t.Answer, t.Told ?? "" })
                 .Concat(Enumerable.Range(121, 4).Select(i => loop.Investigation.FindDocument(new EntityId(i)).Text)).ToList();
             foreach (var secret in new[] { "정헌", "태산", "백도현", "박진수", "재욱", "강태석", "정미숙", "이사장", "의료재단", "민박", "제보", "살아 있", "총", "추락", "년 전" })
                 Assert.That(words.Where(w => w.Contains(secret)), Is.Empty, secret);

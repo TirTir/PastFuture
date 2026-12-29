@@ -241,7 +241,7 @@ namespace PastFuture.Tests.PlayMode.Scenes
                         {
                             var p = UnityEngine.Vector3.Lerp(a, b, count == 0 ? 0 : (float)k / count);
                             if (SliceRegions.At(new WorldPosition(p.x, 0, p.z)) != region) continue;
-                            if (p.x < -504.2f && p.z > -92) continue; // through the closed door of the home
+                            if (p.x < -504.2f && p.z > -92 && p.z < 0) continue; // through the closed door of the home; the mansion is open (ADR-654)
                             seen.Add(npc.Actor + region);
                             foreach (var hit in UnityEngine.Physics.OverlapCapsule(p + UnityEngine.Vector3.up * 0.5f, p + UnityEngine.Vector3.up * 1.65f, 0.35f, ~0, UnityEngine.QueryTriggerInteraction.Ignore))
                                 if (hit.attachedRigidbody == null && !hit.transform.root.name.StartsWith("FacilityDoor_") &&  hit.GetComponentInParent<FirstPersonPlayerRig>() == null && !hit.name.StartsWith("RegionBoundaryGuard"))

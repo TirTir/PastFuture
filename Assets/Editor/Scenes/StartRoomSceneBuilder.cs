@@ -543,6 +543,9 @@ namespace PastFuture.Editor.Scenes
         }
 
         /// <summary>Regenerates only the medical district's scene (ADR-650).</summary>
+        [UnityEditor.MenuItem("PastFuture/Scenes/Generate Estate Scene")]
+        public static void BuildEstateScene()=>BuildEstate();
+
         [UnityEditor.MenuItem("PastFuture/Scenes/Generate Medical and Old Town Scenes")]
         public static void BuildMedicalAndOldTownScenes(){BuildMedical();BuildOldTown();}
 
@@ -610,7 +613,8 @@ namespace PastFuture.Editor.Scenes
             M1TestSceneBuilder.Box(root,"Entry_North",new UnityEngine.Vector3(-488.4f,1.4f,-4.9f),new UnityEngine.Vector3(16.8f,2.8f,0.2f));
             M1TestSceneBuilder.Box(root,"Street_Floor",new UnityEngine.Vector3(-501,-0.1f,-34.9f),new UnityEngine.Vector3(8,0.2f,113.8f));
             M1TestSceneBuilder.Box(root,"Street_NorthEnd",new UnityEngine.Vector3(-501,1.4f,22.1f),new UnityEngine.Vector3(8.4f,2.8f,0.2f));
-            M1TestSceneBuilder.Box(root,"Street_West",new UnityEngine.Vector3(-505.1f,1.4f,-34.9f),new UnityEngine.Vector3(0.2f,2.8f,113.8f));
+            M1TestSceneBuilder.Box(root,"Street_West_South",new UnityEngine.Vector3(-505.1f,1.4f,-42.4f),new UnityEngine.Vector3(0.2f,2.8f,98.8f));
+            M1TestSceneBuilder.Box(root,"Street_West_North",new UnityEngine.Vector3(-505.1f,1.4f,15.5f),new UnityEngine.Vector3(0.2f,2.8f,13));
             M1TestSceneBuilder.Box(root,"Street_East_0",new UnityEngine.Vector3(-496.9f,1.4f,-68.9f),new UnityEngine.Vector3(0.2f,2.8f,45.8f));
             M1TestSceneBuilder.Box(root,"Street_East_1",new UnityEngine.Vector3(-496.9f,1.4f,-22.5f),new UnityEngine.Vector3(0.2f,2.8f,23));
             M1TestSceneBuilder.Box(root,"Street_East_2",new UnityEngine.Vector3(-496.9f,1.4f,8.5f),new UnityEngine.Vector3(0.2f,2.8f,27));
@@ -626,9 +630,16 @@ namespace PastFuture.Editor.Scenes
             M1TestSceneBuilder.Box(root,"Wildlife_Sign",new UnityEngine.Vector3(-497.15f,2.55f,-40),new UnityEngine.Vector3(0.3f,0.4f,4));
             M1TestSceneBuilder.Box(root,"Wildlife_Desk",new UnityEngine.Vector3(-487,0.375f,-40),new UnityEngine.Vector3(0.8f,0.75f,2));
             M1TestSceneBuilder.Box(root,"Wildlife_Shelf",new UnityEngine.Vector3(-491,1,-34.4f),new UnityEngine.Vector3(6,2,0.4f));
-            // Closed outsides on the west side: the mansion with its gate posts, and two homes.
-            M1TestSceneBuilder.Box(root,"Mansion",new UnityEngine.Vector3(-517.6f,5.5f,9),new UnityEngine.Vector3(24.8f,11,30));
-            M1TestSceneBuilder.Box(root,"Mansion_Door",new UnityEngine.Vector3(-504.97f,1.15f,8),new UnityEngine.Vector3(0.06f,2.3f,2));
+            // West side: the mansion with its gate posts, open in one living room, x -513..-505, z 3..13 (ADR-654), and two closed homes.
+            M1TestSceneBuilder.Box(root,"Mansion_Floor",new UnityEngine.Vector3(-509,-0.1f,8),new UnityEngine.Vector3(8,0.2f,10));
+            M1TestSceneBuilder.Box(root,"Mansion_Lintel",new UnityEngine.Vector3(-505.1f,2.55f,8),new UnityEngine.Vector3(0.2f,0.5f,2));
+            M1TestSceneBuilder.Box(root,"Mansion_West",new UnityEngine.Vector3(-521.5f,1.4f,9),new UnityEngine.Vector3(17,2.8f,30));
+            M1TestSceneBuilder.Box(root,"Mansion_South",new UnityEngine.Vector3(-509.1f,1.4f,-1.5f),new UnityEngine.Vector3(7.8f,2.8f,9));
+            M1TestSceneBuilder.Box(root,"Mansion_North",new UnityEngine.Vector3(-509.1f,1.4f,18.5f),new UnityEngine.Vector3(7.8f,2.8f,11));
+            M1TestSceneBuilder.Box(root,"Mansion_Upper",new UnityEngine.Vector3(-517.5f,6.9f,9),new UnityEngine.Vector3(25,8.2f,30));
+            // The family stands at (-509, 10), (-509, 6) and (-511, 8); the furniture keeps to the walls.
+            M1TestSceneBuilder.Box(root,"Mansion_Desk",new UnityEngine.Vector3(-511.6f,0.375f,12.5f),new UnityEngine.Vector3(2,0.75f,0.8f));
+            M1TestSceneBuilder.Box(root,"Mansion_Cabinet",new UnityEngine.Vector3(-510.5f,1,3.3f),new UnityEngine.Vector3(4,2,0.5f));
             M1TestSceneBuilder.Box(root,"Mansion_Post_South",new UnityEngine.Vector3(-504.8f,1.7f,5.8f),new UnityEngine.Vector3(0.4f,3.4f,0.4f));
             M1TestSceneBuilder.Box(root,"Mansion_Post_North",new UnityEngine.Vector3(-504.8f,1.7f,10.2f),new UnityEngine.Vector3(0.4f,3.4f,0.4f));
             M1TestSceneBuilder.Box(root,"Home_1",new UnityEngine.Vector3(-509.6f,3.5f,-60),new UnityEngine.Vector3(8.8f,7,12));

@@ -37,6 +37,7 @@ namespace PastFuture.Application.Content
     /// Version 24 (ADR-633) adds the test holding cell west of the square, the arrest of a named and seen trespasser, its fine and release.
     /// Version 23 (ADR-632) adds trespass in the shed, its keeper's report and a test officer 900602 who goes to look (TestFixture).
     /// Version 22 (ADR-631) opens the shed's business account and the keeper's wallet and pays the keeper a daily wage (TestFixture).
+    /// Version 38 (ADR-654) opens the mansion's living room, adds E_018, 019, 020 and 022 (125~128) and lets 6 and 11 be talked to; 6 keeps E_022 at first.
     /// Version 37 (ADR-653) opens the hospital's record room, adds E_011, 013, 016 and 025 (121~124) and lets 8 be talked to; 8 and 10 keep one each at first.
     /// Version 36 (ADR-652) opens the lodge and a room of the shut facility, adds E_008, 012, 015, 017 and 021 (116~120) and lets 5 be talked to.
     /// Version 35 (ADR-651) lets the keepers of the three shops be talked to and adds E_007 and E_009 (114, 115); 10 keeps E_009 at first.
@@ -70,7 +71,7 @@ namespace PastFuture.Application.Content
         public const string ScenarioId = "PastFuture.Main";
         public const string LoopDefinitionId = "Loop.Main";
 
-        public static readonly ContentVersion Version = new ContentVersion(ScenarioId, 37);
+        public static readonly ContentVersion Version = new ContentVersion(ScenarioId, 38);
 
         public static readonly EntityId Protagonist = new EntityId(1);
 
@@ -98,7 +99,7 @@ namespace PastFuture.Application.Content
             return all.ToArray();
         }
 
-        /// <summary>The formal records: the start room's (ADR-642), the medical foundation's (ADR-650), the first clues (ADR-651), those of the mountains (ADR-652) and of the old case (ADR-653).</summary>
+        /// <summary>The formal records: the start room's (ADR-642), the medical foundation's (ADR-650), the first clues (ADR-651), those of the mountains (ADR-652), of the old case (ADR-653) and of the family business (ADR-654).</summary>
         private static PastFuture.Domain.Investigation.DocumentDefinition[] CreateDocuments()
         {
             var all = new System.Collections.Generic.List<PastFuture.Domain.Investigation.DocumentDefinition>(StartRoomRecordsContent.CreateDocuments(Protagonist));
@@ -106,6 +107,7 @@ namespace PastFuture.Application.Content
             all.AddRange(FirstCluesContent.CreateDocuments());
             all.AddRange(MountainCluesContent.CreateDocuments());
             all.AddRange(OldCaseCluesContent.CreateDocuments());
+            all.AddRange(FamilyBusinessContent.CreateDocuments());
             return all.ToArray();
         }
 
@@ -114,6 +116,7 @@ namespace PastFuture.Application.Content
             var all = new System.Collections.Generic.List<PastFuture.Domain.Investigation.DialogueTopicDefinition>(FirstCluesContent.CreateTopics());
             all.AddRange(MountainCluesContent.CreateTopics());
             all.AddRange(OldCaseCluesContent.CreateTopics());
+            all.AddRange(FamilyBusinessContent.CreateTopics());
             return all.ToArray();
         }
 
@@ -121,7 +124,7 @@ namespace PastFuture.Application.Content
         private static System.Collections.Generic.IReadOnlyDictionary<EntityId, string> CreateLabels()
         {
             var all = new System.Collections.Generic.Dictionary<EntityId, string>();
-            foreach (var labels in new[] { FirstCluesContent.CreateLabels(), MountainCluesContent.CreateLabels(), OldCaseCluesContent.CreateLabels() })
+            foreach (var labels in new[] { FirstCluesContent.CreateLabels(), MountainCluesContent.CreateLabels(), OldCaseCluesContent.CreateLabels(), FamilyBusinessContent.CreateLabels() })
                 foreach (var label in labels) all.Add(label.Key, label.Value);
             return all;
         }
@@ -187,7 +190,11 @@ namespace PastFuture.Application.Content
             OldCaseCluesContent.CreateSpatialItems()[0],
             OldCaseCluesContent.CreateSpatialItems()[1],
             OldCaseCluesContent.CreateSpatialItems()[2],
-            OldCaseCluesContent.CreateSpatialItems()[3]
+            OldCaseCluesContent.CreateSpatialItems()[3],
+            FamilyBusinessContent.CreateSpatialItems()[0],
+            FamilyBusinessContent.CreateSpatialItems()[1],
+            FamilyBusinessContent.CreateSpatialItems()[2],
+            FamilyBusinessContent.CreateSpatialItems()[3]
         };
         private static ItemSpatialDefinition Spatial(long id,float x,float y,float z,float sx,float sy,float sz)=>
             new ItemSpatialDefinition(new EntityId(id),ItemSpatialPose.At(new WorldPosition(x,y,z)),new WorldPosition(sx,sy,sz));

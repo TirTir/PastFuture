@@ -12,8 +12,8 @@ namespace PastFuture.Application.Content
     /// <para>
     /// GDD 9.2 gives 백정헌 a Day 1 and a Day 2; Day 3~7 are provisional. The source does not say where the two meet on Day 1 at
     /// 17:00 or in which district 백서진 lives. What happens there (EVT_005,
-    /// EVT_007) is in <see cref="FormalMeetingsContent"/> (ADR-647). Activities are named by what anybody could see. The mansion and the homes are
-    /// closed outsides; one room of the hospital is open since ADR-653 (<see cref="OldCaseCluesContent"/>). One room of the archive is open too, and he goes there on Day 2 (ADR-650, <see cref="FormalRecordsContent"/>).
+    /// EVT_007) is in <see cref="FormalMeetingsContent"/> (ADR-647). Activities are named by what anybody could see. The homes are
+    /// closed outsides; the mansion's living room is open since ADR-654 (<see cref="FamilyBusinessContent"/>) and one room of the hospital since ADR-653 (<see cref="OldCaseCluesContent"/>). One room of the archive is open too, and he goes there on Day 2 (ADR-650, <see cref="FormalRecordsContent"/>).
     /// </para>
     /// </summary>
     public static class MedicalEstateContent

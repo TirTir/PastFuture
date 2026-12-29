@@ -136,7 +136,7 @@ namespace PastFuture.Tests.PlayMode.Scenes
         }
 
         [UnityTest]
-        public IEnumerator OnFoot_TheEstateStreetJoinsTheRoadAndTheOldTown_AndTheMansionStaysShut()
+        public IEnumerator OnFoot_TheEstateStreetJoinsTheRoadAndTheOldTown_AndOnlyTheMansionsLivingRoomIsOpen()
         {
             yield return Open();
             yield return Go(-474, -8, 270, SliceRegions.EstateRoad);
@@ -144,12 +144,20 @@ namespace PastFuture.Tests.PlayMode.Scenes
             yield return WalkUntil(p => p.x < -500, 15);
             Assert.That(SiteOfPlayer(), Is.EqualTo(MedicalEstateContent.StreetSite));
             Assert.That(Rig.transform.position.y, Is.InRange(-0.1f, 0.2f));
-            foreach (var (x, z, yaw) in new[] { (-503.5f, 8f, 270f), (-503.5f, -60f, 270f), (-503.5f, -80f, 270f), (-501f, 20f, 0f) })
+            foreach (var (x, z, yaw) in new[] { (-503.5f, 14f, 270f), (-503.5f, -60f, 270f), (-503.5f, -80f, 270f), (-501f, 20f, 0f) })
             {
                 Place(x, z, yaw);
                 Press(_keyboard.wKey); yield return new UnityEngine.WaitForSeconds(1.5f); Release(_keyboard.wKey); yield return null;
                 Assert.That(SiteOfPlayer(), Is.EqualTo(MedicalEstateContent.StreetSite), $"shut at ({x}, {z})");
             }
+
+            // The living room is open (ADR-654).
+            Place(-502, 8, 270);
+            yield return WalkUntil(p => p.x < -508, 10);
+            Assert.That(SiteOfPlayer(), Is.EqualTo(MedicalEstateContent.MansionSite));
+            Assert.That(Rig.transform.position.y, Is.InRange(-0.1f, 0.2f));
+            Press(_keyboard.wKey); yield return new UnityEngine.WaitForSeconds(2); Release(_keyboard.wKey); yield return null;
+            Assert.That(SiteOfPlayer(), Is.EqualTo(MedicalEstateContent.MansionSite), "the rest of the building stays shut");
 
             Place(-500, -40, 90);
             yield return WalkUntil(p => p.x > -494, 15);
@@ -206,7 +214,7 @@ namespace PastFuture.Tests.PlayMode.Scenes
                         {
                             var p = UnityEngine.Vector3.Lerp(a, b, count == 0 ? 0 : (float)k / count);
                             if (SliceRegions.At(new WorldPosition(p.x, 0, p.z)) != region) continue;
-                            if (p.x < -504.2f) continue; // through the closed doors of the mansion and the home
+                            if (p.x < -504.2f && p.z < 0) continue; // through the closed door of the home; the mansion is open (ADR-654)
                             seen.Add(npc.Actor + region);
                             foreach (var hit in UnityEngine.Physics.OverlapCapsule(p + UnityEngine.Vector3.up * 0.5f, p + UnityEngine.Vector3.up * 1.65f, 0.35f, ~0, UnityEngine.QueryTriggerInteraction.Ignore))
                                 if (hit.attachedRigidbody == null && !hit.transform.root.name.StartsWith("FacilityDoor_") &&  hit.GetComponentInParent<FirstPersonPlayerRig>() == null && !hit.name.StartsWith("RegionBoundaryGuard"))
