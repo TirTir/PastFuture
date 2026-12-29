@@ -225,11 +225,11 @@ namespace PastFuture.Tests.EditMode.World
         }
 
         [Test]
-        public void MainContent_EveryAuthoredStartPositionIsInsideASite_InContentVersion36()
+        public void MainContent_EveryAuthoredStartPositionIsInsideASite_InContentVersion37()
         {
             var loop = MainScenarioContent.CreateSessionDefinition().Loop;
             Assert.That(loop.City, Is.Not.Null);
-            Assert.That(MainScenarioContent.Version.Version, Is.EqualTo(36));
+            Assert.That(MainScenarioContent.Version.Version, Is.EqualTo(37));
             Assert.That(Locate(loop.PlayerStart.Position).Site, Is.EqualTo(MainCityContent.StartRoomSite));
             foreach (var item in loop.SpatialItems)
             {
@@ -238,7 +238,9 @@ namespace PastFuture.Tests.EditMode.World
                     : item.Item == FormalRecordsContent.ResidentList ? FormalRecordsContent.ArchiveSite : item.Item == FormalRecordsContent.OperatingCosts ? MedicalEstateContent.FoundationSite
                     : item.Item == FirstCluesContent.StaffList ? OldTownCoastContent.BookshopSite : item.Item == FirstCluesContent.FirstResidentList ? OldTownCoastContent.RestaurantSite
                     : item.Item == MountainCluesContent.Newspaper ? OldTownCoastContent.StreetSite : item.Item == MountainCluesContent.GroupPhoto || item.Item == MountainCluesContent.Boat ? MountainCluesContent.FacilitySite
-                    : item.Item == MountainCluesContent.HuntingRecord || item.Item == MountainCluesContent.HuntingPhoto ? OuterCityContent.LodgeSite : MainCityContent.ResidentialLaneSite;
+                    : item.Item == MountainCluesContent.HuntingRecord || item.Item == MountainCluesContent.HuntingPhoto ? OuterCityContent.LodgeSite
+                    : item.Item == OldCaseCluesContent.DeathRecord ? OldCaseCluesContent.HospitalSite : item.Item == OldCaseCluesContent.Letters ? OldTownCoastContent.JeongHomeSite
+                    : item.Item == OldCaseCluesContent.InquiryReport ? WestCityContent.PoliceSite : item.Item == OldCaseCluesContent.StaffStatement ? OldTownCoastContent.RestaurantSite : MainCityContent.ResidentialLaneSite;
                 Assert.That(site, Is.EqualTo(expected), item.Item.ToString());
             }
 

@@ -237,7 +237,7 @@ namespace PastFuture.Tests.EditMode.Investigation
             foreach (var topics in new[]
                      {
                          new[] { Make("a"), Make("a") }, new[] { Make("a", TestMysteryContent.Resident) }, new[] { Make("a", TestMysteryContent.Investigator) },
-                         new[] { Make("a"), Make("b"), Make("c"), Make("d"), Make("e") }, new[] { Make("b", after: new[] { "a" }), Make("a") }, new[] { Make("a", Choi), Make("b", after: new[] { "a" }) },
+                         Enumerable.Range(0, 9).Select(i => Make("t" + i)).ToArray(), new[] { Make("b", after: new[] { "a" }), Make("a") }, new[] { Make("a", Choi), Make("b", after: new[] { "a" }) },
                          new[] { Make("a", shows: "E_099") }, new[] { Make("a", shows: "E_001"), Make("b", shows: "E_001") }, new[] { Make("a", puts: new EntityId(101)) }, new[] { Make("a", puts: First), Make("b", Choi, puts: First) },
                      })
                 Assert.That(Failure(() => Define(topics)), Is.InstanceOf<ArgumentException>(), string.Join(",", topics.Select(t => t.Id + t.Npc)));

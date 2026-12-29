@@ -259,8 +259,8 @@ namespace PastFuture.Domain.Investigation
         /// <summary>The name shown for the person a piece of information came from (ADR-621), or null when none is authored.</summary>
         public string FindPersonName(EntityId person) => _personNames.TryGetValue(person, out var name) ? name : null;
 
-        /// <summary>As many as the number keys the player chooses with (ADR-651).</summary>
-        public const int MaxTopicsPerNpc = 4;
+        /// <summary>As many as the number keys the player chooses with (ADR-651; eight since ADR-653).</summary>
+        public const int MaxTopicsPerNpc = 8;
 
         /// <summary>What can be brought up with the NPCs, in authored order (ADR-651).</summary>
         public IReadOnlyList<DialogueTopicDefinition> Topics { get; }

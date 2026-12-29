@@ -119,12 +119,20 @@ namespace PastFuture.Tests.PlayMode.Scenes
             Assert.That(SiteOfPlayer(), Is.EqualTo(MedicalEstateContent.FoundationSite));
             Assert.That(UnityEngine.GameObject.Find("NPC_3"), Is.Not.Null, "at work");
 
-            foreach (var (x, z, yaw) in new[] { (-324.5f, 45f, 270f), (-319.5f, 57f, 90f) })
+            foreach (var (x, z, yaw) in new[] { (-324.5f, 38f, 270f), (-324.5f, 55f, 270f), (-319.5f, 57f, 90f) })
             {
                 Place(x, z, yaw);
                 Press(_keyboard.wKey); yield return new UnityEngine.WaitForSeconds(1.5f); Release(_keyboard.wKey); yield return null;
                 Assert.That(SiteOfPlayer(), Is.EqualTo(MedicalEstateContent.MedicalStreetSite), $"shut at ({x}, {z})");
             }
+
+            // One room of the hospital is open (ADR-653).
+            Place(-323, 45, 270);
+            yield return WalkUntil(p => p.x < -330, 10);
+            Assert.That(SiteOfPlayer(), Is.EqualTo(OldCaseCluesContent.HospitalSite));
+            Assert.That(Rig.transform.position.y, Is.InRange(-0.1f, 0.2f));
+            Press(_keyboard.wKey); yield return new UnityEngine.WaitForSeconds(1.5f); Release(_keyboard.wKey); yield return null;
+            Assert.That(SiteOfPlayer(), Is.EqualTo(OldCaseCluesContent.HospitalSite), "the rest of the building stays shut");
         }
 
         [UnityTest]

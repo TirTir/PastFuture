@@ -192,7 +192,7 @@ namespace PastFuture.Tests.EditMode.Investigation
         public void Content_IsTheApprovedWords()
         {
             var loop = MainScenarioContent.CreateSessionDefinition().Loop;
-            Assert.That(loop.Investigation.Topics.Skip(8).Select(t => (t.Npc.Value, t.Prompt, t.Answer)), Is.EqualTo(new[]
+            Assert.That(loop.Investigation.Topics.Skip(8).Take(5).Select(t => (t.Npc.Value, t.Prompt, t.Answer)), Is.EqualTo(new[]
             {
                 (16L, "백림 아동보호시설에 대해 묻는다", "서점 주인: \"오래전에 문을 닫은 곳이에요. 신문에도 났었는데. 신문사 앞에 지난 신문을 모아 둔 함이 있어요.\""),
                 (5L, "보호시설에 대해 묻는다", "산장 노인: \"오래전 일이라 기억나지 않소.\""),
@@ -226,7 +226,7 @@ namespace PastFuture.Tests.EditMode.Investigation
         public void NoText_SaysWhatIsUndecided_OrNamesWhoIsToBlame()
         {
             var loop = MainScenarioContent.CreateSessionDefinition().Loop;
-            var words = loop.Investigation.Topics.Skip(8).SelectMany(t => new[] { t.Prompt, t.Answer, t.Told ?? "" })
+            var words = loop.Investigation.Topics.Skip(8).Take(5).SelectMany(t => new[] { t.Prompt, t.Answer, t.Told ?? "" })
                 .Concat(Enumerable.Range(116, 5).Select(i => loop.Investigation.FindDocument(new EntityId(i)).Text)).ToList();
             foreach (var secret in new[] { "백정헌", "정헌", "백태산", "태산", "백도현", "박진수", "이사장", "의료재단", "민박", "총", "추락", "년 전" })
                 Assert.That(words.Where(w => w.Contains(secret)), Is.Empty, secret);
@@ -249,7 +249,7 @@ namespace PastFuture.Tests.EditMode.Investigation
             foreach (var id in new[] { FirstCluesContent.JeongHaewon, FirstCluesContent.JeongPhoto, FirstCluesContent.JeongIhyeon, FirstCluesContent.JeongBoth }) Ask(loop, id);
             ReadAt(loop, AtTable, FirstCluesContent.FirstResidentList);
             Move(loop, AtJang);
-            Assert.That(Open(loop, Jang).Length, Is.EqualTo(4), "all that fit");
+            Assert.That(Open(loop, Jang).Length, Is.EqualTo(4));
             Assert.That(Ask(loop, MountainCluesContent.JangFacility), Does.Contain("신문사 앞"));
             ReadAt(loop, AtBox, MountainCluesContent.Newspaper);
             ReadAt(loop, AtFacilityShelf, MountainCluesContent.GroupPhoto);

@@ -403,7 +403,7 @@ namespace PastFuture.Editor.Scenes
             UnityEditor.AssetDatabase.SaveAssets();
         }
 
-        /// <summary>The old town (03) with the bookshop and the restaurant (ADR-644). Greybox; boxes match OldTownCoastContent.</summary>
+        /// <summary>The old town (03) with the bookshop and the restaurant (ADR-644) and 정미숙's home (ADR-653). Greybox; boxes match OldTownCoastContent.</summary>
         private static void BuildOldTown()
         {
             var scene=UnityEditor.SceneManagement.EditorSceneManager.NewScene(UnityEditor.SceneManagement.NewSceneSetup.EmptyScene,UnityEditor.SceneManagement.NewSceneMode.Single);
@@ -420,7 +420,8 @@ namespace PastFuture.Editor.Scenes
             M1TestSceneBuilder.Box(root,"Street_NorthSill",new UnityEngine.Vector3(-501,-0.1f,-91.9f),new UnityEngine.Vector3(3,0.2f,0.2f));
             // West wall with a 6 m opening at z -131..-125, between the newspaper office and a home, to the outskirts (ADR-646).
             M1TestSceneBuilder.Box(root,"Street_West_South",new UnityEngine.Vector3(-505.1f,1.4f,-136.5f),new UnityEngine.Vector3(0.2f,2.8f,11));
-            M1TestSceneBuilder.Box(root,"Street_West_North",new UnityEngine.Vector3(-505.1f,1.4f,-108.5f),new UnityEngine.Vector3(0.2f,2.8f,33));
+            M1TestSceneBuilder.Box(root,"Street_West_Middle",new UnityEngine.Vector3(-505.1f,1.4f,-111.5f),new UnityEngine.Vector3(0.2f,2.8f,27));
+            M1TestSceneBuilder.Box(root,"Street_West_North",new UnityEngine.Vector3(-505.1f,1.4f,-94),new UnityEngine.Vector3(0.2f,2.8f,4));
             M1TestSceneBuilder.Box(root,"West_Floor",new UnityEngine.Vector3(-517.5f,-0.1f,-128),new UnityEngine.Vector3(25,0.2f,6));
             M1TestSceneBuilder.Box(root,"West_South",new UnityEngine.Vector3(-517.6f,1.4f,-131.1f),new UnityEngine.Vector3(24.8f,2.8f,0.2f));
             M1TestSceneBuilder.Box(root,"West_North",new UnityEngine.Vector3(-517.6f,1.4f,-124.9f),new UnityEngine.Vector3(24.8f,2.8f,0.2f));
@@ -454,9 +455,15 @@ namespace PastFuture.Editor.Scenes
             M1TestSceneBuilder.Box(root,"Restaurant_Counter",new UnityEngine.Vector3(-490.1f,0.5f,-122.05f),new UnityEngine.Vector3(0.6f,1,2.9f));
             M1TestSceneBuilder.Box(root,"Restaurant_Table_0",new UnityEngine.Vector3(-494,0.375f,-127.5f),new UnityEngine.Vector3(1.2f,0.75f,1));
             M1TestSceneBuilder.Box(root,"Restaurant_Table_1",new UnityEngine.Vector3(-494,0.375f,-121.5f),new UnityEngine.Vector3(1.2f,0.75f,1));
-            // Closed outsides on the west side: two homes and the newspaper office opposite the way in.
+            // West side: 정미숙's home, open since ADR-653 (x -511..-505, z -100..-94), and the closed outsides of a home and the newspaper office.
             M1TestSceneBuilder.Box(root,"Home_1",new UnityEngine.Vector3(-508.6f,4.4f,-97),new UnityEngine.Vector3(6.8f,3.2f,8));
-            M1TestSceneBuilder.Box(root,"Home_1_Door",new UnityEngine.Vector3(-504.97f,1.05f,-97),new UnityEngine.Vector3(0.06f,2.1f,1.2f));
+            M1TestSceneBuilder.Box(root,"Home_1_Floor",new UnityEngine.Vector3(-508,-0.1f,-97),new UnityEngine.Vector3(6,0.2f,6));
+            M1TestSceneBuilder.Box(root,"Home_1_Lintel",new UnityEngine.Vector3(-505.1f,2.55f,-97),new UnityEngine.Vector3(0.2f,0.5f,2));
+            M1TestSceneBuilder.Box(root,"Home_1_West",new UnityEngine.Vector3(-511.1f,1.4f,-97),new UnityEngine.Vector3(0.2f,2.8f,6.4f));
+            M1TestSceneBuilder.Box(root,"Home_1_South",new UnityEngine.Vector3(-508.1f,1.4f,-100.1f),new UnityEngine.Vector3(5.8f,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Home_1_North",new UnityEngine.Vector3(-508.1f,1.4f,-93.9f),new UnityEngine.Vector3(5.8f,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Home_1_Drawers",new UnityEngine.Vector3(-508,0.45f,-94.3f),new UnityEngine.Vector3(1.6f,0.9f,0.6f));
+            M1TestSceneBuilder.Box(root,"Home_1_Bed",new UnityEngine.Vector3(-510,0.3f,-99.4f),new UnityEngine.Vector3(2,0.6f,1.2f));
             M1TestSceneBuilder.Box(root,"Home_2",new UnityEngine.Vector3(-508.6f,4.4f,-137),new UnityEngine.Vector3(6.8f,3.2f,8));
             M1TestSceneBuilder.Box(root,"Home_2_Door",new UnityEngine.Vector3(-504.97f,1.05f,-137),new UnityEngine.Vector3(0.06f,2.1f,1.2f));
             M1TestSceneBuilder.Box(root,"Newspaper",new UnityEngine.Vector3(-510.1f,5.9f,-114),new UnityEngine.Vector3(9.8f,6.2f,16));
@@ -536,10 +543,13 @@ namespace PastFuture.Editor.Scenes
         }
 
         /// <summary>Regenerates only the medical district's scene (ADR-650).</summary>
+        [UnityEditor.MenuItem("PastFuture/Scenes/Generate Medical and Old Town Scenes")]
+        public static void BuildMedicalAndOldTownScenes(){BuildMedical();BuildOldTown();}
+
         [UnityEditor.MenuItem("PastFuture/Scenes/Generate Medical Scene")]
         public static void BuildMedicalScene()=>BuildMedical();
 
-        /// <summary>The medical district (04) with the foundation (ADR-645) and the archive's room (ADR-650). Greybox; boxes match MedicalEstateContent.</summary>
+        /// <summary>The medical district (04) with the foundation (ADR-645) and the archive's room (ADR-650) and the hospital's (ADR-653). Greybox; boxes match MedicalEstateContent.</summary>
         private static void BuildMedical()
         {
             var scene=UnityEditor.SceneManagement.EditorSceneManager.NewScene(UnityEditor.SceneManagement.NewSceneSetup.EmptyScene,UnityEditor.SceneManagement.NewSceneMode.Single);
@@ -547,7 +557,8 @@ namespace PastFuture.Editor.Scenes
             // The street (x -326..-318, z 3..70).
             M1TestSceneBuilder.Box(root,"Street_Floor",new UnityEngine.Vector3(-322,-0.1f,36.5f),new UnityEngine.Vector3(8,0.2f,67));
             // The north end is open to the mountain road (ADR-646).
-            M1TestSceneBuilder.Box(root,"Street_West",new UnityEngine.Vector3(-326.1f,1.4f,36.5f),new UnityEngine.Vector3(0.2f,2.8f,67));
+            M1TestSceneBuilder.Box(root,"Street_West_South",new UnityEngine.Vector3(-326.1f,1.4f,23.5f),new UnityEngine.Vector3(0.2f,2.8f,41));
+            M1TestSceneBuilder.Box(root,"Street_West_North",new UnityEngine.Vector3(-326.1f,1.4f,58),new UnityEngine.Vector3(0.2f,2.8f,24));
             M1TestSceneBuilder.Box(root,"Street_East_South",new UnityEngine.Vector3(-317.9f,1.4f,8),new UnityEngine.Vector3(0.2f,2.8f,10));
             M1TestSceneBuilder.Box(root,"Street_East_Middle",new UnityEngine.Vector3(-317.9f,1.4f,37.5f),new UnityEngine.Vector3(0.2f,2.8f,21));
             M1TestSceneBuilder.Box(root,"Street_East_North",new UnityEngine.Vector3(-317.9f,1.4f,64),new UnityEngine.Vector3(0.2f,2.8f,12));
@@ -563,9 +574,14 @@ namespace PastFuture.Editor.Scenes
             M1TestSceneBuilder.Box(root,"Foundation_Sign",new UnityEngine.Vector3(-318.15f,2.55f,20),new UnityEngine.Vector3(0.3f,0.4f,4));
             M1TestSceneBuilder.Box(root,"Foundation_Desk",new UnityEngine.Vector3(-307,0.375f,20),new UnityEngine.Vector3(0.8f,0.75f,2));
             M1TestSceneBuilder.Box(root,"Foundation_MeetingTable",new UnityEngine.Vector3(-311,0.375f,24),new UnityEngine.Vector3(4,0.75f,2));
-            // The hospital west of the street is a closed outside.
-            M1TestSceneBuilder.Box(root,"Hospital",new UnityEngine.Vector3(-335.6f,6,45),new UnityEngine.Vector3(18.8f,12,26));
-            M1TestSceneBuilder.Box(root,"Hospital_Door",new UnityEngine.Vector3(-325.97f,1.05f,45),new UnityEngine.Vector3(0.06f,2.1f,2.4f));
+            // The hospital: one record room, x -334..-326, z 40..50, with an open 2 m entrance (ADR-653); the rest of the building is closed.
+            M1TestSceneBuilder.Box(root,"Hospital_Floor",new UnityEngine.Vector3(-330,-0.1f,45),new UnityEngine.Vector3(8,0.2f,10));
+            M1TestSceneBuilder.Box(root,"Hospital_Lintel",new UnityEngine.Vector3(-326.1f,2.55f,45),new UnityEngine.Vector3(0.2f,0.5f,2));
+            M1TestSceneBuilder.Box(root,"Hospital_South",new UnityEngine.Vector3(-330.1f,1.4f,36),new UnityEngine.Vector3(7.8f,2.8f,8));
+            M1TestSceneBuilder.Box(root,"Hospital_North",new UnityEngine.Vector3(-330.1f,1.4f,54),new UnityEngine.Vector3(7.8f,2.8f,8));
+            M1TestSceneBuilder.Box(root,"Hospital_West",new UnityEngine.Vector3(-339.5f,1.4f,45),new UnityEngine.Vector3(11,2.8f,26));
+            M1TestSceneBuilder.Box(root,"Hospital_Upper",new UnityEngine.Vector3(-335.6f,7.4f,45),new UnityEngine.Vector3(18.8f,9.2f,26));
+            M1TestSceneBuilder.Box(root,"Hospital_Shelf",new UnityEngine.Vector3(-333.5f,0.45f,45),new UnityEngine.Vector3(1,0.9f,5));
             M1TestSceneBuilder.Box(root,"Hospital_Sign",new UnityEngine.Vector3(-325.85f,2.45f,45),new UnityEngine.Vector3(0.3f,0.5f,6));
             // The archive: one room, x -318..-310, z 48..58, with an open 2 m entrance (ADR-650); the rest of the building is closed.
             M1TestSceneBuilder.Box(root,"Archive_Floor",new UnityEngine.Vector3(-314,-0.1f,53),new UnityEngine.Vector3(8,0.2f,10));

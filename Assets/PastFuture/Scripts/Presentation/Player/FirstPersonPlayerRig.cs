@@ -105,7 +105,7 @@ namespace PastFuture.Presentation.Player
         /// <summary>The Read key (R, provisional) went down this frame: read the held or aimed-at document (ADR-605).</summary>
         public bool ReadPressedThisFrame => _ready && IsInputCaptured && _read.WasPressedThisFrame();
 
-        /// <summary>Which of the number keys 1~4 went down this frame, 0 for none: what to say in a conversation (ADR-651).</summary>
+        /// <summary>Which of the number keys 1~8 went down this frame, 0 for none: what to say in a conversation (ADR-651).</summary>
         public int ChoicePressedThisFrame
         {
             get
