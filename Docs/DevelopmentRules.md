@@ -759,6 +759,12 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 이현의 사망 경위와 책임자는 미결정이다(GDD 3.1, 17.1). 자료와 대답에 정해진 것처럼 쓰지 않는다. 산의 자료에 책임자의 이름이 들어가면 `MountainCluesTests`가 실패한다.
 - 닫힌 건물을 열 때는 장소(`SiteDefinition`), 1 m 밖의 출입 지점, 장면의 벽을 함께 바꾼다.
 
+## 7.68 대화 주제의 수와 보관하는 물건 (ADR-653)
+
+- 한 사람의 주제는 최대 8개다(`InvestigationDefinition.MaxTopicsPerNpc`). 늘리려면 `PastFutureControls.inputactions`의 `Choice` 키를 같은 수만큼 더하고 대화 칸이 넘치지 않는지 그림으로 본다.
+- 한 사람이 물건을 여러 개 보관할 수 있다. 물건마다 내려놓는 주제는 하나이고, 내려놓을 자리가 서로 겹치지 않게 한다.
+- 강태석은 의심만 한다(GDD 4.4). 그가 신원 조작이나 사망 경위를 아는 것처럼 쓰지 않는다.
+
 ## 8. Windows 빌드 (ADR-571)
 
 - Mac에서는 Windows **Mono** Development Build만 만든다. Windows IL2CPP는 Windows 호스트가 필요하다.
