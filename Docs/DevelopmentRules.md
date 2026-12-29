@@ -754,6 +754,11 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 대답에 인물의 이름을 쓰지 않는다. 플레이어가 아직 모르는 이름은 `personNames`에도 넣지 않고 “서점 주인”처럼 적는다.
 - 인물이 보관하는 물건은 `ItemPlacement.KeptBy`다. 화면에 없고, 주제의 `puts`로만 내려놓는다. 저장을 불러올 때 대화 기록과 맞는지 확인한다.
 
+## 7.67 증인에게 보여 주는 증거와 미결정 사실 (ADR-652)
+
+- 이현의 사망 경위와 책임자는 미결정이다(GDD 3.1, 17.1). 자료와 대답에 정해진 것처럼 쓰지 않는다. 산의 자료에 책임자의 이름이 들어가면 `MountainCluesTests`가 실패한다.
+- 닫힌 건물을 열 때는 장소(`SiteDefinition`), 1 m 밖의 출입 지점, 장면의 벽을 함께 바꾼다.
+
 ## 8. Windows 빌드 (ADR-571)
 
 - Mac에서는 Windows **Mono** Development Build만 만든다. Windows IL2CPP는 Windows 호스트가 필요하다.
