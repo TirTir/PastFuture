@@ -225,18 +225,20 @@ namespace PastFuture.Tests.EditMode.World
         }
 
         [Test]
-        public void MainContent_EveryAuthoredStartPositionIsInsideASite_InContentVersion35()
+        public void MainContent_EveryAuthoredStartPositionIsInsideASite_InContentVersion36()
         {
             var loop = MainScenarioContent.CreateSessionDefinition().Loop;
             Assert.That(loop.City, Is.Not.Null);
-            Assert.That(MainScenarioContent.Version.Version, Is.EqualTo(35));
+            Assert.That(MainScenarioContent.Version.Version, Is.EqualTo(36));
             Assert.That(Locate(loop.PlayerStart.Position).Site, Is.EqualTo(MainCityContent.StartRoomSite));
             foreach (var item in loop.SpatialItems)
             {
                 var site = Locate(item.Initial.Position).Site;
                 var expected = item.Item.Value >= 101 && item.Item.Value <= 111 ? MainCityContent.StartRoomSite
                     : item.Item == FormalRecordsContent.ResidentList ? FormalRecordsContent.ArchiveSite : item.Item == FormalRecordsContent.OperatingCosts ? MedicalEstateContent.FoundationSite
-                    : item.Item == FirstCluesContent.StaffList ? OldTownCoastContent.BookshopSite : item.Item == FirstCluesContent.FirstResidentList ? OldTownCoastContent.RestaurantSite : MainCityContent.ResidentialLaneSite;
+                    : item.Item == FirstCluesContent.StaffList ? OldTownCoastContent.BookshopSite : item.Item == FirstCluesContent.FirstResidentList ? OldTownCoastContent.RestaurantSite
+                    : item.Item == MountainCluesContent.Newspaper ? OldTownCoastContent.StreetSite : item.Item == MountainCluesContent.GroupPhoto || item.Item == MountainCluesContent.Boat ? MountainCluesContent.FacilitySite
+                    : item.Item == MountainCluesContent.HuntingRecord || item.Item == MountainCluesContent.HuntingPhoto ? OuterCityContent.LodgeSite : MainCityContent.ResidentialLaneSite;
                 Assert.That(site, Is.EqualTo(expected), item.Item.ToString());
             }
 

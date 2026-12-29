@@ -186,7 +186,7 @@ namespace PastFuture.Tests.EditMode.World
 
             // Ids of places say nothing about who lives there or what happened there.
             var ids = loop.City.Sites.Where(s => IsNew(s.Id)).Select(s => s.Id).Concat(loop.City.Portals.Where(p => IsNew(p.SiteA) || IsNew(p.SiteB)).Where(p => p.Id != FormalMeetingsContent.StationDoor && p.Id != FormalAccidentContent.HouseDoor).Select(p => p.Id)).ToList();
-            Assert.That(ids.Count, Is.EqualTo(18));
+            Assert.That(ids.Count, Is.EqualTo(20), "a room and its entrance of ADR-652");
             foreach (var word in new[] { "Park", "Jinsu", "Child", "Orphan", "Crime", "Victim", "Baek" })
                 Assert.That(ids.Where(id => id.IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0), Is.Empty, word);
         }

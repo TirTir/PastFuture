@@ -137,7 +137,7 @@ namespace PastFuture.Tests.EditMode.Investigation
         [Test] public void Content_UsesTestIds_AndTheInitialWorldHoldsTheNoteButNobodyKnowsAnything()
         {
             _session = Start(choose: false);
-            Assert.That(MainScenarioContent.Version, Is.EqualTo(new ContentVersion("PastFuture.Main", 35)));
+            Assert.That(MainScenarioContent.Version, Is.EqualTo(new ContentVersion("PastFuture.Main", 36)));
             Assert.That(EntityIdRanges.Classify(Resident) == EntityIdRange.TestFixture && EntityIdRanges.Classify(Note) == EntityIdRange.TestFixture, Is.True);
             var definition = Loop.Definition.Investigation;
             Assert.That(definition.Documents.Where(d => d.EvidenceId.StartsWith("TEST_", StringComparison.Ordinal)).Select(d => d.EvidenceId), Is.EqualTo(new[] { "TEST_EV_001", "TEST_EV_002", "TEST_EV_003" }));
@@ -147,7 +147,7 @@ namespace PastFuture.Tests.EditMode.Investigation
             Assert.That(Loop.World.Items.TryGetPlacement(Note, out var placement) && placement.Kind == ItemPlacementKind.InWorld, Is.True);
             Assert.That(Loop.World.Items.TryGetMass(Note, out var mass) && mass.Grams == 10, Is.True);
             Assert.That(Loop.World.Items.TryGetSpatial(Note, out var spatial) && spatial.Pose.Position.Equals(TestMysteryContent.NotePosition), Is.True);
-            Assert.That(Loop.World.Investigation.Documents.Count, Is.EqualTo(11), "Three test documents, the start room's four records (ADR-642), the foundation's two (ADR-650) and the first clues' two (ADR-651).");
+            Assert.That(Loop.World.Investigation.Documents.Count, Is.EqualTo(16), "Three test documents, the start room's four records (ADR-642), the foundation's two (ADR-650) and the first clues' two (ADR-651), and the five of the mountains (ADR-652).");
             Assert.That(Loop.World.Investigation.Testimonies.Count + Loop.World.Investigation.Sightings.Count, Is.Zero);
             Assert.That(Known(Loop, Player).Count, Is.Zero);
             Assert.That(Known(Loop, Resident).Count, Is.Zero, "Writing the note before the loop is a claim in the world, not knowledge.");

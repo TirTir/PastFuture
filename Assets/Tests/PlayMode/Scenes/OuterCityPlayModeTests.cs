@@ -137,7 +137,7 @@ namespace PastFuture.Tests.PlayMode.Scenes
         }
 
         [UnityTest]
-        public IEnumerator OnFoot_TheMedicalStreetGoesOnToTheMountains_AndBothBuildingsStayShut()
+        public IEnumerator OnFoot_TheMedicalStreetGoesOnToTheMountains_AndOnlyTheOpenDoorsLetThePlayerIn()
         {
             yield return Open();
             yield return Go(-322, 64, 0, SliceRegions.Medical);
@@ -148,8 +148,21 @@ namespace PastFuture.Tests.PlayMode.Scenes
             yield return Wait(() => Status(SliceRegions.Mountain) == RegionStatus.Active, 15);
             yield return WalkUntil(p => p.z > 206, 15);
             Assert.That(SiteOfPlayer(), Is.EqualTo(OuterCityContent.MountainSite));
-            yield return StaysIn(OuterCityContent.MountainSite, (-299, 250, 0), (-335, 250, 0), (-315, 250, 0), (-343, 225, 270), (-267, 230, 90), (-290, 202, 180));
+            yield return StaysIn(OuterCityContent.MountainSite, (-335, 250, 0), (-337.5f, 250, 0), (-315, 250, 0), (-343, 225, 270), (-267, 230, 90), (-290, 202, 180));
+            // The lodge and the broken side entrance of the facility are open (ADR-652), but lead no further.
             AdvanceTo(GameTime.At(1, 8, 30));
+            // Along lines that do not graze a corner of the furniture: the body may climb onto it.
+            foreach (var (x, z, site) in new[] { (-299f, 255.5f, OuterCityContent.LodgeSite), (-330f, 257f, MountainCluesContent.FacilitySite) })
+            {
+                Place(x, 250, 0);
+                yield return WalkUntil(p => p.z > 254, 15);
+                Assert.That(SiteOfPlayer(), Is.EqualTo(site));
+                yield return StaysIn(site, (x, z, 0), (x, z, 90), (x, z, 270));
+                Place(x, 254, 180);
+                yield return WalkUntil(p => p.z < 250, 15);
+                Assert.That(SiteOfPlayer(), Is.EqualTo(OuterCityContent.MountainSite), "and out again");
+            }
+
             yield return Wait(() => UnityEngine.GameObject.Find("NPC_5") != null, 10);
             Place(-322, 206, 180);
             yield return WalkUntil(p => p.z < 194, 15);
@@ -228,7 +241,7 @@ namespace PastFuture.Tests.PlayMode.Scenes
                         {
                             var p = UnityEngine.Vector3.Lerp(a, b, count == 0 ? 0 : (float)k / count);
                             if (SliceRegions.At(new WorldPosition(p.x, 0, p.z)) != region) continue;
-                            if ((p.x < -504.2f && p.z > -92) || p.z > 251.4f) continue; // through the closed doors of the home and the lodge
+                            if (p.x < -504.2f && p.z > -92) continue; // through the closed door of the home
                             seen.Add(npc.Actor + region);
                             foreach (var hit in UnityEngine.Physics.OverlapCapsule(p + UnityEngine.Vector3.up * 0.5f, p + UnityEngine.Vector3.up * 1.65f, 0.35f, ~0, UnityEngine.QueryTriggerInteraction.Ignore))
                                 if (hit.attachedRigidbody == null && !hit.transform.root.name.StartsWith("FacilityDoor_") &&  hit.GetComponentInParent<FirstPersonPlayerRig>() == null && !hit.name.StartsWith("RegionBoundaryGuard"))

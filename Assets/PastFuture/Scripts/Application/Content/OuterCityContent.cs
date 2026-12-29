@@ -12,8 +12,8 @@ namespace PastFuture.Application.Content
     /// <para>
     /// GDD 9.2 gives only morning, afternoon and evening for both, so every time here is authored, and so is the quay as the
     /// place of 백도현's evening: the source says neither where nor with whom. NPC_009 comes in step 4; nothing in the data says
-    /// whose the closed house of 09 is. The warehouse, the lodge, the shut facility, that house and the station are closed
-    /// outsides. The mountains are flat because walks do not change height. All the new roads are dead ends.
+    /// whose the closed house of 09 is. The warehouse, that house and the station are closed outsides; the
+    /// lodge and one room of the shut facility are open since ADR-652 (<see cref="MountainCluesContent"/>). The mountains are flat because walks do not change height. All the new roads are dead ends.
     /// </para>
     /// </summary>
     public static class OuterCityContent
@@ -31,7 +31,7 @@ namespace PastFuture.Application.Content
         public static readonly WorldPosition Lodge = new WorldPosition(-299, 0, 256), Trail = new WorldPosition(-335, 0, 215), Forest = new WorldPosition(-278, 0, 222);
         public static readonly WorldPosition DohyeonHome = new WorldPosition(-508, 0, -80), ShippingPost = new WorldPosition(40, 0, -135), Quay = new WorldPosition(56, 0, -121);
 
-        /// <summary>In front of the closed doors nobody uses yet.</summary>
+        /// <summary>In front of the closed doors nobody uses.</summary>
         public static readonly WorldPosition ShutFacilityGate = new WorldPosition(-335, 0, 251), StationFront = new WorldPosition(-716, 0, -133);
 
         // Shared faces belong to the box whose Min they are.
@@ -43,6 +43,7 @@ namespace PastFuture.Application.Content
             Site(MountainRoadSite, mountains, -326, 70, -318, 200),
             Site(MountainSite, mountains, -345, 200, -265, 252),
             Site(LodgeSite, mountains, -304, 252, -294, 260),
+            MountainCluesContent.CreateSite(mountains),
             Site(OutskirtsEntrySite, outskirts, -530, -131, -505, -125),
             Site(OutskirtsRoadSite, outskirts, -670, -131, -530, -125),
             Site(OutskirtsStreetSite, outskirts, -732, -134, -670, -122),
@@ -57,6 +58,7 @@ namespace PastFuture.Application.Content
             Portal(MountainRoadSouth, MedicalEstateContent.MedicalStreetSite, MountainRoadSite, -322, 70),
             Portal(MountainEntrance, MountainRoadSite, MountainSite, -322, 200),
             Portal(LodgeDoor, MountainSite, LodgeSite, -299, 251),
+            MountainCluesContent.CreatePortal(),
             Portal(OldTownWest, OldTownCoastContent.StreetSite, OutskirtsEntrySite, -504, -128),
             Portal(OutskirtsRoadEast, OutskirtsEntrySite, OutskirtsRoadSite, -530, -128),
             Portal(OutskirtsEntrance, OutskirtsRoadSite, OutskirtsStreetSite, -670, -128),

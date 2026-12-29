@@ -462,6 +462,8 @@ namespace PastFuture.Editor.Scenes
             M1TestSceneBuilder.Box(root,"Newspaper",new UnityEngine.Vector3(-510.1f,5.9f,-114),new UnityEngine.Vector3(9.8f,6.2f,16));
             M1TestSceneBuilder.Box(root,"Newspaper_Door",new UnityEngine.Vector3(-504.97f,1.05f,-114),new UnityEngine.Vector3(0.06f,2.1f,1.6f));
             M1TestSceneBuilder.Box(root,"Newspaper_Sign",new UnityEngine.Vector3(-504.85f,2.45f,-114),new UnityEngine.Vector3(0.3f,0.5f,6));
+            // The box of back issues in front of the office, off everybody's way (ADR-652).
+            M1TestSceneBuilder.Box(root,"Newspaper_BackIssues",new UnityEngine.Vector3(-504.55f,0.45f,-111.5f),new UnityEngine.Vector3(0.7f,0.9f,1.4f));
             root.gameObject.SetActive(false);
             if(!UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene,OldTownScenePath))throw new InvalidOperationException("Could not save "+OldTownScenePath+".");
             UnityEditor.AssetDatabase.SaveAssets();
@@ -680,7 +682,11 @@ namespace PastFuture.Editor.Scenes
             UnityEditor.AssetDatabase.SaveAssets();
         }
 
-        /// <summary>The mountains (07) with the closed lodge and facility (ADR-646). Greybox; boxes match OuterCityContent.</summary>
+        /// <summary>Regenerates only the scenes of the mountains and the old town (ADR-652).</summary>
+        [UnityEditor.MenuItem("PastFuture/Scenes/Generate Mountain and Old Town Scenes")]
+        public static void BuildMountainAndOldTownScenes(){BuildOldTown();BuildMountain();}
+
+        /// <summary>The mountains (07) (ADR-646) with the lodge and a room of the shut facility (ADR-652). Greybox; boxes match OuterCityContent and MountainCluesContent.</summary>
         private static void BuildMountain()
         {
             var scene=UnityEditor.SceneManagement.EditorSceneManager.NewScene(UnityEditor.SceneManagement.NewSceneSetup.EmptyScene,UnityEditor.SceneManagement.NewSceneMode.Single);
@@ -694,13 +700,33 @@ namespace PastFuture.Editor.Scenes
             M1TestSceneBuilder.Box(root,"Grounds_North_West",new UnityEngine.Vector3(-343.5f,1.4f,252.1f),new UnityEngine.Vector3(3,2.8f,0.2f));
             M1TestSceneBuilder.Box(root,"Grounds_North_Middle",new UnityEngine.Vector3(-316,1.4f,252.1f),new UnityEngine.Vector3(24,2.8f,0.2f));
             M1TestSceneBuilder.Box(root,"Grounds_North_East",new UnityEngine.Vector3(-279.5f,1.4f,252.1f),new UnityEngine.Vector3(29,2.8f,0.2f));
-            // The closed lodge and the closed, shut-down facility.
-            M1TestSceneBuilder.Box(root,"Lodge",new UnityEngine.Vector3(-299,2.25f,256),new UnityEngine.Vector3(10,4.5f,8));
+            // The lodge: x -304..-294, z 252..260, with an open 2 m entrance (ADR-652).
+            M1TestSceneBuilder.Box(root,"Lodge_Floor",new UnityEngine.Vector3(-299,-0.1f,256),new UnityEngine.Vector3(10,0.2f,8));
+            M1TestSceneBuilder.Box(root,"Lodge_Front_West",new UnityEngine.Vector3(-302,1.4f,252.1f),new UnityEngine.Vector3(4,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Lodge_Front_East",new UnityEngine.Vector3(-296,1.4f,252.1f),new UnityEngine.Vector3(4,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Lodge_Lintel",new UnityEngine.Vector3(-299,2.55f,252.1f),new UnityEngine.Vector3(2,0.5f,0.2f));
+            M1TestSceneBuilder.Box(root,"Lodge_West",new UnityEngine.Vector3(-303.9f,1.4f,256.1f),new UnityEngine.Vector3(0.2f,2.8f,7.8f));
+            M1TestSceneBuilder.Box(root,"Lodge_East",new UnityEngine.Vector3(-294.1f,1.4f,256.1f),new UnityEngine.Vector3(0.2f,2.8f,7.8f));
+            M1TestSceneBuilder.Box(root,"Lodge_Back",new UnityEngine.Vector3(-299,1.4f,259.9f),new UnityEngine.Vector3(9.6f,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Lodge_Upper",new UnityEngine.Vector3(-299,3.65f,256),new UnityEngine.Vector3(10,1.7f,8));
             M1TestSceneBuilder.Box(root,"Lodge_Roof",new UnityEngine.Vector3(-299,4.9f,256.3f),new UnityEngine.Vector3(11.2f,0.8f,8.6f));
-            M1TestSceneBuilder.Box(root,"Lodge_Door",new UnityEngine.Vector3(-299,1.05f,252),new UnityEngine.Vector3(1.2f,2.1f,0.06f));
-            M1TestSceneBuilder.Box(root,"Facility",new UnityEngine.Vector3(-335,3.5f,263),new UnityEngine.Vector3(14,7,22));
+            M1TestSceneBuilder.Box(root,"Lodge_Desk",new UnityEngine.Vector3(-296.1f,0.375f,257.4f),new UnityEngine.Vector3(1,0.75f,2.4f));
+            M1TestSceneBuilder.Box(root,"Lodge_Bed",new UnityEngine.Vector3(-302.9f,0.3f,258.4f),new UnityEngine.Vector3(1.8f,0.6f,2.4f));
+            // The shut facility: the main door stays closed; the side entrance (x -331..-329) is broken open to one room, z 252..260 (ADR-652).
+            M1TestSceneBuilder.Box(root,"Facility_Floor",new UnityEngine.Vector3(-335,-0.1f,256),new UnityEngine.Vector3(14,0.2f,8));
+            M1TestSceneBuilder.Box(root,"Facility_Front_West",new UnityEngine.Vector3(-336.5f,1.4f,252.1f),new UnityEngine.Vector3(11,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Facility_Front_East",new UnityEngine.Vector3(-328.5f,1.4f,252.1f),new UnityEngine.Vector3(1,2.8f,0.2f));
+            M1TestSceneBuilder.Box(root,"Facility_Lintel",new UnityEngine.Vector3(-330,2.55f,252.1f),new UnityEngine.Vector3(2,0.5f,0.2f));
+            M1TestSceneBuilder.Box(root,"Facility_West",new UnityEngine.Vector3(-341.9f,1.4f,256.1f),new UnityEngine.Vector3(0.2f,2.8f,7.8f));
+            M1TestSceneBuilder.Box(root,"Facility_East",new UnityEngine.Vector3(-328.1f,1.4f,256.1f),new UnityEngine.Vector3(0.2f,2.8f,7.8f));
+            M1TestSceneBuilder.Box(root,"Facility",new UnityEngine.Vector3(-335,3.5f,267),new UnityEngine.Vector3(14,7,14));
+            M1TestSceneBuilder.Box(root,"Facility_Upper",new UnityEngine.Vector3(-335,4.9f,256),new UnityEngine.Vector3(14,4.2f,8));
             M1TestSceneBuilder.Box(root,"Facility_Door",new UnityEngine.Vector3(-335,1.05f,252),new UnityEngine.Vector3(1.6f,2.1f,0.06f));
             M1TestSceneBuilder.Box(root,"Facility_Sign",new UnityEngine.Vector3(-335,2.55f,251.85f),new UnityEngine.Vector3(4,0.4f,0.3f));
+            M1TestSceneBuilder.Box(root,"Facility_BrokenDoor",new UnityEngine.Vector3(-332.1f,1.05f,252.25f),new UnityEngine.Vector3(2,2.1f,0.06f));
+            M1TestSceneBuilder.Box(root,"Facility_Shelf",new UnityEngine.Vector3(-335,0.45f,259.6f),new UnityEngine.Vector3(4,0.9f,0.8f));
+            M1TestSceneBuilder.Box(root,"Facility_Bed_0",new UnityEngine.Vector3(-340.8f,0.3f,254),new UnityEngine.Vector3(1.8f,0.6f,0.9f));
+            M1TestSceneBuilder.Box(root,"Facility_Bed_1",new UnityEngine.Vector3(-340.8f,0.3f,257),new UnityEngine.Vector3(1.8f,0.6f,0.9f));
             // Slopes behind the grounds, trunks off the walks.
             M1TestSceneBuilder.Box(root,"Slope_0",new UnityEngine.Vector3(-315.5f,3,271),new UnityEngine.Vector3(21,6,18));
             M1TestSceneBuilder.Box(root,"Slope_1",new UnityEngine.Vector3(-277,4,273.5f),new UnityEngine.Vector3(30,8,23));

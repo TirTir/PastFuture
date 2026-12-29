@@ -67,7 +67,7 @@ namespace PastFuture.Tests.EditMode.Abilities
             }
 
             // ADR-605: plus the test-mystery resident, investigator and documents (TestFixture ids), which are not choices either.
-            Assert.That(_loop.World.Entities.Count, Is.EqualTo(53), "The two records of ADR-651, the two records of ADR-650, the protagonist, the person and the car of ADR-649, the person of ADR-648, the two people of ADR-647, the two people of ADR-646, the two people of ADR-645, the four people of ADR-643, the three keepers and three shops of ADR-644, nine objects, the phone and travel notebook (ADR-642), five test-mystery, three test-shop, six test-device, two test-shed (keeper, facility), one test-police (officer) and one test-bus fixtures; the bed is not a choice.");
+            Assert.That(_loop.World.Entities.Count, Is.EqualTo(58), "The five records of ADR-652, the two records of ADR-651, the two records of ADR-650, the protagonist, the person and the car of ADR-649, the person of ADR-648, the two people of ADR-647, the two people of ADR-646, the two people of ADR-645, the four people of ADR-643, the three keepers and three shops of ADR-644, nine objects, the phone and travel notebook (ADR-642), five test-mystery, three test-shop, six test-device, two test-shed (keeper, facility), one test-police (officer) and one test-bus fixtures; the bed is not a choice.");
             Assert.That(store.Options.Any(o => EntityIdRanges.Classify(o.SelectionItem) == EntityIdRange.TestFixture), Is.False);
             Assert.That(store.Selected.IsValid, Is.False);
         }

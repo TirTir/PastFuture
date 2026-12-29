@@ -118,7 +118,8 @@ namespace PastFuture.Presentation.Player
             _hint = Text("", "hud-interaction"); _hint.style.position = Position.Absolute; _hint.style.bottom = 28; _hint.style.alignSelf = Align.Center; root.Add(_hint);
             // ADR-642: what a document says, apart from the one-line hints, on a dark ground so that it stays readable.
             _reading = Text("", "hud-document"); _reading.style.position = Position.Absolute; _reading.style.top = Length.Percent(12); _reading.style.alignSelf = Align.Center;
-            _reading.style.maxWidth = Length.Percent(60); _reading.style.paddingLeft = 24; _reading.style.paddingRight = 24; _reading.style.paddingTop = 16; _reading.style.paddingBottom = 16;
+            // The width is fixed: with only a maximum the last line could fall below the background.
+            _reading.style.width = Length.Percent(60); _reading.style.paddingLeft = 24; _reading.style.paddingRight = 24; _reading.style.paddingTop = 16; _reading.style.paddingBottom = 16;
             _reading.style.backgroundColor = new UnityEngine.Color(0.07f, 0.08f, 0.10f, 0.92f); _reading.style.display = DisplayStyle.None; root.Add(_reading);
             // ADR-651: the answer and what can be said, above the hint line and below what a document says.
             // The width is fixed: with only a maximum the last line could fall below the background.

@@ -196,7 +196,7 @@ namespace PastFuture.Tests.EditMode.Investigation
         public void Content_IsTheApprovedWords()
         {
             var loop = MainScenarioContent.CreateSessionDefinition().Loop;
-            Assert.That(loop.Investigation.Topics.Select(t => (t.Npc.Value, t.Prompt, t.Answer)), Is.EqualTo(new[]
+            Assert.That(loop.Investigation.Topics.Take(8).Select(t => (t.Npc.Value, t.Prompt, t.Answer)), Is.EqualTo(new[]
             {
                 (15L, "사진을 보여 준다", "카페 주인: \"여기 앞 해변이네요. 이 사람, 바다 보러 자주 와요. 구시가지 서점에서 일한다고 들었는데 이름은 몰라요.\""),
                 (16L, "사진을 보여 준다", "서점 주인: \"우리 직원 서이현 씨네요. 며칠째 안 나오고 연락도 안 돼서 걱정하고 있어요.\""),
