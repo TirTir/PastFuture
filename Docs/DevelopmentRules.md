@@ -765,6 +765,12 @@ dotnet test /Users/yujin/Projects/PastFuture/Tools/Headless/PastFuture.Tests.Hea
 - 한 사람이 물건을 여러 개 보관할 수 있다. 물건마다 내려놓는 주제는 하나이고, 내려놓을 자리가 서로 겹치지 않게 한다.
 - 강태석은 의심만 한다(GDD 4.4). 그가 신원 조작이나 사망 경위를 아는 것처럼 쓰지 않는다.
 
+## 7.69 가문 사람들이 아는 것 (ADR-654)
+
+- 백서진은 아이의 죽음과 신원 조작을 모르고 불법 거래도 일부만 안다(GDD 4.4). 아는 것처럼 쓰지 않는다. 성별은 정해지지 않았으므로 드러내지 않는다.
+- 거래를 이끈 사람은 자료에 적지 않는다. 책임자나 사람의 이름이 들어가면 `FamilyBusinessTests`가 실패한다.
+- 저택의 거실에 가구를 더할 때는 세 사람이 서는 자리 (-509, 10), (-509, 6), (-511, 8)과 출입구 사이를 비워 둔다. EVT_005와 EVT_007이 여기서 일어난다.
+
 ## 8. Windows 빌드 (ADR-571)
 
 - Mac에서는 Windows **Mono** Development Build만 만든다. Windows IL2CPP는 Windows 호스트가 필요하다.
